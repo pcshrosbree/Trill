@@ -179,14 +179,15 @@ namespace Microsoft.StreamProcessing
         /// <summary>
         /// As <see cref="TransformFunction{TKey, TPayload}(LambdaExpression, int, string, string)"/> with the default names,
         /// except that a payload rebuilt from the columns is null for a row that the batch marks as null, when the payload
-        /// type can be null. The caller must define "_nullnessvector_col" as the batch's nullness vector array.
+        /// type can be null. The caller must define "_nullnessvector_col" as the batch's nullness vector array, or
+        /// "x__nullnessvector_col" for a <paramref name="batchVariableName"/> x, as it names the column arrays.
         /// </summary>
-        public static LambdaExpression/*?*/ TransformFunctionNullAware<TKey, TPayload>(LambdaExpression f, int j)
+        public static LambdaExpression/*?*/ TransformFunctionNullAware<TKey, TPayload>(LambdaExpression f, int j, string batchVariableName = "")
         {
             Contract.Requires(j >= 0 && j < f.Parameters.Count);
 
             var l_prime = MakeOneParameterColumnar<TKey, TPayload>(f, j, "i", out _, nullAwareRebuild: true);
-            var newLambda = IntroduceArrayVariables.Transform(l_prime, new Dictionary<ParameterExpression, string> { { l_prime.Parameters[j], string.Empty } });
+            var newLambda = IntroduceArrayVariables.Transform(l_prime, new Dictionary<ParameterExpression, string> { { l_prime.Parameters[j], batchVariableName } });
             return Expression.Lambda(newLambda.Body, f.Parameters.Where((p, i) => i != j).ToArray());
         }
 

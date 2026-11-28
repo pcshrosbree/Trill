@@ -63,6 +63,8 @@ namespace Microsoft.StreamProcessing
             {
                 string generatedClassName = $"GeneratedGroupStreamable_{GroupStreamableSequenceNumber++}";
 
+                // A key selector of a key type that is not anonymous and that uses the payload whole sees null for a row
+                // that the batch marks as null, as in row mode; the template defines the nullness array it reads.
                 string transformedKeySelectorAsString;
                 MyFieldInfo swingingField = default;
                 if (typeOfTInnerKey.IsAnonymousTypeName())
@@ -90,7 +92,7 @@ namespace Microsoft.StreamProcessing
                         }
                         else
                         {
-                            var transformedPredicate = Extensions.TransformUnaryFunction<TOuterKey, TSource>(keySelector).Body;
+                            var transformedPredicate = Extensions.TransformFunctionNullAware<TOuterKey, TSource>(keySelector, 0).Body;
                             if (transformedPredicate == null) return Tuple.Create((Type)null, errorMessages);
                             transformedKeySelectorAsString = transformedPredicate.ExpressionToCSharp();
                         }
@@ -98,7 +100,7 @@ namespace Microsoft.StreamProcessing
                     }
                     else
                     {
-                        var transformedPredicate = Extensions.TransformUnaryFunction<TOuterKey, TSource>(keySelector).Body;
+                        var transformedPredicate = Extensions.TransformFunctionNullAware<TOuterKey, TSource>(keySelector, 0).Body;
 
                         if (transformedPredicate == null) return Tuple.Create((Type)null, errorMessages);
                         transformedKeySelectorAsString = transformedPredicate.ExpressionToCSharp();

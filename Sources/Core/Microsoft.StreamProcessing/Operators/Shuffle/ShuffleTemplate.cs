@@ -218,7 +218,12 @@ using Microsoft.StreamProcessing.Internal.Collections;
             this.Write(" sourceBatch = batch as ");
             this.Write(this.ToStringHelper.ToStringWithCulture(sourceBatchClassType));
             this.Write(this.ToStringHelper.ToStringWithCulture(TOuterKeyTSourceGenericParameters));
-            this.Write(";\r\n\r\n        var count = batch.Count;\r\n        var srckey = batch.key.col;\r\n\r\n");
+            this.Write(";\r\n\r\n        var count = batch.Count;\r\n        var srckey = batch.key.col;\r\n");
+  if (this.payloadMightBeNull)
+    {
+            this.Write("        var _nullnessvector_col = sourceBatch._nullnessvector.col;\r\n");
+  }
+            this.Write("\r\n");
   foreach (var f in this.fields)
     {
         if (f.canBeFixed)
@@ -298,7 +303,7 @@ using Microsoft.StreamProcessing.Internal.Collections;
   if (isFirstLevelGroup)
     { 
             this.Write("                            bb.key.col[cc] = ");
-            this.Write(this.ToStringHelper.ToStringWithCulture(this.transformedKeySelectorAsString != string.Empty ? this.transformedKeySelectorAsString : "srckey[i]"));
+            this.Write(this.ToStringHelper.ToStringWithCulture(this.punctuationKeySelectorAsString != string.Empty ? this.punctuationKeySelectorAsString : "srckey[i]"));
             this.Write(";\r\n                            bb.hash.col[cc] = ");
             this.Write(this.ToStringHelper.ToStringWithCulture(innerHash));
             this.Write(";\r\n");
@@ -310,12 +315,12 @@ using Microsoft.StreamProcessing.Internal.Collections;
       if (transformedKeySelectorAsString != string.Empty)
         { 
             this.Write("                                var key = ");
-            this.Write(this.ToStringHelper.ToStringWithCulture(this.transformedKeySelectorAsString));
+            this.Write(this.ToStringHelper.ToStringWithCulture(this.punctuationKeySelectorAsString));
             this.Write(";\r\n                                var hash = src_hash[i] ^ ");
             this.Write(this.ToStringHelper.ToStringWithCulture(innerHash));
             this.Write(";\r\n                                bb.key.col[cc].outerGroup = srckey[i];\r\n      " +
                     "                          bb.key.col[cc].innerGroup = ");
-            this.Write(this.ToStringHelper.ToStringWithCulture(this.transformedKeySelectorAsString));
+            this.Write(this.ToStringHelper.ToStringWithCulture(this.punctuationKeySelectorAsString));
             this.Write(";\r\n                                bb.key.col[cc].hashCode = hash;\r\n             " +
                     "                   bb.hash.col[cc] = hash;\r\n");
       }

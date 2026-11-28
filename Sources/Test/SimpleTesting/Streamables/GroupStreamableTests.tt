@@ -288,4 +288,116 @@ foreach (var batch in new [] { string.Empty, "SmallBatch" })
         }
     }
 <# } #>
+
+    // A Group key selector that uses a class payload whole must see null for a row whose payload is null, as in row
+    // mode. Each query groups B = 3 at time 1, a null payload at 2 and B = 5 at 3, as points, with one reduce branch,
+    // and counts each group: the result is key * 10 + count.
+    public abstract class GroupNullClassPayloadTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
+    {
+        internal GroupNullClassPayloadTestsBase(bool columnar, bool strict)
+            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict).MapArity(1).ReduceArity(1)) { }
+
+        [TestMethod, TestCategory("Gated")]
+        public void KeySeesTheNullRow()
+            => Assert.AreEqual(
+                "1+:11, 2+:1, end 1-2:11, 3+:11, end 2-3:1, end 3-4:11",
+                NullPayloadRows.Show(NullPayloadRows.Points(NullPayloadRows.Classes(true)).GroupApply(p => p == null ? 0 : 1, g => g.Count(), (k, c) => (k.Key * 10) + (int)c)));
+
+        // Controls: the same class without the null row, and a struct payload whose second row has default values.
+        [TestMethod, TestCategory("Gated")]
+        public void KeyWithoutNulls()
+            => Assert.AreEqual(
+                "1+:11, end 1-2:11, 3+:11, end 3-4:11",
+                NullPayloadRows.Show(NullPayloadRows.Points(NullPayloadRows.Classes(false)).GroupApply(p => p == null ? 0 : 1, g => g.Count(), (k, c) => (k.Key * 10) + (int)c)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void StructKeySeesTheDefaultRow()
+            => Assert.AreEqual(
+                "1+:11, 2+:1, end 1-2:11, 3+:11, end 2-3:1, end 3-4:11",
+                NullPayloadRows.Show(NullPayloadRows.Points(NullPayloadRows.Structs()).GroupApply(p => p.Equals(new WholePayloadStruct()) ? 0 : 1, g => g.Count(), (k, c) => (k.Key * 10) + (int)c)));
+
+        // A group made by ReKey is not nested, and a key that reads a member of a call on the payload takes the other
+        // path for a key type that is not anonymous. The key becomes the payload: OrMarker gives B = -1 for null.
+        [TestMethod, TestCategory("Gated")]
+        public void NonNestedMemberOfCallKeySeesTheNullRow()
+            => Assert.AreEqual("1-2:3, 2-3:-1, 3-4:5", NonNested(NullPayloadRows.Classes(true)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void NonNestedMemberOfCallKeyWithoutNulls()
+            => Assert.AreEqual("1-2:3, 3-4:5", NonNested(NullPayloadRows.Classes(false)));
+
+        private static string NonNested(StreamEvent<WholePayloadClass>[] events)
+            => NullPayloadRows.Show(NullPayloadRows.Points(events).Shard(1).ReKey(p => NullPayloadKeys.OrMarker(p).B).SelectKey((k, p) => k).ReKey(k => Empty.Default).Unshard());
+    }
+
+    [TestClass]
+    public class GroupNullClassPayloadTestsRow : GroupNullClassPayloadTestsBase
+    {
+        public GroupNullClassPayloadTestsRow() : base(false, false) { }
+    }
+
+    [TestClass]
+    public class GroupNullClassPayloadTestsColumnar : GroupNullClassPayloadTestsBase
+    {
+        public GroupNullClassPayloadTestsColumnar() : base(true, false) { }
+    }
+
+    [TestClass]
+    public class GroupNullClassPayloadTestsColumnarStrict : GroupNullClassPayloadTestsBase
+    {
+        public GroupNullClassPayloadTestsColumnarStrict() : base(true, true) { }
+    }
+
+    // Called from generated code, so public. Sealed, not static: StyleCop puts static classes first (SA1204).
+    public sealed class NullPayloadKeys
+    {
+        // The payload, or a marker with B = -1 for a null payload.
+        public static WholePayloadClass OrMarker(WholePayloadClass p) => p ?? new WholePayloadClass { B = -1 };
+    }
+
+    // The inputs and the output form of the tests of a null class payload in Group, Shuffle, GroupAggregate and Detect.
+    internal static class NullPayloadRows
+    {
+        // B = 3 at time 1, a null payload at 2 (left out without nulls) and B = 5 at 3, as points.
+        public static StreamEvent<WholePayloadClass>[] Classes(bool withNull)
+            => withNull
+                ? new[] { StreamEvent.CreatePoint(1, Class(3)), StreamEvent.CreatePoint(2, (WholePayloadClass)null), StreamEvent.CreatePoint(3, Class(5)) }
+                : new[] { StreamEvent.CreatePoint(1, Class(3)), StreamEvent.CreatePoint(3, Class(5)) };
+
+        // As Classes(true), with a struct whose second row has default values.
+        public static StreamEvent<WholePayloadStruct>[] Structs()
+            => new[]
+            {
+                StreamEvent.CreatePoint(1, new WholePayloadStruct { A = 1, B = 3 }),
+                StreamEvent.CreatePoint(2, default(WholePayloadStruct)),
+                StreamEvent.CreatePoint(3, new WholePayloadStruct { A = 1, B = 5 }),
+            };
+
+        // The events as given. The Union keeps the next operator out of the ingress.
+        public static IStreamable<Empty, T> Points<T>(StreamEvent<T>[] events)
+            => events.ToObservable().ToStreamable()
+                .Union(System.Array.Empty<StreamEvent<T>>().ToObservable().ToStreamable());
+
+        // The events as start edges at their start times that never end, which the stream's properties say.
+        public static IStreamable<Empty, T> Starts<T>(StreamEvent<T>[] events)
+            => events.Select(e => StreamEvent.CreateStart(e.StartTime, e.Payload)).ToObservable().ToStreamable()
+                .Union(System.Array.Empty<StreamEvent<T>>().ToObservable().ToStreamable())
+                .SetProperty().IsConstantDuration(true, StreamEvent.InfinitySyncTime);
+
+        // Each data event as S+:v (start edge), end S-E:v (end edge) or S-E:v (interval), by sync time, then text.
+        public static string Show(IStreamable<Empty, int> query)
+            => string.Join(", ", query.ToStreamEventObservable().ToEnumerable().Where(e => e.IsData)
+                .Select(e => new { Sync = e.Kind == StreamEventKind.End ? e.EndTime : e.StartTime, Text = Text(e) })
+                .OrderBy(e => e.Sync).ThenBy(e => e.Text, System.StringComparer.Ordinal).Select(e => e.Text));
+
+        private static string Text(StreamEvent<int> e)
+        {
+            var value = e.Payload.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return e.Kind == StreamEventKind.Start ? e.StartTime + "+:" + value
+                : e.Kind == StreamEventKind.End ? "end " + e.StartTime + "-" + e.EndTime + ":" + value
+                : e.StartTime + "-" + e.EndTime + ":" + value;
+        }
+
+        private static WholePayloadClass Class(int b) => new WholePayloadClass { A = 1, B = b, Name = "n" + b };
+    }
 }

@@ -193,7 +193,7 @@ using Microsoft.StreamProcessing.Internal.Collections;
             this.Write(";\r\n");
  } 
  if (this.payloadMightBeNull) { 
-            this.Write("        resultBatch._nullnessvector = inputBatch._nullnessvector;\r\n");
+            this.Write("        resultBatch._nullnessvector = inputBatch._nullnessvector;\r\n        var _nullnessvector_col = inputBatch._nullnessvector.col;\r\n");
  } 
             this.Write("\r\n");
  if (!ungroupingToUnit && !swingingHashColumn) { 

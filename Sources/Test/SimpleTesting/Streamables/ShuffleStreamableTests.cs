@@ -533,4 +533,56 @@ namespace SimpleTesting
         }
     }
 
+    // A Shuffle key selector that uses a class payload whole must see null for a row whose payload is null, as in row
+    // mode. As GroupNullClassPayloadTests, with two reduce branches, so the key is computed in the shuffle.
+    public abstract class ShuffleNullClassPayloadTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
+    {
+        internal ShuffleNullClassPayloadTestsBase(bool columnar, bool strict)
+            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict).MapArity(1).ReduceArity(1)) { }
+
+        [TestMethod, TestCategory("Gated")]
+        public void KeySeesTheNullRow()
+            => Assert.AreEqual(
+                "1+:11, 2+:1, end 1-2:11, 3+:11, end 2-3:1, end 3-4:11",
+                TwoBranches(NullPayloadRows.Points(NullPayloadRows.Classes(true)), p => p == null ? 0 : 1));
+
+        // Controls: the same class without the null row, and a struct payload whose second row has default values.
+        [TestMethod, TestCategory("Gated")]
+        public void KeyWithoutNulls()
+            => Assert.AreEqual(
+                "1+:11, end 1-2:11, 3+:11, end 3-4:11",
+                TwoBranches(NullPayloadRows.Points(NullPayloadRows.Classes(false)), p => p == null ? 0 : 1));
+
+        [TestMethod, TestCategory("Gated")]
+        public void StructKeySeesTheDefaultRow()
+            => Assert.AreEqual(
+                "1+:11, 2+:1, end 1-2:11, 3+:11, end 2-3:1, end 3-4:11",
+                TwoBranches(NullPayloadRows.Points(NullPayloadRows.Structs()), p => p.Equals(new WholePayloadStruct()) ? 0 : 1));
+
+        private static string TwoBranches<T>(IStreamable<Empty, T> input, System.Linq.Expressions.Expression<System.Func<T, int>> key)
+        {
+            using (new ConfigModifier().DefaultScheduler(StreamScheduler.OwnedThreads(2)).Modify())
+            {
+                return NullPayloadRows.Show(input.GroupApply(key, g => g.Count(), (k, c) => (k.Key * 10) + (int)c));
+            }
+        }
+    }
+
+    [TestClass]
+    public class ShuffleNullClassPayloadTestsRow : ShuffleNullClassPayloadTestsBase
+    {
+        public ShuffleNullClassPayloadTestsRow() : base(false, false) { }
+    }
+
+    [TestClass]
+    public class ShuffleNullClassPayloadTestsColumnar : ShuffleNullClassPayloadTestsBase
+    {
+        public ShuffleNullClassPayloadTestsColumnar() : base(true, false) { }
+    }
+
+    [TestClass]
+    public class ShuffleNullClassPayloadTestsColumnarStrict : ShuffleNullClassPayloadTestsBase
+    {
+        public ShuffleNullClassPayloadTestsColumnarStrict() : base(true, true) { }
+    }
 }

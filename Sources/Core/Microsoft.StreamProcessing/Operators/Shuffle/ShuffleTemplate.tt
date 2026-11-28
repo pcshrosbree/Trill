@@ -152,6 +152,10 @@ internal sealed class <#= className #><#= genericParameters #> :
 
         var count = batch.Count;
         var srckey = batch.key.col;
+<#  if (this.payloadMightBeNull)
+    { #>
+        var _nullnessvector_col = sourceBatch._nullnessvector.col;
+<#  } #>
 
 <#  foreach (var f in this.fields)
     {
@@ -215,7 +219,7 @@ internal sealed class <#= className #><#= genericParameters #> :
                             bb.vother.col[cc] = src_vother[i];
 <#  if (isFirstLevelGroup)
     { #>
-                            bb.key.col[cc] = <#= this.transformedKeySelectorAsString != string.Empty ? this.transformedKeySelectorAsString : "srckey[i]" #>;
+                            bb.key.col[cc] = <#= this.punctuationKeySelectorAsString != string.Empty ? this.punctuationKeySelectorAsString : "srckey[i]" #>;
                             bb.hash.col[cc] = <#= innerHash #>;
 <#  }
     else
@@ -224,10 +228,10 @@ internal sealed class <#= className #><#= genericParameters #> :
                             {
 <#      if (transformedKeySelectorAsString != string.Empty)
         { #>
-                                var key = <#= this.transformedKeySelectorAsString #>;
+                                var key = <#= this.punctuationKeySelectorAsString #>;
                                 var hash = src_hash[i] ^ <#= innerHash #>;
                                 bb.key.col[cc].outerGroup = srckey[i];
-                                bb.key.col[cc].innerGroup = <#= this.transformedKeySelectorAsString #>;
+                                bb.key.col[cc].innerGroup = <#= this.punctuationKeySelectorAsString #>;
                                 bb.key.col[cc].hashCode = hash;
                                 bb.hash.col[cc] = hash;
 <#      }

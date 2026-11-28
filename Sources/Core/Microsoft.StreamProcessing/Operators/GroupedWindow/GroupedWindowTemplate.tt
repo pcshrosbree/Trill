@@ -144,6 +144,9 @@ internal sealed class <#= className #><#= genericParameters #> : UnaryPipe<Micro
         <# } #>
 
         <#= BatchGeneratedFrom_Unit_TInput #><#= UnitTInputGenericParameters #> batch = inputBatch as <#= BatchGeneratedFrom_Unit_TInput #><#= UnitTInputGenericParameters #>;
+        <# if (this.inputType.CanContainNull()) { #>
+        var _nullnessvector_col = batch._nullnessvector.col;
+        <# } #>
 
         <# if (this.outputFields.Count() > 1) { #>
         <#= TResult #> temporaryOutput;

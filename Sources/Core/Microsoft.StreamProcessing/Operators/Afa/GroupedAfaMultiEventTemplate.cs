@@ -226,7 +226,11 @@ using Microsoft.StreamProcessing.Internal.Collections;
             this.Write(this.ToStringHelper.ToStringWithCulture(sourceBatchTypeName));
             this.Write(" sourceBatch = batch as ");
             this.Write(this.ToStringHelper.ToStringWithCulture(sourceBatchTypeName));
-            this.Write(";\r\n\r\n        ");
+            this.Write(";\r\n        ");
+ if (this.payloadMightBeNull) {
+            this.Write("        var sourceBatch__nullnessvector_col = sourceBatch._nullnessvector.col;\r\n        ");
+ }
+            this.Write("\r\n        ");
  foreach (var f in this.sourceFields) { 
             this.Write("\r\n        ");
             this.Write(this.ToStringHelper.ToStringWithCulture(BeginColumnPointerDeclaration(f, "sourceBatch")));

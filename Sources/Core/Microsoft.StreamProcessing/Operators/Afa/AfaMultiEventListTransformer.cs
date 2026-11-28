@@ -18,6 +18,9 @@ namespace Microsoft.StreamProcessing
         private bool payloadIsAnon;
         private bool payloadHasNoFields;
 
+        // A list element of a row that the batch marks as null gives a null payload, as in row mode.
+        private readonly bool payloadMightBeNull;
+
         private AfaMultiEventListTemplate(string className, Type keyType, Type payloadType, Type registerType, Type accumulatorType)
             : base(className, keyType, payloadType, registerType, accumulatorType)
         {
@@ -30,6 +33,7 @@ namespace Microsoft.StreamProcessing
             {
                 this.sourceBatchTypeName = Transformer.GetBatchClassName(keyType, payloadType);
                 this.resultBatchTypeName = Transformer.GetBatchClassName(keyType, registerType);
+                this.payloadMightBeNull = payloadType.CanContainNull();
             }
 
             this.TAccumulator = accumulatorType.GetCSharpSourceSyntax();

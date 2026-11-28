@@ -99,7 +99,9 @@ namespace Microsoft.StreamProcessing
                 }
                 else
                 {
-                    var transformedFunction = Extensions.TransformUnaryFunction<Empty, TInput>(keySelector).Body;
+                    // A key selector that uses the payload whole sees null for a row that the batch marks as null, as in
+                    // row mode; the template defines the nullness array it reads.
+                    var transformedFunction = Extensions.TransformFunctionNullAware<Empty, TInput>(keySelector, 0).Body;
                     if (transformedFunction == null) return null;
                     transformedKeySelectorAsString = transformedFunction.ExpressionToCSharp();
                 }

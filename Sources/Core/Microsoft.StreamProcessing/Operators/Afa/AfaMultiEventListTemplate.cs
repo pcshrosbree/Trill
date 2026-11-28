@@ -77,6 +77,9 @@ using Microsoft.StreamProcessing.Internal.Collections;
             this.Write(" ");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.Name));
             this.Write(";\r\n");
+ }
+ if (this.payloadMightBeNull) {
+            this.Write("\r\n    // Whether the batch marks the payload of the row as null.\r\n    [DataMember]\r\n    public bool isNull;\r\n");
  } 
             this.Write("\r\n    public void Populate(");
             this.Write(this.ToStringHelper.ToStringWithCulture(sourceBatchTypeName));
@@ -87,6 +90,9 @@ using Microsoft.StreamProcessing.Internal.Collections;
             this.Write(" = ");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.AccessExpressionForRowValue("batch", "index")));
             this.Write(";\r\n");
+ }
+ if (this.payloadMightBeNull) {
+            this.Write("        this.isNull = (batch._nullnessvector.col[index >> 6] & (1L << (index & 0x3f))) != 0;\r\n");
  } 
             this.Write("    }\r\n}\r\n\r\n[DataContract]\r\ninternal sealed class ");
             this.Write(this.ToStringHelper.ToStringWithCulture(className));
@@ -691,11 +697,28 @@ using Microsoft.StreamProcessing.Internal.Collections;
         }
 
 private void CreateNewInstance(string s) {
+    var payloadVariable = this.payloadMightBeNull ? "payload" : "var payload";
 
+ if (this.payloadMightBeNull) {
+this.Write("                                        ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(TPayload));
+
+this.Write(" payload = default;\r\n                                        if (!");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(s));
+
+this.Write(".isNull)\r\n                                        {\r\n");
+
+ }
  if (payloadIsAnon) {
   var fieldArgs = String.Join(",", this.sourceFields.Select(f => $"{s}.{f.Name}"));
 
-this.Write("                                        var payload = (");
+this.Write("                                        ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(payloadVariable));
+
+this.Write(" = (");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(TPayload));
 
@@ -710,14 +733,22 @@ this.Write(this.ToStringHelper.ToStringWithCulture(fieldArgs));
 this.Write(" );\r\n");
 
  } else if (this.payloadHasNoFields) { 
-this.Write("                                        var payload = ");
+this.Write("                                        ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(payloadVariable));
+
+this.Write(" = ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(s));
 
 this.Write(".payload;\r\n");
 
  } else { 
-this.Write("                                        var payload = new ");
+this.Write("                                        ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(payloadVariable));
+
+this.Write(" = new ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(TPayload));
 
@@ -739,6 +770,10 @@ this.Write(this.ToStringHelper.ToStringWithCulture(f.Name));
 this.Write(";\r\n");
 
  } 
+ }
+ if (this.payloadMightBeNull) {
+this.Write("                                        }\r\n");
+
  } 
  } 
     }

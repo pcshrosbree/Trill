@@ -16,6 +16,9 @@ namespace Microsoft.StreamProcessing
         protected readonly List<Tuple<int, List<MultiEdgeInfo>>> edgeInfos = new List<Tuple<int, List<MultiEdgeInfo>>>();
         protected readonly List<Tuple<int, List<MultiEdgeInfo>>> startEdgeInfos = new List<Tuple<int, List<MultiEdgeInfo>>>();
 
+        // An accumulator that uses the event whole sees null for a row that the batch marks as null, as in row mode.
+        private readonly bool payloadMightBeNull;
+
         private GroupedAfaMultiEventTemplate(string className, Type keyType, Type payloadType, Type registerType, Type accumulatorType)
             : base(className, keyType, payloadType, registerType, accumulatorType)
         {
@@ -30,6 +33,7 @@ namespace Microsoft.StreamProcessing
             {
                 this.sourceBatchTypeName = Transformer.GetBatchClassName(keyType, payloadType);
                 this.resultBatchTypeName = Transformer.GetBatchClassName(keyType, registerType);
+                this.payloadMightBeNull = payloadType.CanContainNull();
             }
         }
 
@@ -75,7 +79,7 @@ namespace Microsoft.StreamProcessing
                             Initialize = (ts, reg) => multiArc.Initialize.Inline(ts, reg),
                             Accumulate = (ts, ev, reg, acc) =>
                             {
-                                var transformedAccumulate = Extensions.TransformFunction<TKey, TPayload>(multiArc.Accumulate, 1, batchVariableName: "sourceBatch");
+                                var transformedAccumulate = Extensions.TransformFunctionNullAware<TKey, TPayload>(multiArc.Accumulate, 1, batchVariableName: "sourceBatch");
                                 return transformedAccumulate.Inline(ts, reg, acc);
                             },
                             Fence = (ts, acc, reg) => multiArc.Fence.Inline(ts, acc, reg),
@@ -125,7 +129,7 @@ namespace Microsoft.StreamProcessing
                             Initialize = (ts, reg) => multiArc.Initialize.Inline(ts, reg),
                             Accumulate = (ts, ev, reg, acc) =>
                             {
-                                var transformedAccumulate = Extensions.TransformFunction<TKey, TPayload>(multiArc.Accumulate, 1, batchVariableName: "sourceBatch");
+                                var transformedAccumulate = Extensions.TransformFunctionNullAware<TKey, TPayload>(multiArc.Accumulate, 1, batchVariableName: "sourceBatch");
                                 return transformedAccumulate.Inline(ts, reg, acc);
                             },
                             Fence = (ts, acc, reg) => multiArc.Fence.Inline(ts, acc, reg),

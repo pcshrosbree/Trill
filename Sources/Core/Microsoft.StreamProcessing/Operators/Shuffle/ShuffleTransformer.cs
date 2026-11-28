@@ -17,6 +17,8 @@ namespace Microsoft.StreamProcessing
         public IEnumerable<MyFieldInfo> fields;
         public string inlinedHashCodeComputation;
         public string transformedKeySelectorAsString = string.Empty;
+        public string punctuationKeySelectorAsString = string.Empty;
+        private readonly bool payloadMightBeNull;
         private readonly string TOuterKeyTSourceGenericParameters;
         private readonly string TOuterKey;
         private readonly string TSource;
@@ -48,6 +50,7 @@ namespace Microsoft.StreamProcessing
             this.inlinedHashCodeComputation = inlinedHashCodeComputation;
             this.isFirstLevelGroup = !nested;
             this.powerOf2 = powerOf2;
+            this.payloadMightBeNull = sourceType.CanContainNull();
 
             var tm = new TypeMapper(outerKeyType, sourceType, innerKeyType);
             this.TOuterKey = tm.CSharpNameFor(outerKeyType);
@@ -103,10 +106,15 @@ namespace Microsoft.StreamProcessing
                         template.transformedKeySelectorAsString = string.Format(CultureInfo.InvariantCulture, "({0})Activator.CreateInstance(typeof({0}), {1})",
                             template.TInnerKey,
                             string.Join(",", newPrime.Arguments.Select(m => m.ExpressionToCSharp())));
+                        template.punctuationKeySelectorAsString = template.transformedKeySelectorAsString;
                     }
                     else
                     {
-                        template.transformedKeySelectorAsString = transformedKeySelector.Body.ExpressionToCSharp();
+                        // On a data row, a key selector that uses the payload whole sees null for a row that the batch
+                        // marks as null, as in row mode; the template defines the nullness array it reads. A punctuation
+                        // row keeps the payload rebuilt from its columns, as before.
+                        template.transformedKeySelectorAsString = Extensions.TransformFunctionNullAware<TOuterKey, TSource>(keySelector, 0).Body.ExpressionToCSharp();
+                        template.punctuationKeySelectorAsString = transformedKeySelector.Body.ExpressionToCSharp();
                         if (Config.UseMultiString &&
                             typeOfTInnerKey.Equals(typeof(string)) &&
                             keySelector.IsSimpleFieldOrPropertyAccess())

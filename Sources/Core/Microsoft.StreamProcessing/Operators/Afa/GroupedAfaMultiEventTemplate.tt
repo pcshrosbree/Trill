@@ -153,6 +153,9 @@ internal sealed class <#= className #> : CompiledAfaPipeBase<<#= TKey #>, <#= TP
 
         var srckey = batch.key.col;
         <#= sourceBatchTypeName #> sourceBatch = batch as <#= sourceBatchTypeName #>;
+        <# if (this.payloadMightBeNull) { #>
+        var sourceBatch__nullnessvector_col = sourceBatch._nullnessvector.col;
+        <# } #>
 
         <# foreach (var f in this.sourceFields) { #>
 

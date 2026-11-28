@@ -56,11 +56,20 @@ internal struct GeneratedEventRef
     [DataMember]
     public <#= f.Type.GetCSharpSourceSyntax() #> <#= f.Name #>;
 <# } #>
+<# if (this.payloadMightBeNull) { #>
+
+    // Whether the batch marks the payload of the row as null.
+    [DataMember]
+    public bool isNull;
+<# } #>
 
     public void Populate(<#= sourceBatchTypeName #> batch, int index)
     {
 <# foreach (var f in this.sourceFields) { #>
         this.<#= f.Name #> = <#= f.AccessExpressionForRowValue("batch", "index") #>;
+<# } #>
+<# if (this.payloadMightBeNull) { #>
+        this.isNull = (batch._nullnessvector.col[index >> 6] & (1L << (index & 0x3f))) != 0;
 <# } #>
     }
 }
@@ -735,17 +744,26 @@ public class AList<T>
 
 <#+
 private void CreateNewInstance(string s) {
+    var payloadVariable = this.payloadMightBeNull ? "payload" : "var payload";
 #>
+<#+ if (this.payloadMightBeNull) { #>
+                                        <#= TPayload #> payload = default;
+                                        if (!<#= s #>.isNull)
+                                        {
+<#+ } #>
 <#+ if (payloadIsAnon) {
   var fieldArgs = String.Join(",", this.sourceFields.Select(f => $"{s}.{f.Name}"));
 #>
-                                        var payload = (<#= TPayload  #>)Activator.CreateInstance(typeof(<#= TPayload #>) <#= fieldArgs #> );
+                                        <#= payloadVariable #> = (<#= TPayload  #>)Activator.CreateInstance(typeof(<#= TPayload #>) <#= fieldArgs #> );
 <#+ } else if (this.payloadHasNoFields) { #>
-                                        var payload = <#= s #>.payload;
+                                        <#= payloadVariable #> = <#= s #>.payload;
 <#+ } else { #>
-                                        var payload = new <#= TPayload  #>();
+                                        <#= payloadVariable #> = new <#= TPayload  #>();
 <#+ foreach (var f in this.sourceFields) { #>
                                         payload.<#= f.OriginalName #> = <#= s #>.<#= f.Name #>;
 <#+ } #>
+<#+ } #>
+<#+ if (this.payloadMightBeNull) { #>
+                                        }
 <#+ } #>
 <#+ } #>

@@ -127,4 +127,51 @@ namespace SimpleTesting
         private static System.Collections.Generic.List<RowModeReport> GroupedWindowReports(ConcurrentQueue<RowModeReport> reports)
             => reports.Where(r => r.Operator.GetType().Name.StartsWith("GroupedWindowStreamable", StringComparison.Ordinal)).ToList();
     }
+
+    // A GroupAggregate key selector that uses a class payload whole must see null for a row whose payload is null, as
+    // in row mode. The input is B = 3 at time 1, a null payload at 2 and B = 5 at 3, as start edges that never end, so
+    // on a stream without a grouping key GroupAggregate uses its grouped-window operator. The result is key * 10 +
+    // count.
+    public abstract class GroupAggregateNullClassPayloadTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
+    {
+        internal GroupAggregateNullClassPayloadTestsBase(bool columnar, bool strict)
+            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict)) { }
+
+        [TestMethod, TestCategory("Gated")]
+        public void KeySeesTheNullRow()
+            => Assert.AreEqual(
+                "1+:11, 2+:1, 3+:12, end 1-3:11",
+                NullPayloadRows.Show(NullPayloadRows.Starts(NullPayloadRows.Classes(true)).GroupAggregate(p => p == null ? 0 : 1, w => w.Count(), (g, c) => (g.Key * 10) + (int)c)));
+
+        // Controls: the same class without the null row, and a struct payload whose second row has default values.
+        [TestMethod, TestCategory("Gated")]
+        public void KeyWithoutNulls()
+            => Assert.AreEqual(
+                "1+:11, 3+:12, end 1-3:11",
+                NullPayloadRows.Show(NullPayloadRows.Starts(NullPayloadRows.Classes(false)).GroupAggregate(p => p == null ? 0 : 1, w => w.Count(), (g, c) => (g.Key * 10) + (int)c)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void StructKeySeesTheDefaultRow()
+            => Assert.AreEqual(
+                "1+:11, 2+:1, 3+:12, end 1-3:11",
+                NullPayloadRows.Show(NullPayloadRows.Starts(NullPayloadRows.Structs()).GroupAggregate(p => p.Equals(new WholePayloadStruct()) ? 0 : 1, w => w.Count(), (g, c) => (g.Key * 10) + (int)c)));
+    }
+
+    [TestClass]
+    public class GroupAggregateNullClassPayloadTestsRow : GroupAggregateNullClassPayloadTestsBase
+    {
+        public GroupAggregateNullClassPayloadTestsRow() : base(false, false) { }
+    }
+
+    [TestClass]
+    public class GroupAggregateNullClassPayloadTestsColumnar : GroupAggregateNullClassPayloadTestsBase
+    {
+        public GroupAggregateNullClassPayloadTestsColumnar() : base(true, false) { }
+    }
+
+    [TestClass]
+    public class GroupAggregateNullClassPayloadTestsColumnarStrict : GroupAggregateNullClassPayloadTestsBase
+    {
+        public GroupAggregateNullClassPayloadTestsColumnarStrict() : base(true, true) { }
+    }
 }

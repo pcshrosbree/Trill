@@ -1892,4 +1892,132 @@ namespace SimpleTesting
     {
         public AfaPatternFirstStepDefaultAccumulatorTestsColumnar() : base(true) { }
     }
+
+    // A multi-element arc's accumulator and a list arc must see null for an event whose payload is null, as in row mode.
+    // The input is B = 3 at time 1, a null payload at 2 and B = 5 at 3, as points that last 10. Each output is
+    // start-end:register.
+    public abstract class AfaNullClassPayloadTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
+    {
+        internal AfaNullClassPayloadTestsBase(bool columnar, bool strict)
+            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict)) { }
+
+        // One multi-element arc from the start state: each event matches alone.
+        [TestMethod, TestCategory("Gated")]
+        public void StartArcAccumulatorSeesTheNullRow()
+            => Assert.AreEqual("1-11:3, 2-12:100, 3-13:5", Detect(NullPayloadRows.Classes(true), StartArc()));
+
+        // A second multi-element arc, from a state that is not a start state: each match is two events in a row.
+        [TestMethod, TestCategory("Gated")]
+        public void LaterArcAccumulatorSeesTheNullRow()
+            => Assert.AreEqual("2-11:100, 3-12:5", Detect(NullPayloadRows.Classes(true), LaterArc()));
+
+        // A multi-element arc, then a list arc whose transfer looks for the null payload in its list.
+        [TestMethod, TestCategory("Gated")]
+        public void ListArcSeesTheNullRow()
+            => Assert.AreEqual("2-11:101, 3-12:1", Detect(NullPayloadRows.Classes(true), ListArc()));
+
+        // Controls: the same automata without the null row, and a struct payload whose second row has default values.
+        [TestMethod, TestCategory("Gated")]
+        public void StartArcAccumulatorWithoutNulls()
+            => Assert.AreEqual("1-11:3, 3-13:5", Detect(NullPayloadRows.Classes(false), StartArc()));
+
+        [TestMethod, TestCategory("Gated")]
+        public void LaterArcAccumulatorWithoutNulls()
+            => Assert.AreEqual("3-11:5", Detect(NullPayloadRows.Classes(false), LaterArc()));
+
+        [TestMethod, TestCategory("Gated")]
+        public void ListArcWithoutNulls()
+            => Assert.AreEqual("3-11:1", Detect(NullPayloadRows.Classes(false), ListArc()));
+
+        [TestMethod, TestCategory("Gated")]
+        public void StructStartArcAccumulatorSeesTheDefaultRow()
+        {
+            var afa = new Afa<WholePayloadStruct, int, int>();
+            afa.AddMultiElementArc(0, 1,
+                initialize: (t, r) => 0,
+                accumulate: (t, e, r, acc) => acc + (e.Equals(new WholePayloadStruct()) ? 100 : e.B),
+                fence: (t, acc, r) => true,
+                transfer: (t, acc, r) => acc);
+            afa.AddFinalState(1);
+            Assert.AreEqual("1-11:3, 2-12:100, 3-13:5", Detect(NullPayloadRows.Structs(), afa));
+        }
+
+        [TestMethod, TestCategory("Gated")]
+        public void StructListArcSeesTheDefaultRow()
+        {
+            var afa = new Afa<WholePayloadStruct, int, int>();
+            afa.AddMultiElementArc(0, 1,
+                initialize: (t, r) => 0,
+                accumulate: (t, e, r, acc) => acc + 1,
+                fence: (t, acc, r) => true);
+            afa.AddListElementArc(1, 2,
+                fence: (t, evs, r) => true,
+                transfer: (t, evs, r) => evs.Contains(new WholePayloadStruct()) ? 100 + evs.Count : evs.Count);
+            afa.AddFinalState(2);
+            Assert.AreEqual("2-11:101, 3-12:1", Detect(NullPayloadRows.Structs(), afa));
+        }
+
+        private static string Detect<T>(StreamEvent<T>[] events, Afa<T, int, int> afa)
+            => NullPayloadRows.Show(NullPayloadRows.Points(events).AlterEventDuration(10).SetProperty().IsSyncTimeSimultaneityFree(true).Detect(afa));
+
+        private static Afa<WholePayloadClass, int, int> StartArc()
+        {
+            var afa = new Afa<WholePayloadClass, int, int>();
+            afa.AddMultiElementArc(0, 1,
+                initialize: (t, r) => 0,
+                accumulate: (t, e, r, acc) => acc + (e == null ? 100 : e.B),
+                fence: (t, acc, r) => true,
+                transfer: (t, acc, r) => acc);
+            afa.AddFinalState(1);
+            return afa;
+        }
+
+        private static Afa<WholePayloadClass, int, int> LaterArc()
+        {
+            var afa = new Afa<WholePayloadClass, int, int>();
+            afa.AddMultiElementArc(0, 1,
+                initialize: (t, r) => 0,
+                accumulate: (t, e, r, acc) => acc + 1,
+                fence: (t, acc, r) => true);
+            afa.AddMultiElementArc(1, 2,
+                initialize: (t, r) => 0,
+                accumulate: (t, e, r, acc) => acc + (e == null ? 100 : e.B),
+                fence: (t, acc, r) => true,
+                transfer: (t, acc, r) => acc);
+            afa.AddFinalState(2);
+            return afa;
+        }
+
+        private static Afa<WholePayloadClass, int, int> ListArc()
+        {
+            var afa = new Afa<WholePayloadClass, int, int>();
+            afa.AddMultiElementArc(0, 1,
+                initialize: (t, r) => 0,
+                accumulate: (t, e, r, acc) => acc + 1,
+                fence: (t, acc, r) => true);
+            afa.AddListElementArc(1, 2,
+                fence: (t, evs, r) => true,
+                transfer: (t, evs, r) => evs.Contains(null) ? 100 + evs.Count : evs.Count);
+            afa.AddFinalState(2);
+            return afa;
+        }
+    }
+
+    [TestClass]
+    public class AfaNullClassPayloadTestsRow : AfaNullClassPayloadTestsBase
+    {
+        public AfaNullClassPayloadTestsRow() : base(false, false) { }
+    }
+
+    [TestClass]
+    public class AfaNullClassPayloadTestsColumnar : AfaNullClassPayloadTestsBase
+    {
+        public AfaNullClassPayloadTestsColumnar() : base(true, false) { }
+    }
+
+    [TestClass]
+    public class AfaNullClassPayloadTestsColumnarStrict : AfaNullClassPayloadTestsBase
+    {
+        public AfaNullClassPayloadTestsColumnarStrict() : base(true, true) { }
+    }
 }

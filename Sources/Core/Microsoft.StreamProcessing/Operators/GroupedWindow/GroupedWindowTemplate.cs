@@ -300,7 +300,11 @@ using Microsoft.StreamProcessing.Aggregates;
             this.Write(" batch = inputBatch as ");
             this.Write(this.ToStringHelper.ToStringWithCulture(BatchGeneratedFrom_Unit_TInput));
             this.Write(this.ToStringHelper.ToStringWithCulture(UnitTInputGenericParameters));
-            this.Write(";\r\n\r\n        ");
+            this.Write(";\r\n        ");
+ if (this.inputType.CanContainNull()) {
+            this.Write("        var _nullnessvector_col = batch._nullnessvector.col;\r\n        ");
+ }
+            this.Write("\r\n        ");
  if (this.outputFields.Count() > 1) { 
             this.Write("        ");
             this.Write(this.ToStringHelper.ToStringWithCulture(TResult));
