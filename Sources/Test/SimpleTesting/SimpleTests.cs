@@ -7138,23 +7138,30 @@ namespace SimpleTesting
         private string[] RoundTripStringColumn(string[] values, out long streamLength)
         {
             MemoryManager.GetColumnPool<string>().Get(out ColumnBatch<string> input);
-            input.UsedLength = values.Length;
-            Array.Copy(values, input.col, values.Length);
-
-            var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
-            using (var stream = new MemoryStream())
+            ColumnBatch<string> output = null;
+            try
             {
-                serializer.Serialize(stream, input);
-                streamLength = stream.Length;
-                stream.Position = 0;
-                var output = serializer.Deserialize(stream);
-                Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
+                input.UsedLength = values.Length;
+                Array.Copy(values, input.col, values.Length);
 
-                var result = new string[output.UsedLength];
-                Array.Copy(output.col, result, output.UsedLength);
-                output.ReturnClear();
+                var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
+                using (var stream = new MemoryStream())
+                {
+                    serializer.Serialize(stream, input);
+                    streamLength = stream.Length;
+                    stream.Position = 0;
+                    output = serializer.Deserialize(stream);
+                    Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
+
+                    var result = new string[output.UsedLength];
+                    Array.Copy(output.col, result, output.UsedLength);
+                    return result;
+                }
+            }
+            finally
+            {
+                output?.ReturnClear();
                 input.ReturnClear();
-                return result;
             }
         }
 
@@ -9031,23 +9038,30 @@ namespace SimpleTesting
         private string[] RoundTripStringColumn(string[] values, out long streamLength)
         {
             MemoryManager.GetColumnPool<string>().Get(out ColumnBatch<string> input);
-            input.UsedLength = values.Length;
-            Array.Copy(values, input.col, values.Length);
-
-            var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
-            using (var stream = new MemoryStream())
+            ColumnBatch<string> output = null;
+            try
             {
-                serializer.Serialize(stream, input);
-                streamLength = stream.Length;
-                stream.Position = 0;
-                var output = serializer.Deserialize(stream);
-                Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
+                input.UsedLength = values.Length;
+                Array.Copy(values, input.col, values.Length);
 
-                var result = new string[output.UsedLength];
-                Array.Copy(output.col, result, output.UsedLength);
-                output.ReturnClear();
+                var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
+                using (var stream = new MemoryStream())
+                {
+                    serializer.Serialize(stream, input);
+                    streamLength = stream.Length;
+                    stream.Position = 0;
+                    output = serializer.Deserialize(stream);
+                    Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
+
+                    var result = new string[output.UsedLength];
+                    Array.Copy(output.col, result, output.UsedLength);
+                    return result;
+                }
+            }
+            finally
+            {
+                output?.ReturnClear();
                 input.ReturnClear();
-                return result;
             }
         }
 
@@ -11047,23 +11061,30 @@ namespace SimpleTesting
         private string[] RoundTripStringColumn(string[] values, out long streamLength)
         {
             MemoryManager.GetColumnPool<string>().Get(out ColumnBatch<string> input);
-            input.UsedLength = values.Length;
-            Array.Copy(values, input.col, values.Length);
-
-            var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
-            using (var stream = new MemoryStream())
+            ColumnBatch<string> output = null;
+            try
             {
-                serializer.Serialize(stream, input);
-                streamLength = stream.Length;
-                stream.Position = 0;
-                var output = serializer.Deserialize(stream);
-                Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
+                input.UsedLength = values.Length;
+                Array.Copy(values, input.col, values.Length);
 
-                var result = new string[output.UsedLength];
-                Array.Copy(output.col, result, output.UsedLength);
-                output.ReturnClear();
+                var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
+                using (var stream = new MemoryStream())
+                {
+                    serializer.Serialize(stream, input);
+                    streamLength = stream.Length;
+                    stream.Position = 0;
+                    output = serializer.Deserialize(stream);
+                    Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
+
+                    var result = new string[output.UsedLength];
+                    Array.Copy(output.col, result, output.UsedLength);
+                    return result;
+                }
+            }
+            finally
+            {
+                output?.ReturnClear();
                 input.ReturnClear();
-                return result;
             }
         }
 
@@ -12941,23 +12962,30 @@ namespace SimpleTesting
         private string[] RoundTripStringColumn(string[] values, out long streamLength)
         {
             MemoryManager.GetColumnPool<string>().Get(out ColumnBatch<string> input);
-            input.UsedLength = values.Length;
-            Array.Copy(values, input.col, values.Length);
-
-            var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
-            using (var stream = new MemoryStream())
+            ColumnBatch<string> output = null;
+            try
             {
-                serializer.Serialize(stream, input);
-                streamLength = stream.Length;
-                stream.Position = 0;
-                var output = serializer.Deserialize(stream);
-                Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
+                input.UsedLength = values.Length;
+                Array.Copy(values, input.col, values.Length);
 
-                var result = new string[output.UsedLength];
-                Array.Copy(output.col, result, output.UsedLength);
-                output.ReturnClear();
+                var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
+                using (var stream = new MemoryStream())
+                {
+                    serializer.Serialize(stream, input);
+                    streamLength = stream.Length;
+                    stream.Position = 0;
+                    output = serializer.Deserialize(stream);
+                    Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
+
+                    var result = new string[output.UsedLength];
+                    Array.Copy(output.col, result, output.UsedLength);
+                    return result;
+                }
+            }
+            finally
+            {
+                output?.ReturnClear();
                 input.ReturnClear();
-                return result;
             }
         }
 
@@ -14956,23 +14984,30 @@ namespace SimpleTesting
         private string[] RoundTripStringColumn(string[] values, out long streamLength)
         {
             MemoryManager.GetColumnPool<string>().Get(out ColumnBatch<string> input);
-            input.UsedLength = values.Length;
-            Array.Copy(values, input.col, values.Length);
-
-            var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
-            using (var stream = new MemoryStream())
+            ColumnBatch<string> output = null;
+            try
             {
-                serializer.Serialize(stream, input);
-                streamLength = stream.Length;
-                stream.Position = 0;
-                var output = serializer.Deserialize(stream);
-                Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
+                input.UsedLength = values.Length;
+                Array.Copy(values, input.col, values.Length);
 
-                var result = new string[output.UsedLength];
-                Array.Copy(output.col, result, output.UsedLength);
-                output.ReturnClear();
+                var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
+                using (var stream = new MemoryStream())
+                {
+                    serializer.Serialize(stream, input);
+                    streamLength = stream.Length;
+                    stream.Position = 0;
+                    output = serializer.Deserialize(stream);
+                    Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
+
+                    var result = new string[output.UsedLength];
+                    Array.Copy(output.col, result, output.UsedLength);
+                    return result;
+                }
+            }
+            finally
+            {
+                output?.ReturnClear();
                 input.ReturnClear();
-                return result;
             }
         }
 
@@ -16849,23 +16884,30 @@ namespace SimpleTesting
         private string[] RoundTripStringColumn(string[] values, out long streamLength)
         {
             MemoryManager.GetColumnPool<string>().Get(out ColumnBatch<string> input);
-            input.UsedLength = values.Length;
-            Array.Copy(values, input.col, values.Length);
-
-            var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
-            using (var stream = new MemoryStream())
+            ColumnBatch<string> output = null;
+            try
             {
-                serializer.Serialize(stream, input);
-                streamLength = stream.Length;
-                stream.Position = 0;
-                var output = serializer.Deserialize(stream);
-                Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
+                input.UsedLength = values.Length;
+                Array.Copy(values, input.col, values.Length);
 
-                var result = new string[output.UsedLength];
-                Array.Copy(output.col, result, output.UsedLength);
-                output.ReturnClear();
+                var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
+                using (var stream = new MemoryStream())
+                {
+                    serializer.Serialize(stream, input);
+                    streamLength = stream.Length;
+                    stream.Position = 0;
+                    output = serializer.Deserialize(stream);
+                    Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
+
+                    var result = new string[output.UsedLength];
+                    Array.Copy(output.col, result, output.UsedLength);
+                    return result;
+                }
+            }
+            finally
+            {
+                output?.ReturnClear();
                 input.ReturnClear();
-                return result;
             }
         }
 
@@ -18865,23 +18907,30 @@ namespace SimpleTesting
         private string[] RoundTripStringColumn(string[] values, out long streamLength)
         {
             MemoryManager.GetColumnPool<string>().Get(out ColumnBatch<string> input);
-            input.UsedLength = values.Length;
-            Array.Copy(values, input.col, values.Length);
-
-            var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
-            using (var stream = new MemoryStream())
+            ColumnBatch<string> output = null;
+            try
             {
-                serializer.Serialize(stream, input);
-                streamLength = stream.Length;
-                stream.Position = 0;
-                var output = serializer.Deserialize(stream);
-                Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
+                input.UsedLength = values.Length;
+                Array.Copy(values, input.col, values.Length);
 
-                var result = new string[output.UsedLength];
-                Array.Copy(output.col, result, output.UsedLength);
-                output.ReturnClear();
+                var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
+                using (var stream = new MemoryStream())
+                {
+                    serializer.Serialize(stream, input);
+                    streamLength = stream.Length;
+                    stream.Position = 0;
+                    output = serializer.Deserialize(stream);
+                    Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
+
+                    var result = new string[output.UsedLength];
+                    Array.Copy(output.col, result, output.UsedLength);
+                    return result;
+                }
+            }
+            finally
+            {
+                output?.ReturnClear();
                 input.ReturnClear();
-                return result;
             }
         }
 
@@ -20759,23 +20808,30 @@ namespace SimpleTesting
         private string[] RoundTripStringColumn(string[] values, out long streamLength)
         {
             MemoryManager.GetColumnPool<string>().Get(out ColumnBatch<string> input);
-            input.UsedLength = values.Length;
-            Array.Copy(values, input.col, values.Length);
-
-            var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
-            using (var stream = new MemoryStream())
+            ColumnBatch<string> output = null;
+            try
             {
-                serializer.Serialize(stream, input);
-                streamLength = stream.Length;
-                stream.Position = 0;
-                var output = serializer.Deserialize(stream);
-                Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
+                input.UsedLength = values.Length;
+                Array.Copy(values, input.col, values.Length);
 
-                var result = new string[output.UsedLength];
-                Array.Copy(output.col, result, output.UsedLength);
-                output.ReturnClear();
+                var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
+                using (var stream = new MemoryStream())
+                {
+                    serializer.Serialize(stream, input);
+                    streamLength = stream.Length;
+                    stream.Position = 0;
+                    output = serializer.Deserialize(stream);
+                    Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
+
+                    var result = new string[output.UsedLength];
+                    Array.Copy(output.col, result, output.UsedLength);
+                    return result;
+                }
+            }
+            finally
+            {
+                output?.ReturnClear();
                 input.ReturnClear();
-                return result;
             }
         }
 
