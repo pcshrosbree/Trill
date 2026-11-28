@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: "en-US"
+reviews:
+  profile: "assertive"
+  suggested_reviewers: false
+  path_instructions:
+    - path: "Sources/Core/**"
+      instructions: |
+        Trill runs a query in row mode or in columnar mode, which uses generated code; a columnar
+        query can still run some operators in row mode. Columnar results must keep row mode's
+        semantics for null class payloads (marked in the batch's _nullnessvector), rows the
+        batch's bitvector marks absent, punctuation and low-watermark rows, and empty or partial
+        batches. Flag payload-field reads that bypass the nullness or row-validity checks, and
+        reads beyond the batch's Count; valid rows in a partial batch remain readable. Flag a
+        fallback to row mode where the change claims columnar code. A change to a .tt template
+        must make the same change to its checked-in generated .cs file. When a change affects a
+        diagram's agreement between the modes or its row-mode fallbacks, check
+        docs/site/DiagramTests/BothModesTests.cs: remove resolved entries from KnownDifferences
+        or KnownRowModeFallbacks, and investigate a new difference before recording it.
+    - path: "Sources/Test/**"
+      instructions: |
+        A test of a columnar change should compare row, columnar and strict-columnar results,
+        using ConfigModifier to set ForceRowBasedExecution and DontFallBackToRowBasedExecution,
+        and use Config.RowModeReporter where it checks which operators fall back to row mode.
+        Each test should isolate one guard, with a control that passes before the change.
+    - path: "docs/site/**"
+      instructions: |
+        When a change affects a diagram's agreement between the modes or its row-mode fallbacks,
+        check docs/site/DiagramTests/BothModesTests.cs: remove resolved entries from
+        KnownDifferences or KnownRowModeFallbacks, and investigate a new difference before
+        recording it.
