@@ -199,8 +199,9 @@ namespace SimpleTesting
             var query = input1.Join(input2, e => e.field1, e => e.field1, (l, r) => new { EventType = (l.field1 * 2).ToString(), GameId = ((int)r.field2).ToString(), });
             var result = query.ToPayloadEnumerable().ToArray();
 
-            Assert.IsTrue(result.Length == 200);
-            Assert.IsTrue(result.All(gd => gd.EventType == gd.GameId));
+            // Keys 0..199 occur once on each side, so each pair (2k, 2k) occurs exactly once.
+            var expected = Enumerable.Range(0, 200).Select(k => new { EventType = (2 * k).ToString(), GameId = (2 * k).ToString(), }).ToArray();
+            CollectionAssert.AreEquivalent(expected, result);
         }
 
         [TestMethod, TestCategory("Gated")]
@@ -562,8 +563,9 @@ namespace SimpleTesting
             var query = input1.Join(input2, e => e.field1, e => e.field1, (l, r) => new { EventType = (l.field1 * 2).ToString(), GameId = ((int)r.field2).ToString(), });
             var result = query.ToPayloadEnumerable().ToArray();
 
-            Assert.IsTrue(result.Length == 200);
-            Assert.IsTrue(result.All(gd => gd.EventType == gd.GameId));
+            // Keys 0..199 occur once on each side, so each pair (2k, 2k) occurs exactly once.
+            var expected = Enumerable.Range(0, 200).Select(k => new { EventType = (2 * k).ToString(), GameId = (2 * k).ToString(), }).ToArray();
+            CollectionAssert.AreEquivalent(expected, result);
         }
 
         [TestMethod, TestCategory("Gated")]
@@ -924,8 +926,9 @@ namespace SimpleTesting
             var query = input1.Join(input2, e => e.field1, e => e.field1, (l, r) => new { EventType = (l.field1 * 2).ToString(), GameId = ((int)r.field2).ToString(), });
             var result = query.ToPayloadEnumerable().ToArray();
 
-            Assert.IsTrue(result.Length == 200);
-            Assert.IsTrue(result.All(gd => gd.EventType == gd.GameId));
+            // Keys 0..199 occur once on each side, so each pair (2k, 2k) occurs exactly once.
+            var expected = Enumerable.Range(0, 200).Select(k => new { EventType = (2 * k).ToString(), GameId = (2 * k).ToString(), }).ToArray();
+            CollectionAssert.AreEquivalent(expected, result);
         }
 
         [TestMethod, TestCategory("Gated")]
@@ -1287,8 +1290,9 @@ namespace SimpleTesting
             var query = input1.Join(input2, e => e.field1, e => e.field1, (l, r) => new { EventType = (l.field1 * 2).ToString(), GameId = ((int)r.field2).ToString(), });
             var result = query.ToPayloadEnumerable().ToArray();
 
-            Assert.IsTrue(result.Length == 200);
-            Assert.IsTrue(result.All(gd => gd.EventType == gd.GameId));
+            // Keys 0..199 occur once on each side, so each pair (2k, 2k) occurs exactly once.
+            var expected = Enumerable.Range(0, 200).Select(k => new { EventType = (2 * k).ToString(), GameId = (2 * k).ToString(), }).ToArray();
+            CollectionAssert.AreEquivalent(expected, result);
         }
 
         [TestMethod, TestCategory("Gated")]
