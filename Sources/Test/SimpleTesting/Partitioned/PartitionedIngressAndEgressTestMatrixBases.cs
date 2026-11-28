@@ -242,11 +242,7 @@ namespace SimpleTesting.PartitionedIngressAndEgress
         }
 
         internal static readonly ConfigModifier baseConfigModifier = new ConfigModifier()
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(
-                Config.CodegenOptions.MultiStringFlags.Wrappers |
-                Config.CodegenOptions.MultiStringFlags.VectorOperations);
+            .DontFallBackToRowBasedExecution(true);
 
         private readonly DisorderPolicy disorderPolicy;
         private readonly PeriodicPunctuationPolicy punctuationPolicy;

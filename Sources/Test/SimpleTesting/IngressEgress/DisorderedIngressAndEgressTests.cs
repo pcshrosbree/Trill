@@ -21,9 +21,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowDrop105() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -118,9 +116,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowDrop105Diagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -249,9 +245,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowDrop1020() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -334,9 +328,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowDrop1020Diagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -453,9 +445,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowDrop105Time() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -616,9 +606,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowDrop105TimeDiagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -813,9 +801,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowDrop1020Time() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -964,9 +950,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowDrop1020TimeDiagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1149,9 +1133,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowThrow105() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1244,9 +1226,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowThrow105Diagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1347,9 +1327,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowThrow1020() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1446,9 +1424,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowThrow1020Diagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1579,9 +1555,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowThrow105Time() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1674,9 +1648,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowThrow105TimeDiagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1777,9 +1749,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowThrow1020Time() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1942,9 +1912,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowThrow1020TimeDiagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2141,9 +2109,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowAdjust105() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2243,9 +2209,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowAdjust105Diagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2379,9 +2343,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowAdjust1020() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2464,9 +2426,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowAdjust1020Diagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2583,9 +2543,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowAdjust105Time() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2751,9 +2709,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowAdjust105TimeDiagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2953,9 +2909,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowAdjust1020Time() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3104,9 +3058,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsRowAdjust1020TimeDiagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3288,11 +3240,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchDrop105() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3386,11 +3336,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchDrop105Diagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3518,11 +3466,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchDrop1020() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3604,11 +3550,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchDrop1020Diagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3724,11 +3668,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchDrop105Time() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3888,11 +3830,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchDrop105TimeDiagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -4086,11 +4026,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchDrop1020Time() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -4238,11 +4176,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchDrop1020TimeDiagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -4424,11 +4360,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchThrow105() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -4520,11 +4454,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchThrow105Diagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -4624,11 +4556,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchThrow1020() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -4724,11 +4654,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchThrow1020Diagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -4858,11 +4786,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchThrow105Time() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -4954,11 +4880,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchThrow105TimeDiagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -5058,11 +4982,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchThrow1020Time() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -5224,11 +5146,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchThrow1020TimeDiagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -5424,11 +5344,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchAdjust105() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -5527,11 +5445,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchAdjust105Diagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -5664,11 +5580,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchAdjust1020() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -5750,11 +5664,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchAdjust1020Diagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -5870,11 +5782,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchAdjust105Time() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -6039,11 +5949,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchAdjust105TimeDiagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -6242,11 +6150,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchAdjust1020Time() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -6394,11 +6300,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsRowSmallBatchAdjust1020TimeDiagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -6581,9 +6485,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarDrop105() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -6678,9 +6580,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarDrop105Diagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -6809,9 +6709,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarDrop1020() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -6894,9 +6792,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarDrop1020Diagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -7013,9 +6909,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarDrop105Time() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -7176,9 +7070,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarDrop105TimeDiagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -7373,9 +7265,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarDrop1020Time() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -7524,9 +7414,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarDrop1020TimeDiagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -7709,9 +7597,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarThrow105() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -7804,9 +7690,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarThrow105Diagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -7907,9 +7791,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarThrow1020() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -8006,9 +7888,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarThrow1020Diagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -8139,9 +8019,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarThrow105Time() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -8234,9 +8112,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarThrow105TimeDiagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -8337,9 +8213,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarThrow1020Time() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -8502,9 +8376,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarThrow1020TimeDiagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -8701,9 +8573,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarAdjust105() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -8803,9 +8673,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarAdjust105Diagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -8939,9 +8807,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarAdjust1020() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -9024,9 +8890,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarAdjust1020Diagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -9143,9 +9007,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarAdjust105Time() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -9311,9 +9173,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarAdjust105TimeDiagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -9513,9 +9373,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarAdjust1020Time() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -9664,9 +9522,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
         public DisorderedIngressAndEgressTestsColumnarAdjust1020TimeDiagnostic() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -9848,11 +9704,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchDrop105() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -9946,11 +9800,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchDrop105Diagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -10078,11 +9930,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchDrop1020() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -10164,11 +10014,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchDrop1020Diagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -10284,11 +10132,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchDrop105Time() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -10448,11 +10294,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchDrop105TimeDiagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -10646,11 +10490,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchDrop1020Time() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -10798,11 +10640,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchDrop1020TimeDiagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -10984,11 +10824,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchThrow105() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -11080,11 +10918,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchThrow105Diagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -11184,11 +11020,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchThrow1020() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -11284,11 +11118,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchThrow1020Diagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -11418,11 +11250,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchThrow105Time() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -11514,11 +11344,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchThrow105TimeDiagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -11618,11 +11446,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchThrow1020Time() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -11784,11 +11610,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchThrow1020TimeDiagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -11984,11 +11808,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchAdjust105() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -12087,11 +11909,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchAdjust105Diagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -12224,11 +12044,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchAdjust1020() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -12310,11 +12128,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchAdjust1020Diagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -12430,11 +12246,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchAdjust105Time() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -12599,11 +12413,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchAdjust105TimeDiagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -12802,11 +12614,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchAdjust1020Time() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -12954,11 +12764,9 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     {
         public DisorderedIngressAndEgressTestsColumnarSmallBatchAdjust1020TimeDiagnostic() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]

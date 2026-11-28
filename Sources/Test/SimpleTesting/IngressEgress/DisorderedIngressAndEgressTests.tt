@@ -40,23 +40,21 @@ foreach (var diagnostic in new[] {string.Empty, "Diagnostic"})
     {
         public DisorderedIngressAndEgressTests<#= suffix #>() : base(
             new ConfigModifier()
-<#  switch (orientation)
-    {
-        case "Row": #>
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-<#          break;
-        case "Columnar": #>
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-<#          break;
-    } #>
 <#  if (!string.IsNullOrEmpty(batch))
     { #>
             .DataBatchSize(100)
 <#  } #>
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+<#  switch (orientation)
+    {
+        case "Row": #>
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
+<#          break;
+        case "Columnar": #>
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
+<#          break;
+    } #>
         { }
 
         [TestMethod, TestCategory("Gated")]

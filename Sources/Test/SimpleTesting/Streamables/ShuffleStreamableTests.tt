@@ -99,7 +99,7 @@ foreach (var batch in new [] { string.Empty, "SmallBatch" })
         [TestMethod, TestCategory("Gated")]
         public void ShuffleStreamable3<#= suffix #>()
         {
-            using (var modifier = new ConfigModifier().UseMultiString(true)
+            using (var modifier = new ConfigModifier()
                 .DefaultScheduler(StreamScheduler.OwnedThreads(2))
                 .Modify())
             {
@@ -137,31 +137,28 @@ foreach (var batch in new [] { string.Empty, "SmallBatch" })
         [TestMethod, TestCategory("Gated")]
         public void ShuffleStreamable4<#= suffix #>()
         {
-            using (var modifier = new ConfigModifier().UseMultiString(true).Modify())
-            {
-                var input = Enumerable.Range(0, 100)
-                    .Select(i => new MyData { field1 = i, field2 = (i % 10).ToString(), });
+            var input = Enumerable.Range(0, 100)
+                .Select(i => new MyData { field1 = i, field2 = (i % 10).ToString(), });
 
-                var stream = input.ToStatStreamable();
-                var result = stream
-                    .Shard(2)
-                    .ReKey(e => e.field2)
-                    .ReDistribute()
-                    .Query(str => str.Count())
-                    .SelectKey((g, c) => new StructTuple<string, int> { Item1 = g, Item2 = (int)c, })
-                    .Unshuffle()
-                    .Unshard()
-                    .ToAtemporalObservable()
-                    .ToEnumerable()
-                    .OrderBy(e => e.Item1)
-                    .ToArray();
-                var ct = result.Length;
-                var expected = input
-                    .GroupBy(e => e.field2, (k, v) => new StructTuple<string, int> { Item1 = k, Item2 = v.Count(), })
-                    .ToArray();
+            var stream = input.ToStatStreamable();
+            var result = stream
+                .Shard(2)
+                .ReKey(e => e.field2)
+                .ReDistribute()
+                .Query(str => str.Count())
+                .SelectKey((g, c) => new StructTuple<string, int> { Item1 = g, Item2 = (int)c, })
+                .Unshuffle()
+                .Unshard()
+                .ToAtemporalObservable()
+                .ToEnumerable()
+                .OrderBy(e => e.Item1)
+                .ToArray();
+            var ct = result.Length;
+            var expected = input
+                .GroupBy(e => e.field2, (k, v) => new StructTuple<string, int> { Item1 = k, Item2 = v.Count(), })
+                .ToArray();
 
-                Assert.IsTrue(expected.SequenceEqual(result));
-            }
+            Assert.IsTrue(expected.SequenceEqual(result));
 
             // TODO: this test has an intermittent memory leak only in the lab. Temporarily disable until this can be debugged.
             MemoryManager.Free(true);

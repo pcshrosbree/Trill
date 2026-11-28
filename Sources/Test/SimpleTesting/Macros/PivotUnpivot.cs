@@ -45,9 +45,7 @@ namespace SimpleTesting
     {
         public UnpivotTestsRow() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(false)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.None))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -112,9 +110,7 @@ namespace SimpleTesting
     {
         public PivotTestsRow() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(false)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.None))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -178,11 +174,9 @@ namespace SimpleTesting
     public class UnpivotTestsRowSmallBatch : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public UnpivotTestsRowSmallBatch() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(false)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.None))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -246,11 +240,9 @@ namespace SimpleTesting
     public class PivotTestsRowSmallBatch : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public PivotTestsRowSmallBatch() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(false)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.None))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -315,9 +307,7 @@ namespace SimpleTesting
     {
         public UnpivotTestsColumnar() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(false)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.None))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -382,9 +372,7 @@ namespace SimpleTesting
     {
         public PivotTestsColumnar() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(false)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.None))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -448,11 +436,9 @@ namespace SimpleTesting
     public class UnpivotTestsColumnarSmallBatch : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public UnpivotTestsColumnarSmallBatch() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(false)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.None))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -516,11 +502,9 @@ namespace SimpleTesting
     public class PivotTestsColumnarSmallBatch : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public PivotTestsColumnarSmallBatch() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(false)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.None))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]

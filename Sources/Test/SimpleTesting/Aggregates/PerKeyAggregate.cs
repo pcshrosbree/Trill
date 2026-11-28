@@ -20,9 +20,7 @@ namespace SimpleTesting
         public AggregateByKey()
             : base(new ConfigModifier()
                         .ForceRowBasedExecution(false)
-                        .DontFallBackToRowBasedExecution(true)
-                        .UseMultiString(false)
-                        .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.None))
+                        .DontFallBackToRowBasedExecution(true))
        { }
 
         [TestMethod, TestCategory("Gated")]

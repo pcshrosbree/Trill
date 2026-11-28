@@ -104,8 +104,8 @@ namespace SimpleTesting
     {
         private readonly bool columnar;
 
-        internal WhereWholePayloadTestsBase(bool columnar, bool multiString, Config.CodegenOptions.MultiStringFlags transforms = Config.CodegenOptions.MultiStringFlags.None)
-            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(columnar).UseMultiString(multiString).MultiStringTransforms(transforms))
+        internal WhereWholePayloadTestsBase(bool columnar)
+            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(columnar))
             => this.columnar = columnar;
 
         [TestMethod, TestCategory("Gated")]
@@ -312,26 +312,13 @@ namespace SimpleTesting
     [TestClass]
     public class WhereWholePayloadTestsRow : WhereWholePayloadTestsBase
     {
-        public WhereWholePayloadTestsRow() : base(false, false) { }
+        public WhereWholePayloadTestsRow() : base(false) { }
     }
 
     [TestClass]
     public class WhereWholePayloadTestsColumnar : WhereWholePayloadTestsBase
     {
-        public WhereWholePayloadTestsColumnar() : base(true, false) { }
-    }
-
-    [TestClass]
-    public class WhereWholePayloadTestsColumnarMultiString : WhereWholePayloadTestsBase
-    {
-        public WhereWholePayloadTestsColumnarMultiString() : base(true, true) { }
-    }
-
-    [TestClass]
-    public class WhereWholePayloadTestsColumnarMultiStringTransforms : WhereWholePayloadTestsBase
-    {
-        public WhereWholePayloadTestsColumnarMultiStringTransforms()
-            : base(true, true, Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations) { }
+        public WhereWholePayloadTestsColumnar() : base(true) { }
     }
 
     // A predicate that uses a class payload whole must see null for a row whose payload is null, as in row mode. The

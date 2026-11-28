@@ -17,9 +17,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRow() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -93,9 +91,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowTime() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -141,9 +137,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowDrop() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -187,9 +181,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowDrop10() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -233,9 +225,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowDrop1000() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -279,9 +269,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowDropTime() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -327,9 +315,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowDrop10Time() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -375,9 +361,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowDrop1000Time() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -423,9 +407,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowThrow() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -469,9 +451,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowThrow10() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -515,9 +495,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowThrow1000() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -561,9 +539,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowThrowTime() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -609,9 +585,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowThrow10Time() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -657,9 +631,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowThrow1000Time() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -705,9 +677,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowAdjust() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -751,9 +721,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowAdjust10() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -797,9 +765,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowAdjust1000() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -843,9 +809,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowAdjustTime() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -891,9 +855,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowAdjust10Time() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -939,9 +901,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsRowAdjust1000Time() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -986,11 +946,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatch : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatch() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1063,11 +1021,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchTime : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchTime() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1112,11 +1068,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchDrop : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchDrop() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1159,11 +1113,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchDrop10 : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchDrop10() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1206,11 +1158,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchDrop1000 : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchDrop1000() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1253,11 +1203,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchDropTime : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchDropTime() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1302,11 +1250,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchDrop10Time : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchDrop10Time() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1351,11 +1297,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchDrop1000Time : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchDrop1000Time() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1400,11 +1344,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchThrow : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchThrow() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1447,11 +1389,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchThrow10 : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchThrow10() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1494,11 +1434,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchThrow1000 : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchThrow1000() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1541,11 +1479,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchThrowTime : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchThrowTime() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1590,11 +1526,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchThrow10Time : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchThrow10Time() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1639,11 +1573,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchThrow1000Time : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchThrow1000Time() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1688,11 +1620,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchAdjust : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchAdjust() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1735,11 +1665,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchAdjust10 : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchAdjust10() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1782,11 +1710,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchAdjust1000 : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchAdjust1000() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1829,11 +1755,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchAdjustTime : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchAdjustTime() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1878,11 +1802,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchAdjust10Time : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchAdjust10Time() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1927,11 +1849,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsRowSmallBatchAdjust1000Time : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsRowSmallBatchAdjust1000Time() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -1977,9 +1897,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnar() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2053,9 +1971,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarTime() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2101,9 +2017,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarDrop() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2147,9 +2061,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarDrop10() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2193,9 +2105,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarDrop1000() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2239,9 +2149,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarDropTime() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2287,9 +2195,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarDrop10Time() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2335,9 +2241,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarDrop1000Time() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2383,9 +2287,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarThrow() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2429,9 +2331,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarThrow10() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2475,9 +2375,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarThrow1000() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2521,9 +2419,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarThrowTime() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2569,9 +2465,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarThrow10Time() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2617,9 +2511,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarThrow1000Time() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2665,9 +2557,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarAdjust() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2711,9 +2601,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarAdjust10() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2757,9 +2645,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarAdjust1000() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2803,9 +2689,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarAdjustTime() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2851,9 +2735,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarAdjust10Time() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2899,9 +2781,7 @@ namespace SimpleTesting
     {
         public IngressAndEgressTestsColumnarAdjust1000Time() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -2946,11 +2826,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatch : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatch() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3023,11 +2901,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchTime : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchTime() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3072,11 +2948,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchDrop : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchDrop() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3119,11 +2993,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchDrop10 : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchDrop10() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3166,11 +3038,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchDrop1000 : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchDrop1000() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3213,11 +3083,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchDropTime : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchDropTime() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3262,11 +3130,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchDrop10Time : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchDrop10Time() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3311,11 +3177,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchDrop1000Time : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchDrop1000Time() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3360,11 +3224,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchThrow : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchThrow() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3407,11 +3269,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchThrow10 : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchThrow10() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3454,11 +3314,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchThrow1000 : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchThrow1000() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3501,11 +3359,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchThrowTime : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchThrowTime() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3550,11 +3406,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchThrow10Time : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchThrow10Time() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3599,11 +3453,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchThrow1000Time : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchThrow1000Time() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3648,11 +3500,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchAdjust : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchAdjust() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3695,11 +3545,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchAdjust10 : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchAdjust10() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3742,11 +3590,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchAdjust1000 : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchAdjust1000() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3789,11 +3635,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchAdjustTime : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchAdjustTime() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3838,11 +3682,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchAdjust10Time : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchAdjust10Time() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -3887,11 +3729,9 @@ namespace SimpleTesting
     public class IngressAndEgressTestsColumnarSmallBatchAdjust1000Time : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTestsColumnarSmallBatchAdjust1000Time() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]

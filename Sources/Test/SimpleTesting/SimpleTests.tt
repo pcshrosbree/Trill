@@ -174,25 +174,23 @@ foreach (var disorderPolicy in (new [] { string.Empty, "Floating" }))
     public class SimpleTests<#= suffix #> : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public SimpleTests<#= suffix #>() : base(new ConfigModifier()
-<#  switch (orientation)
-    {
-        case "Row": #>
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-<#          break;
-        case "Columnar": #>
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-<#          break;
-    }
-    if (!string.IsNullOrEmpty(disorderPolicy)) { #>
+<#  if (!string.IsNullOrEmpty(disorderPolicy)) { #>
             .AllowFloatingReorderPolicy(true)
 <#  }
     if (!string.IsNullOrEmpty(batch)) { #>
             .DataBatchSize(100)
-<#  } #>
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+<#  }
+    switch (orientation)
+    {
+        case "Row": #>
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
+<#          break;
+        case "Columnar": #>
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
+<#          break;
+    } #>
         { }
 
         // Total number of input events
@@ -2144,43 +2142,71 @@ foreach (var disorderPolicy in (new [] { string.Empty, "Floating" }))
         [TestMethod, TestCategory("Gated")]
         public void CharArraySerialization<#= suffix #>()
         {
+            // A string column is written as one char array. With CharArrayToUTF8 the array is written as UTF-8, with
+            // None as UTF-16. Both must give back every string: empty, null, ASCII and non-ASCII.
+            var samples = new[]
+            {
+                "caf\u00E9 cr\u00E8me", "Gr\u00FC\u00DFe", "\u65E5\u672C\u8A9E", "emoji \uD83D\uDE00 pair", "\u00A0\u20AC\u2603",
+            };
+            foreach (var level in new[] { SerializationCompressionLevel.None, SerializationCompressionLevel.CharArrayToUTF8 })
+            {
+                using (var modifier = new ConfigModifier().SerializationCompressionLevel(level).Modify())
+                {
+                    var rand = new Random(0);
+                    for (int x = 0; x < 6; x++)
+                    {
+                        var input = new string[1 + rand.Next(Config.DataBatchSize - 1)];
+                        for (int i = 0; i < input.Length; i++)
+                        {
+                            var toss = rand.NextDouble();
+                            if (x == 0) input[i] = string.Empty;
+                            else if (x == 1) input[i] = null;
+                            else if (toss < 0.2) input[i] = string.Empty;
+                            else if (toss < 0.4) input[i] = null;
+                            else if (toss < 0.7) input[i] = samples[rand.Next(samples.Length)] + i;
+                            else input[i] = Guid.NewGuid().ToString();
+                        }
+
+                        CollectionAssert.AreEqual(input, RoundTripStringColumn(input, out _), level + ", batch " + x);
+                    }
+                }
+            }
+
+            // ASCII takes one byte a char in UTF-8 and two in UTF-16, so a shorter stream shows that the level reached
+            // the encoder.
+            var ascii = Enumerable.Range(0, 50).Select(i => "ascii-" + i).ToArray();
+            long none, utf8;
+            using (var modifier = new ConfigModifier().SerializationCompressionLevel(SerializationCompressionLevel.None).Modify())
+            {
+                CollectionAssert.AreEqual(ascii, RoundTripStringColumn(ascii, out none));
+            }
             using (var modifier = new ConfigModifier().SerializationCompressionLevel(SerializationCompressionLevel.CharArrayToUTF8).Modify())
             {
-                var rand = new Random(0);
+                CollectionAssert.AreEqual(ascii, RoundTripStringColumn(ascii, out utf8));
+            }
+            Assert.IsTrue(utf8 < none, "UTF-8 stream " + utf8 + " bytes, UTF-16 stream " + none + " bytes");
+        }
 
-                for (int x = 0; x < 5; x++)
-                {
-                    var inputStr = new MultiString();
+        private string[] RoundTripStringColumn(string[] values, out long streamLength)
+        {
+            MemoryManager.GetColumnPool<string>().Get(out ColumnBatch<string> input);
+            input.UsedLength = values.Length;
+            Array.Copy(values, input.col, values.Length);
 
-                    var toss1 = rand.NextDouble();
-                    var usedLength = 1 + rand.Next(Config.DataBatchSize - 1);
+            var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
+            using (var stream = new MemoryStream())
+            {
+                serializer.Serialize(stream, input);
+                streamLength = stream.Length;
+                stream.Position = 0;
+                var output = serializer.Deserialize(stream);
+                Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
 
-                    for (int i = 0; i < usedLength; i++)
-                    {
-                        var toss = rand.NextDouble();
-                        string str = toss < 0.2 ? string.Empty : Guid.NewGuid().ToString();
-                        if (x == 0) str = string.Empty;
-                        inputStr.AddString(str);
-                    }
-
-                    inputStr.Seal();
-
-                    StateSerializer<MultiString> s = StreamSerializer.Create<MultiString>(new SerializerSettings { });
-                    var ms = new MemoryStream { Position = 0 };
-
-                    s.Serialize(ms, inputStr);
-                    ms.Position = 0;
-                    var resultStr = s.Deserialize(ms);
-
-                    Assert.IsTrue(resultStr.Count == inputStr.Count);
-
-                    for (int j = 0; j < inputStr.Count; j++)
-                    {
-                        Assert.IsTrue(inputStr[j] == resultStr[j]);
-                    }
-                    resultStr.Dispose();
-                    inputStr.Dispose();
-                }
+                var result = new string[output.UsedLength];
+                Array.Copy(output.col, result, output.UsedLength);
+                output.ReturnClear();
+                input.ReturnClear();
+                return result;
             }
         }
 

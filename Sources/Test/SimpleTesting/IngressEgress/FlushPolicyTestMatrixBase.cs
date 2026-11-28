@@ -139,10 +139,6 @@ namespace SimpleTesting.Flush
         internal static readonly ConfigModifier baseConfigModifier = new ConfigModifier()
             .ForceRowBasedExecution(true)
             .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(
-                Config.CodegenOptions.MultiStringFlags.Wrappers |
-                Config.CodegenOptions.MultiStringFlags.VectorOperations)
             .DataBatchSize(BatchSize);
 
         private readonly DisorderPolicy disorderPolicy;

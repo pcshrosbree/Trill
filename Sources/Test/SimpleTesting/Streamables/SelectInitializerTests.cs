@@ -215,12 +215,4 @@ namespace SimpleTesting
         public SelectInitializerTestsColumnar()
             : base(new ConfigModifier().ForceRowBasedExecution(false).DontFallBackToRowBasedExecution(false)) { }
     }
-
-    [TestClass]
-    public class SelectInitializerTestsColumnarMultiString : SelectInitializerTestsBase
-    {
-        public SelectInitializerTestsColumnarMultiString()
-            : base(new ConfigModifier().ForceRowBasedExecution(false).DontFallBackToRowBasedExecution(false)
-                .UseMultiString(true).MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.VectorOperations)) { }
-    }
 }

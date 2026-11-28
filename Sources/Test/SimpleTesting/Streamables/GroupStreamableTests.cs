@@ -242,26 +242,23 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void Group7Row()
         {
-            using (var modifier = new ConfigModifier().UseMultiString(true).Modify())
-            {
-                var input = Enumerable.Range(0, 100)
-                    .Select(i => new MyData { field1 = i, field2 = (i % 10).ToString(), })
-                    ;
-                var stream = input
-                    .ToStatStreamable();
-                var result = stream
-                    .GroupApply(e => e.field2, str => str.Count(), (g, c) => new StructTuple<string, int> { Item1 = g.Key, Item2 = (int)c, })
-                    .ToStreamEventObservable().Where(e => e.IsData)
-                    .Select(e => e.Payload)
-                    .ToEnumerable()
-                    .OrderBy(e => e.Item1)
-                    .ToArray();
-                var expected = input
-                    .GroupBy(e => e.field2, (k, v) => new StructTuple<string, int> { Item1 = k, Item2 = v.Count(), })
-                    .ToArray()
-                    ;
-                Assert.IsTrue(expected.SequenceEqual(result));
-            }
+            var input = Enumerable.Range(0, 100)
+                .Select(i => new MyData { field1 = i, field2 = (i % 10).ToString(), })
+                ;
+            var stream = input
+                .ToStatStreamable();
+            var result = stream
+                .GroupApply(e => e.field2, str => str.Count(), (g, c) => new StructTuple<string, int> { Item1 = g.Key, Item2 = (int)c, })
+                .ToStreamEventObservable().Where(e => e.IsData)
+                .Select(e => e.Payload)
+                .ToEnumerable()
+                .OrderBy(e => e.Item1)
+                .ToArray();
+            var expected = input
+                .GroupBy(e => e.field2, (k, v) => new StructTuple<string, int> { Item1 = k, Item2 = v.Count(), })
+                .ToArray()
+                ;
+            Assert.IsTrue(expected.SequenceEqual(result));
         }
     }
 
@@ -457,26 +454,23 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void Group7RowSmallBatch()
         {
-            using (var modifier = new ConfigModifier().UseMultiString(true).Modify())
-            {
-                var input = Enumerable.Range(0, 100)
-                    .Select(i => new MyData { field1 = i, field2 = (i % 10).ToString(), })
-                    ;
-                var stream = input
-                    .ToStatStreamable();
-                var result = stream
-                    .GroupApply(e => e.field2, str => str.Count(), (g, c) => new StructTuple<string, int> { Item1 = g.Key, Item2 = (int)c, })
-                    .ToStreamEventObservable().Where(e => e.IsData)
-                    .Select(e => e.Payload)
-                    .ToEnumerable()
-                    .OrderBy(e => e.Item1)
-                    .ToArray();
-                var expected = input
-                    .GroupBy(e => e.field2, (k, v) => new StructTuple<string, int> { Item1 = k, Item2 = v.Count(), })
-                    .ToArray()
-                    ;
-                Assert.IsTrue(expected.SequenceEqual(result));
-            }
+            var input = Enumerable.Range(0, 100)
+                .Select(i => new MyData { field1 = i, field2 = (i % 10).ToString(), })
+                ;
+            var stream = input
+                .ToStatStreamable();
+            var result = stream
+                .GroupApply(e => e.field2, str => str.Count(), (g, c) => new StructTuple<string, int> { Item1 = g.Key, Item2 = (int)c, })
+                .ToStreamEventObservable().Where(e => e.IsData)
+                .Select(e => e.Payload)
+                .ToEnumerable()
+                .OrderBy(e => e.Item1)
+                .ToArray();
+            var expected = input
+                .GroupBy(e => e.field2, (k, v) => new StructTuple<string, int> { Item1 = k, Item2 = v.Count(), })
+                .ToArray()
+                ;
+            Assert.IsTrue(expected.SequenceEqual(result));
         }
     }
 
@@ -671,26 +665,23 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void Group7Columnar()
         {
-            using (var modifier = new ConfigModifier().UseMultiString(true).Modify())
-            {
-                var input = Enumerable.Range(0, 100)
-                    .Select(i => new MyData { field1 = i, field2 = (i % 10).ToString(), })
-                    ;
-                var stream = input
-                    .ToStatStreamable();
-                var result = stream
-                    .GroupApply(e => e.field2, str => str.Count(), (g, c) => new StructTuple<string, int> { Item1 = g.Key, Item2 = (int)c, })
-                    .ToStreamEventObservable().Where(e => e.IsData)
-                    .Select(e => e.Payload)
-                    .ToEnumerable()
-                    .OrderBy(e => e.Item1)
-                    .ToArray();
-                var expected = input
-                    .GroupBy(e => e.field2, (k, v) => new StructTuple<string, int> { Item1 = k, Item2 = v.Count(), })
-                    .ToArray()
-                    ;
-                Assert.IsTrue(expected.SequenceEqual(result));
-            }
+            var input = Enumerable.Range(0, 100)
+                .Select(i => new MyData { field1 = i, field2 = (i % 10).ToString(), })
+                ;
+            var stream = input
+                .ToStatStreamable();
+            var result = stream
+                .GroupApply(e => e.field2, str => str.Count(), (g, c) => new StructTuple<string, int> { Item1 = g.Key, Item2 = (int)c, })
+                .ToStreamEventObservable().Where(e => e.IsData)
+                .Select(e => e.Payload)
+                .ToEnumerable()
+                .OrderBy(e => e.Item1)
+                .ToArray();
+            var expected = input
+                .GroupBy(e => e.field2, (k, v) => new StructTuple<string, int> { Item1 = k, Item2 = v.Count(), })
+                .ToArray()
+                ;
+            Assert.IsTrue(expected.SequenceEqual(result));
         }
     }
 
@@ -886,26 +877,23 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void Group7ColumnarSmallBatch()
         {
-            using (var modifier = new ConfigModifier().UseMultiString(true).Modify())
-            {
-                var input = Enumerable.Range(0, 100)
-                    .Select(i => new MyData { field1 = i, field2 = (i % 10).ToString(), })
-                    ;
-                var stream = input
-                    .ToStatStreamable();
-                var result = stream
-                    .GroupApply(e => e.field2, str => str.Count(), (g, c) => new StructTuple<string, int> { Item1 = g.Key, Item2 = (int)c, })
-                    .ToStreamEventObservable().Where(e => e.IsData)
-                    .Select(e => e.Payload)
-                    .ToEnumerable()
-                    .OrderBy(e => e.Item1)
-                    .ToArray();
-                var expected = input
-                    .GroupBy(e => e.field2, (k, v) => new StructTuple<string, int> { Item1 = k, Item2 = v.Count(), })
-                    .ToArray()
-                    ;
-                Assert.IsTrue(expected.SequenceEqual(result));
-            }
+            var input = Enumerable.Range(0, 100)
+                .Select(i => new MyData { field1 = i, field2 = (i % 10).ToString(), })
+                ;
+            var stream = input
+                .ToStatStreamable();
+            var result = stream
+                .GroupApply(e => e.field2, str => str.Count(), (g, c) => new StructTuple<string, int> { Item1 = g.Key, Item2 = (int)c, })
+                .ToStreamEventObservable().Where(e => e.IsData)
+                .Select(e => e.Payload)
+                .ToEnumerable()
+                .OrderBy(e => e.Item1)
+                .ToArray();
+            var expected = input
+                .GroupBy(e => e.field2, (k, v) => new StructTuple<string, int> { Item1 = k, Item2 = v.Count(), })
+                .ToArray()
+                ;
+            Assert.IsTrue(expected.SequenceEqual(result));
         }
     }
 }

@@ -6,24 +6,23 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace SimpleTesting
 {
-    public struct MultiStringKeyComparerEvent
+    public struct StringKeyComparerEvent
     {
         public string Key;
     }
 
-    // String keys with a key comparer (equal lengths are equal keys, hash = length) while columnar batches store
-    // strings as MultiString columns. Generated grouping and shuffling code must hash such keys with the comparer,
-    // not with the MultiString hash vector, which computes the default string hash.
-    public abstract class MultiStringKeyComparerTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
+    // String keys with a key comparer (equal lengths are equal keys, hash = length). Generated grouping and
+    // shuffling code must hash such keys with the comparer, not with the default string hash.
+    public abstract class StringKeyComparerTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
     {
-        internal MultiStringKeyComparerTestsBase(bool columnar, bool strict)
-            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict).UseMultiString(true)) { }
+        internal StringKeyComparerTestsBase(bool columnar, bool strict)
+            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict)) { }
 
         // One event per key, all from time 1 to time 11.
-        private static IStreamable<Empty, MultiStringKeyComparerEvent> Input(params string[] keys)
-            => keys.Select(k => StreamEvent.CreateInterval(1, 11, new MultiStringKeyComparerEvent { Key = k })).ToObservable().ToStreamable();
+        private static IStreamable<Empty, StringKeyComparerEvent> Input(params string[] keys)
+            => keys.Select(k => StreamEvent.CreateInterval(1, 11, new StringKeyComparerEvent { Key = k })).ToObservable().ToStreamable();
 
-        private static IStreamable<Empty, MultiStringKeyComparerEvent> WithComparer(IStreamable<Empty, MultiStringKeyComparerEvent> input)
+        private static IStreamable<Empty, StringKeyComparerEvent> WithComparer(IStreamable<Empty, StringKeyComparerEvent> input)
             => input.SetProperty().EqualityComparer(e => e.Key, (a, b) => a.Length == b.Length, a => a.Length);
 
         // Both inputs hold the key "a", so the comparer on the left agrees with default equality on every key.
@@ -59,20 +58,20 @@ namespace SimpleTesting
     }
 
     [TestClass]
-    public class MultiStringKeyComparerTestsRow : MultiStringKeyComparerTestsBase
+    public class StringKeyComparerTestsRow : StringKeyComparerTestsBase
     {
-        public MultiStringKeyComparerTestsRow() : base(false, false) { }
+        public StringKeyComparerTestsRow() : base(false, false) { }
     }
 
     [TestClass]
-    public class MultiStringKeyComparerTestsColumnar : MultiStringKeyComparerTestsBase
+    public class StringKeyComparerTestsColumnar : StringKeyComparerTestsBase
     {
-        public MultiStringKeyComparerTestsColumnar() : base(true, false) { }
+        public StringKeyComparerTestsColumnar() : base(true, false) { }
     }
 
     [TestClass]
-    public class MultiStringKeyComparerTestsColumnarStrict : MultiStringKeyComparerTestsBase
+    public class StringKeyComparerTestsColumnarStrict : StringKeyComparerTestsBase
     {
-        public MultiStringKeyComparerTestsColumnarStrict() : base(true, true) { }
+        public StringKeyComparerTestsColumnarStrict() : base(true, true) { }
     }
 }

@@ -161,9 +161,7 @@ namespace SimpleTesting
     {
         public SimpleTestsFusedRow() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         // Total number of input events
@@ -792,11 +790,9 @@ namespace SimpleTesting
     public class SimpleTestsFusedRowFloating : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public SimpleTestsFusedRowFloating() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .AllowFloatingReorderPolicy(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         // Total number of input events
@@ -1425,11 +1421,9 @@ namespace SimpleTesting
     public class SimpleTestsFusedRowSmallBatch : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public SimpleTestsFusedRowSmallBatch() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         // Total number of input events
@@ -2058,12 +2052,10 @@ namespace SimpleTesting
     public class SimpleTestsFusedRowSmallBatchFloating : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public SimpleTestsFusedRowSmallBatchFloating() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .AllowFloatingReorderPolicy(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         // Total number of input events
@@ -2693,9 +2685,7 @@ namespace SimpleTesting
     {
         public SimpleTestsFusedColumnar() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         // Total number of input events
@@ -3324,11 +3314,9 @@ namespace SimpleTesting
     public class SimpleTestsFusedColumnarFloating : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public SimpleTestsFusedColumnarFloating() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .AllowFloatingReorderPolicy(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         // Total number of input events
@@ -3957,11 +3945,9 @@ namespace SimpleTesting
     public class SimpleTestsFusedColumnarSmallBatch : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public SimpleTestsFusedColumnarSmallBatch() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         // Total number of input events
@@ -4590,12 +4576,10 @@ namespace SimpleTesting
     public class SimpleTestsFusedColumnarSmallBatchFloating : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public SimpleTestsFusedColumnarSmallBatchFloating() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .AllowFloatingReorderPolicy(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         // Total number of input events
@@ -5225,9 +5209,7 @@ namespace SimpleTesting
     {
         public SimpleTestsRow() : base(new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         // Total number of input events
@@ -7108,43 +7090,71 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void CharArraySerializationRow()
         {
+            // A string column is written as one char array. With CharArrayToUTF8 the array is written as UTF-8, with
+            // None as UTF-16. Both must give back every string: empty, null, ASCII and non-ASCII.
+            var samples = new[]
+            {
+                "caf\u00E9 cr\u00E8me", "Gr\u00FC\u00DFe", "\u65E5\u672C\u8A9E", "emoji \uD83D\uDE00 pair", "\u00A0\u20AC\u2603",
+            };
+            foreach (var level in new[] { SerializationCompressionLevel.None, SerializationCompressionLevel.CharArrayToUTF8 })
+            {
+                using (var modifier = new ConfigModifier().SerializationCompressionLevel(level).Modify())
+                {
+                    var rand = new Random(0);
+                    for (int x = 0; x < 6; x++)
+                    {
+                        var input = new string[1 + rand.Next(Config.DataBatchSize - 1)];
+                        for (int i = 0; i < input.Length; i++)
+                        {
+                            var toss = rand.NextDouble();
+                            if (x == 0) input[i] = string.Empty;
+                            else if (x == 1) input[i] = null;
+                            else if (toss < 0.2) input[i] = string.Empty;
+                            else if (toss < 0.4) input[i] = null;
+                            else if (toss < 0.7) input[i] = samples[rand.Next(samples.Length)] + i;
+                            else input[i] = Guid.NewGuid().ToString();
+                        }
+
+                        CollectionAssert.AreEqual(input, RoundTripStringColumn(input, out _), level + ", batch " + x);
+                    }
+                }
+            }
+
+            // ASCII takes one byte a char in UTF-8 and two in UTF-16, so a shorter stream shows that the level reached
+            // the encoder.
+            var ascii = Enumerable.Range(0, 50).Select(i => "ascii-" + i).ToArray();
+            long none, utf8;
+            using (var modifier = new ConfigModifier().SerializationCompressionLevel(SerializationCompressionLevel.None).Modify())
+            {
+                CollectionAssert.AreEqual(ascii, RoundTripStringColumn(ascii, out none));
+            }
             using (var modifier = new ConfigModifier().SerializationCompressionLevel(SerializationCompressionLevel.CharArrayToUTF8).Modify())
             {
-                var rand = new Random(0);
+                CollectionAssert.AreEqual(ascii, RoundTripStringColumn(ascii, out utf8));
+            }
+            Assert.IsTrue(utf8 < none, "UTF-8 stream " + utf8 + " bytes, UTF-16 stream " + none + " bytes");
+        }
 
-                for (int x = 0; x < 5; x++)
-                {
-                    var inputStr = new MultiString();
+        private string[] RoundTripStringColumn(string[] values, out long streamLength)
+        {
+            MemoryManager.GetColumnPool<string>().Get(out ColumnBatch<string> input);
+            input.UsedLength = values.Length;
+            Array.Copy(values, input.col, values.Length);
 
-                    var toss1 = rand.NextDouble();
-                    var usedLength = 1 + rand.Next(Config.DataBatchSize - 1);
+            var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
+            using (var stream = new MemoryStream())
+            {
+                serializer.Serialize(stream, input);
+                streamLength = stream.Length;
+                stream.Position = 0;
+                var output = serializer.Deserialize(stream);
+                Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
 
-                    for (int i = 0; i < usedLength; i++)
-                    {
-                        var toss = rand.NextDouble();
-                        string str = toss < 0.2 ? string.Empty : Guid.NewGuid().ToString();
-                        if (x == 0) str = string.Empty;
-                        inputStr.AddString(str);
-                    }
-
-                    inputStr.Seal();
-
-                    StateSerializer<MultiString> s = StreamSerializer.Create<MultiString>(new SerializerSettings { });
-                    var ms = new MemoryStream { Position = 0 };
-
-                    s.Serialize(ms, inputStr);
-                    ms.Position = 0;
-                    var resultStr = s.Deserialize(ms);
-
-                    Assert.IsTrue(resultStr.Count == inputStr.Count);
-
-                    for (int j = 0; j < inputStr.Count; j++)
-                    {
-                        Assert.IsTrue(inputStr[j] == resultStr[j]);
-                    }
-                    resultStr.Dispose();
-                    inputStr.Dispose();
-                }
+                var result = new string[output.UsedLength];
+                Array.Copy(output.col, result, output.UsedLength);
+                output.ReturnClear();
+                input.ReturnClear();
+                return result;
             }
         }
 
@@ -7213,11 +7223,9 @@ namespace SimpleTesting
     public class SimpleTestsRowFloating : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public SimpleTestsRowFloating() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .AllowFloatingReorderPolicy(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         // Total number of input events
@@ -8975,43 +8983,71 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void CharArraySerializationRowFloating()
         {
+            // A string column is written as one char array. With CharArrayToUTF8 the array is written as UTF-8, with
+            // None as UTF-16. Both must give back every string: empty, null, ASCII and non-ASCII.
+            var samples = new[]
+            {
+                "caf\u00E9 cr\u00E8me", "Gr\u00FC\u00DFe", "\u65E5\u672C\u8A9E", "emoji \uD83D\uDE00 pair", "\u00A0\u20AC\u2603",
+            };
+            foreach (var level in new[] { SerializationCompressionLevel.None, SerializationCompressionLevel.CharArrayToUTF8 })
+            {
+                using (var modifier = new ConfigModifier().SerializationCompressionLevel(level).Modify())
+                {
+                    var rand = new Random(0);
+                    for (int x = 0; x < 6; x++)
+                    {
+                        var input = new string[1 + rand.Next(Config.DataBatchSize - 1)];
+                        for (int i = 0; i < input.Length; i++)
+                        {
+                            var toss = rand.NextDouble();
+                            if (x == 0) input[i] = string.Empty;
+                            else if (x == 1) input[i] = null;
+                            else if (toss < 0.2) input[i] = string.Empty;
+                            else if (toss < 0.4) input[i] = null;
+                            else if (toss < 0.7) input[i] = samples[rand.Next(samples.Length)] + i;
+                            else input[i] = Guid.NewGuid().ToString();
+                        }
+
+                        CollectionAssert.AreEqual(input, RoundTripStringColumn(input, out _), level + ", batch " + x);
+                    }
+                }
+            }
+
+            // ASCII takes one byte a char in UTF-8 and two in UTF-16, so a shorter stream shows that the level reached
+            // the encoder.
+            var ascii = Enumerable.Range(0, 50).Select(i => "ascii-" + i).ToArray();
+            long none, utf8;
+            using (var modifier = new ConfigModifier().SerializationCompressionLevel(SerializationCompressionLevel.None).Modify())
+            {
+                CollectionAssert.AreEqual(ascii, RoundTripStringColumn(ascii, out none));
+            }
             using (var modifier = new ConfigModifier().SerializationCompressionLevel(SerializationCompressionLevel.CharArrayToUTF8).Modify())
             {
-                var rand = new Random(0);
+                CollectionAssert.AreEqual(ascii, RoundTripStringColumn(ascii, out utf8));
+            }
+            Assert.IsTrue(utf8 < none, "UTF-8 stream " + utf8 + " bytes, UTF-16 stream " + none + " bytes");
+        }
 
-                for (int x = 0; x < 5; x++)
-                {
-                    var inputStr = new MultiString();
+        private string[] RoundTripStringColumn(string[] values, out long streamLength)
+        {
+            MemoryManager.GetColumnPool<string>().Get(out ColumnBatch<string> input);
+            input.UsedLength = values.Length;
+            Array.Copy(values, input.col, values.Length);
 
-                    var toss1 = rand.NextDouble();
-                    var usedLength = 1 + rand.Next(Config.DataBatchSize - 1);
+            var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
+            using (var stream = new MemoryStream())
+            {
+                serializer.Serialize(stream, input);
+                streamLength = stream.Length;
+                stream.Position = 0;
+                var output = serializer.Deserialize(stream);
+                Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
 
-                    for (int i = 0; i < usedLength; i++)
-                    {
-                        var toss = rand.NextDouble();
-                        string str = toss < 0.2 ? string.Empty : Guid.NewGuid().ToString();
-                        if (x == 0) str = string.Empty;
-                        inputStr.AddString(str);
-                    }
-
-                    inputStr.Seal();
-
-                    StateSerializer<MultiString> s = StreamSerializer.Create<MultiString>(new SerializerSettings { });
-                    var ms = new MemoryStream { Position = 0 };
-
-                    s.Serialize(ms, inputStr);
-                    ms.Position = 0;
-                    var resultStr = s.Deserialize(ms);
-
-                    Assert.IsTrue(resultStr.Count == inputStr.Count);
-
-                    for (int j = 0; j < inputStr.Count; j++)
-                    {
-                        Assert.IsTrue(inputStr[j] == resultStr[j]);
-                    }
-                    resultStr.Dispose();
-                    inputStr.Dispose();
-                }
+                var result = new string[output.UsedLength];
+                Array.Copy(output.col, result, output.UsedLength);
+                output.ReturnClear();
+                input.ReturnClear();
+                return result;
             }
         }
 
@@ -9080,11 +9116,9 @@ namespace SimpleTesting
     public class SimpleTestsRowSmallBatch : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public SimpleTestsRowSmallBatch() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         // Total number of input events
@@ -10965,43 +10999,71 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void CharArraySerializationRowSmallBatch()
         {
+            // A string column is written as one char array. With CharArrayToUTF8 the array is written as UTF-8, with
+            // None as UTF-16. Both must give back every string: empty, null, ASCII and non-ASCII.
+            var samples = new[]
+            {
+                "caf\u00E9 cr\u00E8me", "Gr\u00FC\u00DFe", "\u65E5\u672C\u8A9E", "emoji \uD83D\uDE00 pair", "\u00A0\u20AC\u2603",
+            };
+            foreach (var level in new[] { SerializationCompressionLevel.None, SerializationCompressionLevel.CharArrayToUTF8 })
+            {
+                using (var modifier = new ConfigModifier().SerializationCompressionLevel(level).Modify())
+                {
+                    var rand = new Random(0);
+                    for (int x = 0; x < 6; x++)
+                    {
+                        var input = new string[1 + rand.Next(Config.DataBatchSize - 1)];
+                        for (int i = 0; i < input.Length; i++)
+                        {
+                            var toss = rand.NextDouble();
+                            if (x == 0) input[i] = string.Empty;
+                            else if (x == 1) input[i] = null;
+                            else if (toss < 0.2) input[i] = string.Empty;
+                            else if (toss < 0.4) input[i] = null;
+                            else if (toss < 0.7) input[i] = samples[rand.Next(samples.Length)] + i;
+                            else input[i] = Guid.NewGuid().ToString();
+                        }
+
+                        CollectionAssert.AreEqual(input, RoundTripStringColumn(input, out _), level + ", batch " + x);
+                    }
+                }
+            }
+
+            // ASCII takes one byte a char in UTF-8 and two in UTF-16, so a shorter stream shows that the level reached
+            // the encoder.
+            var ascii = Enumerable.Range(0, 50).Select(i => "ascii-" + i).ToArray();
+            long none, utf8;
+            using (var modifier = new ConfigModifier().SerializationCompressionLevel(SerializationCompressionLevel.None).Modify())
+            {
+                CollectionAssert.AreEqual(ascii, RoundTripStringColumn(ascii, out none));
+            }
             using (var modifier = new ConfigModifier().SerializationCompressionLevel(SerializationCompressionLevel.CharArrayToUTF8).Modify())
             {
-                var rand = new Random(0);
+                CollectionAssert.AreEqual(ascii, RoundTripStringColumn(ascii, out utf8));
+            }
+            Assert.IsTrue(utf8 < none, "UTF-8 stream " + utf8 + " bytes, UTF-16 stream " + none + " bytes");
+        }
 
-                for (int x = 0; x < 5; x++)
-                {
-                    var inputStr = new MultiString();
+        private string[] RoundTripStringColumn(string[] values, out long streamLength)
+        {
+            MemoryManager.GetColumnPool<string>().Get(out ColumnBatch<string> input);
+            input.UsedLength = values.Length;
+            Array.Copy(values, input.col, values.Length);
 
-                    var toss1 = rand.NextDouble();
-                    var usedLength = 1 + rand.Next(Config.DataBatchSize - 1);
+            var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
+            using (var stream = new MemoryStream())
+            {
+                serializer.Serialize(stream, input);
+                streamLength = stream.Length;
+                stream.Position = 0;
+                var output = serializer.Deserialize(stream);
+                Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
 
-                    for (int i = 0; i < usedLength; i++)
-                    {
-                        var toss = rand.NextDouble();
-                        string str = toss < 0.2 ? string.Empty : Guid.NewGuid().ToString();
-                        if (x == 0) str = string.Empty;
-                        inputStr.AddString(str);
-                    }
-
-                    inputStr.Seal();
-
-                    StateSerializer<MultiString> s = StreamSerializer.Create<MultiString>(new SerializerSettings { });
-                    var ms = new MemoryStream { Position = 0 };
-
-                    s.Serialize(ms, inputStr);
-                    ms.Position = 0;
-                    var resultStr = s.Deserialize(ms);
-
-                    Assert.IsTrue(resultStr.Count == inputStr.Count);
-
-                    for (int j = 0; j < inputStr.Count; j++)
-                    {
-                        Assert.IsTrue(inputStr[j] == resultStr[j]);
-                    }
-                    resultStr.Dispose();
-                    inputStr.Dispose();
-                }
+                var result = new string[output.UsedLength];
+                Array.Copy(output.col, result, output.UsedLength);
+                output.ReturnClear();
+                input.ReturnClear();
+                return result;
             }
         }
 
@@ -11070,12 +11132,10 @@ namespace SimpleTesting
     public class SimpleTestsRowSmallBatchFloating : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public SimpleTestsRowSmallBatchFloating() : base(new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .AllowFloatingReorderPolicy(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         // Total number of input events
@@ -12833,43 +12893,71 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void CharArraySerializationRowSmallBatchFloating()
         {
+            // A string column is written as one char array. With CharArrayToUTF8 the array is written as UTF-8, with
+            // None as UTF-16. Both must give back every string: empty, null, ASCII and non-ASCII.
+            var samples = new[]
+            {
+                "caf\u00E9 cr\u00E8me", "Gr\u00FC\u00DFe", "\u65E5\u672C\u8A9E", "emoji \uD83D\uDE00 pair", "\u00A0\u20AC\u2603",
+            };
+            foreach (var level in new[] { SerializationCompressionLevel.None, SerializationCompressionLevel.CharArrayToUTF8 })
+            {
+                using (var modifier = new ConfigModifier().SerializationCompressionLevel(level).Modify())
+                {
+                    var rand = new Random(0);
+                    for (int x = 0; x < 6; x++)
+                    {
+                        var input = new string[1 + rand.Next(Config.DataBatchSize - 1)];
+                        for (int i = 0; i < input.Length; i++)
+                        {
+                            var toss = rand.NextDouble();
+                            if (x == 0) input[i] = string.Empty;
+                            else if (x == 1) input[i] = null;
+                            else if (toss < 0.2) input[i] = string.Empty;
+                            else if (toss < 0.4) input[i] = null;
+                            else if (toss < 0.7) input[i] = samples[rand.Next(samples.Length)] + i;
+                            else input[i] = Guid.NewGuid().ToString();
+                        }
+
+                        CollectionAssert.AreEqual(input, RoundTripStringColumn(input, out _), level + ", batch " + x);
+                    }
+                }
+            }
+
+            // ASCII takes one byte a char in UTF-8 and two in UTF-16, so a shorter stream shows that the level reached
+            // the encoder.
+            var ascii = Enumerable.Range(0, 50).Select(i => "ascii-" + i).ToArray();
+            long none, utf8;
+            using (var modifier = new ConfigModifier().SerializationCompressionLevel(SerializationCompressionLevel.None).Modify())
+            {
+                CollectionAssert.AreEqual(ascii, RoundTripStringColumn(ascii, out none));
+            }
             using (var modifier = new ConfigModifier().SerializationCompressionLevel(SerializationCompressionLevel.CharArrayToUTF8).Modify())
             {
-                var rand = new Random(0);
+                CollectionAssert.AreEqual(ascii, RoundTripStringColumn(ascii, out utf8));
+            }
+            Assert.IsTrue(utf8 < none, "UTF-8 stream " + utf8 + " bytes, UTF-16 stream " + none + " bytes");
+        }
 
-                for (int x = 0; x < 5; x++)
-                {
-                    var inputStr = new MultiString();
+        private string[] RoundTripStringColumn(string[] values, out long streamLength)
+        {
+            MemoryManager.GetColumnPool<string>().Get(out ColumnBatch<string> input);
+            input.UsedLength = values.Length;
+            Array.Copy(values, input.col, values.Length);
 
-                    var toss1 = rand.NextDouble();
-                    var usedLength = 1 + rand.Next(Config.DataBatchSize - 1);
+            var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
+            using (var stream = new MemoryStream())
+            {
+                serializer.Serialize(stream, input);
+                streamLength = stream.Length;
+                stream.Position = 0;
+                var output = serializer.Deserialize(stream);
+                Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
 
-                    for (int i = 0; i < usedLength; i++)
-                    {
-                        var toss = rand.NextDouble();
-                        string str = toss < 0.2 ? string.Empty : Guid.NewGuid().ToString();
-                        if (x == 0) str = string.Empty;
-                        inputStr.AddString(str);
-                    }
-
-                    inputStr.Seal();
-
-                    StateSerializer<MultiString> s = StreamSerializer.Create<MultiString>(new SerializerSettings { });
-                    var ms = new MemoryStream { Position = 0 };
-
-                    s.Serialize(ms, inputStr);
-                    ms.Position = 0;
-                    var resultStr = s.Deserialize(ms);
-
-                    Assert.IsTrue(resultStr.Count == inputStr.Count);
-
-                    for (int j = 0; j < inputStr.Count; j++)
-                    {
-                        Assert.IsTrue(inputStr[j] == resultStr[j]);
-                    }
-                    resultStr.Dispose();
-                    inputStr.Dispose();
-                }
+                var result = new string[output.UsedLength];
+                Array.Copy(output.col, result, output.UsedLength);
+                output.ReturnClear();
+                input.ReturnClear();
+                return result;
             }
         }
 
@@ -12939,9 +13027,7 @@ namespace SimpleTesting
     {
         public SimpleTestsColumnar() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         // Total number of input events
@@ -14822,43 +14908,71 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void CharArraySerializationColumnar()
         {
+            // A string column is written as one char array. With CharArrayToUTF8 the array is written as UTF-8, with
+            // None as UTF-16. Both must give back every string: empty, null, ASCII and non-ASCII.
+            var samples = new[]
+            {
+                "caf\u00E9 cr\u00E8me", "Gr\u00FC\u00DFe", "\u65E5\u672C\u8A9E", "emoji \uD83D\uDE00 pair", "\u00A0\u20AC\u2603",
+            };
+            foreach (var level in new[] { SerializationCompressionLevel.None, SerializationCompressionLevel.CharArrayToUTF8 })
+            {
+                using (var modifier = new ConfigModifier().SerializationCompressionLevel(level).Modify())
+                {
+                    var rand = new Random(0);
+                    for (int x = 0; x < 6; x++)
+                    {
+                        var input = new string[1 + rand.Next(Config.DataBatchSize - 1)];
+                        for (int i = 0; i < input.Length; i++)
+                        {
+                            var toss = rand.NextDouble();
+                            if (x == 0) input[i] = string.Empty;
+                            else if (x == 1) input[i] = null;
+                            else if (toss < 0.2) input[i] = string.Empty;
+                            else if (toss < 0.4) input[i] = null;
+                            else if (toss < 0.7) input[i] = samples[rand.Next(samples.Length)] + i;
+                            else input[i] = Guid.NewGuid().ToString();
+                        }
+
+                        CollectionAssert.AreEqual(input, RoundTripStringColumn(input, out _), level + ", batch " + x);
+                    }
+                }
+            }
+
+            // ASCII takes one byte a char in UTF-8 and two in UTF-16, so a shorter stream shows that the level reached
+            // the encoder.
+            var ascii = Enumerable.Range(0, 50).Select(i => "ascii-" + i).ToArray();
+            long none, utf8;
+            using (var modifier = new ConfigModifier().SerializationCompressionLevel(SerializationCompressionLevel.None).Modify())
+            {
+                CollectionAssert.AreEqual(ascii, RoundTripStringColumn(ascii, out none));
+            }
             using (var modifier = new ConfigModifier().SerializationCompressionLevel(SerializationCompressionLevel.CharArrayToUTF8).Modify())
             {
-                var rand = new Random(0);
+                CollectionAssert.AreEqual(ascii, RoundTripStringColumn(ascii, out utf8));
+            }
+            Assert.IsTrue(utf8 < none, "UTF-8 stream " + utf8 + " bytes, UTF-16 stream " + none + " bytes");
+        }
 
-                for (int x = 0; x < 5; x++)
-                {
-                    var inputStr = new MultiString();
+        private string[] RoundTripStringColumn(string[] values, out long streamLength)
+        {
+            MemoryManager.GetColumnPool<string>().Get(out ColumnBatch<string> input);
+            input.UsedLength = values.Length;
+            Array.Copy(values, input.col, values.Length);
 
-                    var toss1 = rand.NextDouble();
-                    var usedLength = 1 + rand.Next(Config.DataBatchSize - 1);
+            var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
+            using (var stream = new MemoryStream())
+            {
+                serializer.Serialize(stream, input);
+                streamLength = stream.Length;
+                stream.Position = 0;
+                var output = serializer.Deserialize(stream);
+                Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
 
-                    for (int i = 0; i < usedLength; i++)
-                    {
-                        var toss = rand.NextDouble();
-                        string str = toss < 0.2 ? string.Empty : Guid.NewGuid().ToString();
-                        if (x == 0) str = string.Empty;
-                        inputStr.AddString(str);
-                    }
-
-                    inputStr.Seal();
-
-                    StateSerializer<MultiString> s = StreamSerializer.Create<MultiString>(new SerializerSettings { });
-                    var ms = new MemoryStream { Position = 0 };
-
-                    s.Serialize(ms, inputStr);
-                    ms.Position = 0;
-                    var resultStr = s.Deserialize(ms);
-
-                    Assert.IsTrue(resultStr.Count == inputStr.Count);
-
-                    for (int j = 0; j < inputStr.Count; j++)
-                    {
-                        Assert.IsTrue(inputStr[j] == resultStr[j]);
-                    }
-                    resultStr.Dispose();
-                    inputStr.Dispose();
-                }
+                var result = new string[output.UsedLength];
+                Array.Copy(output.col, result, output.UsedLength);
+                output.ReturnClear();
+                input.ReturnClear();
+                return result;
             }
         }
 
@@ -14927,11 +15041,9 @@ namespace SimpleTesting
     public class SimpleTestsColumnarFloating : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public SimpleTestsColumnarFloating() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .AllowFloatingReorderPolicy(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         // Total number of input events
@@ -16689,43 +16801,71 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void CharArraySerializationColumnarFloating()
         {
+            // A string column is written as one char array. With CharArrayToUTF8 the array is written as UTF-8, with
+            // None as UTF-16. Both must give back every string: empty, null, ASCII and non-ASCII.
+            var samples = new[]
+            {
+                "caf\u00E9 cr\u00E8me", "Gr\u00FC\u00DFe", "\u65E5\u672C\u8A9E", "emoji \uD83D\uDE00 pair", "\u00A0\u20AC\u2603",
+            };
+            foreach (var level in new[] { SerializationCompressionLevel.None, SerializationCompressionLevel.CharArrayToUTF8 })
+            {
+                using (var modifier = new ConfigModifier().SerializationCompressionLevel(level).Modify())
+                {
+                    var rand = new Random(0);
+                    for (int x = 0; x < 6; x++)
+                    {
+                        var input = new string[1 + rand.Next(Config.DataBatchSize - 1)];
+                        for (int i = 0; i < input.Length; i++)
+                        {
+                            var toss = rand.NextDouble();
+                            if (x == 0) input[i] = string.Empty;
+                            else if (x == 1) input[i] = null;
+                            else if (toss < 0.2) input[i] = string.Empty;
+                            else if (toss < 0.4) input[i] = null;
+                            else if (toss < 0.7) input[i] = samples[rand.Next(samples.Length)] + i;
+                            else input[i] = Guid.NewGuid().ToString();
+                        }
+
+                        CollectionAssert.AreEqual(input, RoundTripStringColumn(input, out _), level + ", batch " + x);
+                    }
+                }
+            }
+
+            // ASCII takes one byte a char in UTF-8 and two in UTF-16, so a shorter stream shows that the level reached
+            // the encoder.
+            var ascii = Enumerable.Range(0, 50).Select(i => "ascii-" + i).ToArray();
+            long none, utf8;
+            using (var modifier = new ConfigModifier().SerializationCompressionLevel(SerializationCompressionLevel.None).Modify())
+            {
+                CollectionAssert.AreEqual(ascii, RoundTripStringColumn(ascii, out none));
+            }
             using (var modifier = new ConfigModifier().SerializationCompressionLevel(SerializationCompressionLevel.CharArrayToUTF8).Modify())
             {
-                var rand = new Random(0);
+                CollectionAssert.AreEqual(ascii, RoundTripStringColumn(ascii, out utf8));
+            }
+            Assert.IsTrue(utf8 < none, "UTF-8 stream " + utf8 + " bytes, UTF-16 stream " + none + " bytes");
+        }
 
-                for (int x = 0; x < 5; x++)
-                {
-                    var inputStr = new MultiString();
+        private string[] RoundTripStringColumn(string[] values, out long streamLength)
+        {
+            MemoryManager.GetColumnPool<string>().Get(out ColumnBatch<string> input);
+            input.UsedLength = values.Length;
+            Array.Copy(values, input.col, values.Length);
 
-                    var toss1 = rand.NextDouble();
-                    var usedLength = 1 + rand.Next(Config.DataBatchSize - 1);
+            var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
+            using (var stream = new MemoryStream())
+            {
+                serializer.Serialize(stream, input);
+                streamLength = stream.Length;
+                stream.Position = 0;
+                var output = serializer.Deserialize(stream);
+                Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
 
-                    for (int i = 0; i < usedLength; i++)
-                    {
-                        var toss = rand.NextDouble();
-                        string str = toss < 0.2 ? string.Empty : Guid.NewGuid().ToString();
-                        if (x == 0) str = string.Empty;
-                        inputStr.AddString(str);
-                    }
-
-                    inputStr.Seal();
-
-                    StateSerializer<MultiString> s = StreamSerializer.Create<MultiString>(new SerializerSettings { });
-                    var ms = new MemoryStream { Position = 0 };
-
-                    s.Serialize(ms, inputStr);
-                    ms.Position = 0;
-                    var resultStr = s.Deserialize(ms);
-
-                    Assert.IsTrue(resultStr.Count == inputStr.Count);
-
-                    for (int j = 0; j < inputStr.Count; j++)
-                    {
-                        Assert.IsTrue(inputStr[j] == resultStr[j]);
-                    }
-                    resultStr.Dispose();
-                    inputStr.Dispose();
-                }
+                var result = new string[output.UsedLength];
+                Array.Copy(output.col, result, output.UsedLength);
+                output.ReturnClear();
+                input.ReturnClear();
+                return result;
             }
         }
 
@@ -16794,11 +16934,9 @@ namespace SimpleTesting
     public class SimpleTestsColumnarSmallBatch : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public SimpleTestsColumnarSmallBatch() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         // Total number of input events
@@ -18679,43 +18817,71 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void CharArraySerializationColumnarSmallBatch()
         {
+            // A string column is written as one char array. With CharArrayToUTF8 the array is written as UTF-8, with
+            // None as UTF-16. Both must give back every string: empty, null, ASCII and non-ASCII.
+            var samples = new[]
+            {
+                "caf\u00E9 cr\u00E8me", "Gr\u00FC\u00DFe", "\u65E5\u672C\u8A9E", "emoji \uD83D\uDE00 pair", "\u00A0\u20AC\u2603",
+            };
+            foreach (var level in new[] { SerializationCompressionLevel.None, SerializationCompressionLevel.CharArrayToUTF8 })
+            {
+                using (var modifier = new ConfigModifier().SerializationCompressionLevel(level).Modify())
+                {
+                    var rand = new Random(0);
+                    for (int x = 0; x < 6; x++)
+                    {
+                        var input = new string[1 + rand.Next(Config.DataBatchSize - 1)];
+                        for (int i = 0; i < input.Length; i++)
+                        {
+                            var toss = rand.NextDouble();
+                            if (x == 0) input[i] = string.Empty;
+                            else if (x == 1) input[i] = null;
+                            else if (toss < 0.2) input[i] = string.Empty;
+                            else if (toss < 0.4) input[i] = null;
+                            else if (toss < 0.7) input[i] = samples[rand.Next(samples.Length)] + i;
+                            else input[i] = Guid.NewGuid().ToString();
+                        }
+
+                        CollectionAssert.AreEqual(input, RoundTripStringColumn(input, out _), level + ", batch " + x);
+                    }
+                }
+            }
+
+            // ASCII takes one byte a char in UTF-8 and two in UTF-16, so a shorter stream shows that the level reached
+            // the encoder.
+            var ascii = Enumerable.Range(0, 50).Select(i => "ascii-" + i).ToArray();
+            long none, utf8;
+            using (var modifier = new ConfigModifier().SerializationCompressionLevel(SerializationCompressionLevel.None).Modify())
+            {
+                CollectionAssert.AreEqual(ascii, RoundTripStringColumn(ascii, out none));
+            }
             using (var modifier = new ConfigModifier().SerializationCompressionLevel(SerializationCompressionLevel.CharArrayToUTF8).Modify())
             {
-                var rand = new Random(0);
+                CollectionAssert.AreEqual(ascii, RoundTripStringColumn(ascii, out utf8));
+            }
+            Assert.IsTrue(utf8 < none, "UTF-8 stream " + utf8 + " bytes, UTF-16 stream " + none + " bytes");
+        }
 
-                for (int x = 0; x < 5; x++)
-                {
-                    var inputStr = new MultiString();
+        private string[] RoundTripStringColumn(string[] values, out long streamLength)
+        {
+            MemoryManager.GetColumnPool<string>().Get(out ColumnBatch<string> input);
+            input.UsedLength = values.Length;
+            Array.Copy(values, input.col, values.Length);
 
-                    var toss1 = rand.NextDouble();
-                    var usedLength = 1 + rand.Next(Config.DataBatchSize - 1);
+            var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
+            using (var stream = new MemoryStream())
+            {
+                serializer.Serialize(stream, input);
+                streamLength = stream.Length;
+                stream.Position = 0;
+                var output = serializer.Deserialize(stream);
+                Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
 
-                    for (int i = 0; i < usedLength; i++)
-                    {
-                        var toss = rand.NextDouble();
-                        string str = toss < 0.2 ? string.Empty : Guid.NewGuid().ToString();
-                        if (x == 0) str = string.Empty;
-                        inputStr.AddString(str);
-                    }
-
-                    inputStr.Seal();
-
-                    StateSerializer<MultiString> s = StreamSerializer.Create<MultiString>(new SerializerSettings { });
-                    var ms = new MemoryStream { Position = 0 };
-
-                    s.Serialize(ms, inputStr);
-                    ms.Position = 0;
-                    var resultStr = s.Deserialize(ms);
-
-                    Assert.IsTrue(resultStr.Count == inputStr.Count);
-
-                    for (int j = 0; j < inputStr.Count; j++)
-                    {
-                        Assert.IsTrue(inputStr[j] == resultStr[j]);
-                    }
-                    resultStr.Dispose();
-                    inputStr.Dispose();
-                }
+                var result = new string[output.UsedLength];
+                Array.Copy(output.col, result, output.UsedLength);
+                output.ReturnClear();
+                input.ReturnClear();
+                return result;
             }
         }
 
@@ -18784,12 +18950,10 @@ namespace SimpleTesting
     public class SimpleTestsColumnarSmallBatchFloating : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public SimpleTestsColumnarSmallBatchFloating() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .AllowFloatingReorderPolicy(true)
             .DataBatchSize(100)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         // Total number of input events
@@ -20547,43 +20711,71 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void CharArraySerializationColumnarSmallBatchFloating()
         {
+            // A string column is written as one char array. With CharArrayToUTF8 the array is written as UTF-8, with
+            // None as UTF-16. Both must give back every string: empty, null, ASCII and non-ASCII.
+            var samples = new[]
+            {
+                "caf\u00E9 cr\u00E8me", "Gr\u00FC\u00DFe", "\u65E5\u672C\u8A9E", "emoji \uD83D\uDE00 pair", "\u00A0\u20AC\u2603",
+            };
+            foreach (var level in new[] { SerializationCompressionLevel.None, SerializationCompressionLevel.CharArrayToUTF8 })
+            {
+                using (var modifier = new ConfigModifier().SerializationCompressionLevel(level).Modify())
+                {
+                    var rand = new Random(0);
+                    for (int x = 0; x < 6; x++)
+                    {
+                        var input = new string[1 + rand.Next(Config.DataBatchSize - 1)];
+                        for (int i = 0; i < input.Length; i++)
+                        {
+                            var toss = rand.NextDouble();
+                            if (x == 0) input[i] = string.Empty;
+                            else if (x == 1) input[i] = null;
+                            else if (toss < 0.2) input[i] = string.Empty;
+                            else if (toss < 0.4) input[i] = null;
+                            else if (toss < 0.7) input[i] = samples[rand.Next(samples.Length)] + i;
+                            else input[i] = Guid.NewGuid().ToString();
+                        }
+
+                        CollectionAssert.AreEqual(input, RoundTripStringColumn(input, out _), level + ", batch " + x);
+                    }
+                }
+            }
+
+            // ASCII takes one byte a char in UTF-8 and two in UTF-16, so a shorter stream shows that the level reached
+            // the encoder.
+            var ascii = Enumerable.Range(0, 50).Select(i => "ascii-" + i).ToArray();
+            long none, utf8;
+            using (var modifier = new ConfigModifier().SerializationCompressionLevel(SerializationCompressionLevel.None).Modify())
+            {
+                CollectionAssert.AreEqual(ascii, RoundTripStringColumn(ascii, out none));
+            }
             using (var modifier = new ConfigModifier().SerializationCompressionLevel(SerializationCompressionLevel.CharArrayToUTF8).Modify())
             {
-                var rand = new Random(0);
+                CollectionAssert.AreEqual(ascii, RoundTripStringColumn(ascii, out utf8));
+            }
+            Assert.IsTrue(utf8 < none, "UTF-8 stream " + utf8 + " bytes, UTF-16 stream " + none + " bytes");
+        }
 
-                for (int x = 0; x < 5; x++)
-                {
-                    var inputStr = new MultiString();
+        private string[] RoundTripStringColumn(string[] values, out long streamLength)
+        {
+            MemoryManager.GetColumnPool<string>().Get(out ColumnBatch<string> input);
+            input.UsedLength = values.Length;
+            Array.Copy(values, input.col, values.Length);
 
-                    var toss1 = rand.NextDouble();
-                    var usedLength = 1 + rand.Next(Config.DataBatchSize - 1);
+            var serializer = StreamSerializer.Create<ColumnBatch<string>>(new SerializerSettings { });
+            using (var stream = new MemoryStream())
+            {
+                serializer.Serialize(stream, input);
+                streamLength = stream.Length;
+                stream.Position = 0;
+                var output = serializer.Deserialize(stream);
+                Assert.AreEqual(streamLength, stream.Position, "the decoder read the whole stream");
 
-                    for (int i = 0; i < usedLength; i++)
-                    {
-                        var toss = rand.NextDouble();
-                        string str = toss < 0.2 ? string.Empty : Guid.NewGuid().ToString();
-                        if (x == 0) str = string.Empty;
-                        inputStr.AddString(str);
-                    }
-
-                    inputStr.Seal();
-
-                    StateSerializer<MultiString> s = StreamSerializer.Create<MultiString>(new SerializerSettings { });
-                    var ms = new MemoryStream { Position = 0 };
-
-                    s.Serialize(ms, inputStr);
-                    ms.Position = 0;
-                    var resultStr = s.Deserialize(ms);
-
-                    Assert.IsTrue(resultStr.Count == inputStr.Count);
-
-                    for (int j = 0; j < inputStr.Count; j++)
-                    {
-                        Assert.IsTrue(inputStr[j] == resultStr[j]);
-                    }
-                    resultStr.Dispose();
-                    inputStr.Dispose();
-                }
+                var result = new string[output.UsedLength];
+                Array.Copy(output.col, result, output.UsedLength);
+                output.ReturnClear();
+                input.ReturnClear();
+                return result;
             }
         }
 

@@ -18,9 +18,7 @@ namespace SimpleTesting
         public AdjustColumnsTestsRow() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(false)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.None))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -87,11 +85,9 @@ namespace SimpleTesting
     {
         public AdjustColumnsTestsRowSmallBatch() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(false)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.None))
+            .ForceRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -159,9 +155,7 @@ namespace SimpleTesting
         public AdjustColumnsTestsColumnar() : base(
             new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(false)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.None))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]
@@ -228,11 +222,9 @@ namespace SimpleTesting
     {
         public AdjustColumnsTestsColumnarSmallBatch() : base(
             new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
             .DataBatchSize(100)
-            .UseMultiString(false)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.None))
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         [TestMethod, TestCategory("Gated")]

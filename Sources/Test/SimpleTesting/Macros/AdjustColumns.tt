@@ -29,22 +29,20 @@ foreach (var batch in new [] { string.Empty, "SmallBatch" })
     {
         public AdjustColumnsTests<#= suffix #>() : base(
             new ConfigModifier()
+<# if (!string.IsNullOrEmpty(batch)) { #>
+            .DataBatchSize(100)
+<# } #>
 <#  switch (orientation)
     {
         case "Row": #>
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
 <#          break;
         case "Columnar": #>
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
 <#          break;
     } #>
-<# if (!string.IsNullOrEmpty(batch)) { #>
-            .DataBatchSize(100)
-<# } #>
-            .UseMultiString(false)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.None))
         { }
 
         [TestMethod, TestCategory("Gated")]

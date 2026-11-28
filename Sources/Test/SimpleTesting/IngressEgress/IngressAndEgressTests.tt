@@ -35,22 +35,20 @@ foreach (var lag in new [] {0, 10, 1000}) //different lag values to have overlap
     public class IngressAndEgressTests<#= suffix #> : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public IngressAndEgressTests<#= suffix #>() : base(new ConfigModifier()
+<# if (!string.IsNullOrEmpty(batch)) { #>
+            .DataBatchSize(100)
+<# } #>
 <#  switch (orientation)
 {
     case "Row": #>
             .ForceRowBasedExecution(true)
-            .DontFallBackToRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
 <#          break;
     case "Columnar": #>
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
+            .DontFallBackToRowBasedExecution(true))
 <#          break;
 } #>
-<# if (!string.IsNullOrEmpty(batch)) { #>
-            .DataBatchSize(100)
-<# } #>
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
         { }
 <#  if (disorder == String.Empty && punctuationpolicy == String.Empty)
     { #>

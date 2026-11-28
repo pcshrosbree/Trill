@@ -1370,9 +1370,7 @@ namespace SimpleTesting
     {
         public PointEventRegressionTest() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         public struct NormalizedHttpEvent
@@ -1910,9 +1908,7 @@ namespace SimpleTesting
     {
         public StartEdgeTests() : base(new ConfigModifier()
             .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
-            .UseMultiString(false)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+            .DontFallBackToRowBasedExecution(true))
         { }
 
         public struct S
@@ -2467,9 +2463,7 @@ namespace SimpleTesting
     public class SimpleTestsThatDontNecessarilyRunInColumnar : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public SimpleTestsThatDontNecessarilyRunInColumnar() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .UseMultiString(true)
-            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations)) { }
+            .ForceRowBasedExecution(false)) { }
 
         public static bool MyIsEqual(List<RankedEvent<char>> a, List<RankedEvent<char>> b)
         {

@@ -23,9 +23,8 @@ namespace SimpleTesting
 <#
 foreach (var orientation in new [] { "Row", "Columnar" })
 foreach (var batch in new [] { string.Empty, "SmallBatch" })
-foreach (var useMultiString in new [] { true, false, })
 {
-    var suffix = orientation + batch + (useMultiString ? "MultiString" : "RegularString");
+    var suffix = orientation + batch + "RegularString";
 #>
     [TestClass]
     public class JoinTests<#= suffix #> : TestWithConfigSettingsAndMemoryLeakDetection
@@ -45,11 +44,6 @@ foreach (var useMultiString in new [] { true, false, })
     } #>
 <# if (!string.IsNullOrEmpty(batch)) { #>
             .DataBatchSize(100)
-<# } #>
-<# if (useMultiString) { #>
-            .UseMultiString(true)
-<# } else { #>
-            .UseMultiString(false)
 <# } #>
             .MapArity(1)
             .ReduceArity(1))
