@@ -177,6 +177,11 @@ using Microsoft.StreamProcessing.Internal.Collections;
             this.Write("\r\n            for (int i = 0; i < count; i++)\r\n            {\r\n                if " +
                     "((bv[i >> 6] & (1L << (i & 0x3f)))==0)\r\n                {\r\n\r\n                   " +
                     " ");
+ if (this.payloadMightBeNull) {
+            this.Write("if ((sourceBatch._nullnessvector.col[i >> 6] & (1L << (i & 0x3f))) != 0)\r\n                    {\r\n" +
+                    "                        destpayload[i] = default;\r\n                        continue;\r\n" +
+                    "                    }\r\n\r\n                    ");
+ }
  if (payloadIsAnon) {
                       var fieldArgs = this.fields.Select(f => string.Format(", src_{0}[i]", f.Name)).Aggregate((x, y) => x + y);
                     

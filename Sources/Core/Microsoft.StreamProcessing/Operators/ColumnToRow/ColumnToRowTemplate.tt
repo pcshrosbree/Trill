@@ -112,6 +112,13 @@ internal sealed class <#= className #><#= genericParameters #> : UnaryPipe<<#= T
                 if ((bv[i >> 6] & (1L << (i & 0x3f)))==0)
                 {
 
+                    <# if (this.payloadMightBeNull) { #>if ((sourceBatch._nullnessvector.col[i >> 6] & (1L << (i & 0x3f))) != 0)
+                    {
+                        destpayload[i] = default;
+                        continue;
+                    }
+
+                    <# } #>
                     <# if (payloadIsAnon) {
                       var fieldArgs = this.fields.Select(f => string.Format(", src_{0}[i]", f.Name)).Aggregate((x, y) => x + y);
                     #>

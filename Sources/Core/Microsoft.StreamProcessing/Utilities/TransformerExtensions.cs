@@ -176,7 +176,21 @@ namespace Microsoft.StreamProcessing
             return reconstructsValue;
         }
 
-        private static LambdaExpression/*?*/ MakeOneParameterColumnar<TKey, TPayload>(LambdaExpression f, int index, string indexVariableName, out bool reconstructsValue)
+        /// <summary>
+        /// As <see cref="TransformFunction{TKey, TPayload}(LambdaExpression, int, string, string)"/> with the default names,
+        /// except that a payload rebuilt from the columns is null for a row that the batch marks as null, when the payload
+        /// type can be null. The caller must define "_nullnessvector_col" as the batch's nullness vector array.
+        /// </summary>
+        public static LambdaExpression/*?*/ TransformFunctionNullAware<TKey, TPayload>(LambdaExpression f, int j)
+        {
+            Contract.Requires(j >= 0 && j < f.Parameters.Count);
+
+            var l_prime = MakeOneParameterColumnar<TKey, TPayload>(f, j, "i", out _, nullAwareRebuild: true);
+            var newLambda = IntroduceArrayVariables.Transform(l_prime, new Dictionary<ParameterExpression, string> { { l_prime.Parameters[j], string.Empty } });
+            return Expression.Lambda(newLambda.Body, f.Parameters.Where((p, i) => i != j).ToArray());
+        }
+
+        private static LambdaExpression/*?*/ MakeOneParameterColumnar<TKey, TPayload>(LambdaExpression f, int index, string indexVariableName, out bool reconstructsValue, bool nullAwareRebuild = false)
         {
             Contract.Requires(index >= 0 && index < f.Parameters.Count);
 
@@ -191,7 +205,7 @@ namespace Microsoft.StreamProcessing
                     nameForIndexVariable = indexVariableName,
                     typeOfBatchVariable = batchType,
                 });
-            return ColumnOriented.Transform(f, d, out reconstructsValue);
+            return ColumnOriented.Transform(f, d, nullAwareRebuild, out reconstructsValue);
         }
 
         public static string AccessExpressionForRowValue(this MyFieldInfo f, string batchVariableName, string indexVariableName)

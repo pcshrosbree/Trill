@@ -169,6 +169,9 @@ using Microsoft.StreamProcessing.Internal.Collections;
             this.Write("        ");
  } 
             this.Write("\r\n        ");
+ if (this.payloadType.CanContainNull()) {
+            this.Write("var _nullnessvector_col = sourceBatch._nullnessvector.col;\r\n        ");
+ }
             this.Write(this.ToStringHelper.ToStringWithCulture(this.multiStringInit));
             this.Write("\r\n\r\n        ");
  if (this.vectorOperations != null) { 
@@ -185,6 +188,9 @@ using Microsoft.StreamProcessing.Internal.Collections;
             this.Write("                    var ");
             this.Write(this.ToStringHelper.ToStringWithCulture(PARAMETER));
             this.Write(" = ");
+ if (this.payloadMightBeNull) {
+            this.Write("(sourceBatch._nullnessvector.col[i >> 6] & (1L << (i & 0x3f))) != 0 ? default : ");
+ }
             this.Write(this.ToStringHelper.ToStringWithCulture(this.rebuiltPayload));
             this.Write(";\r\n                    ");
  } 

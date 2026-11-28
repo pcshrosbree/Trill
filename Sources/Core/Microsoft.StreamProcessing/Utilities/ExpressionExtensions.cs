@@ -1475,6 +1475,7 @@ namespace Microsoft.StreamProcessing
 
         private Dictionary<Tuple<ParameterExpression, string>, ParameterInformation> parameterTableForDecomposableTypes;
         private Dictionary<ParameterExpression, ParameterInformation> parameterTableForAtomicTypes;
+        private Dictionary<ParameterExpression, Expression> nullTests;
         private bool reconstructsValue;
 
         public struct SubstitutionInformation
@@ -1502,6 +1503,14 @@ namespace Microsoft.StreamProcessing
 
         /// <summary>As the overload above, and reports whether the result rebuilds a parameter's value from its columns.</summary>
         public static LambdaExpression/*?*/ Transform(LambdaExpression rowOrientedLambda, IDictionary<ParameterExpression, SubstitutionInformation> substitutionInformation, out bool reconstructsValue)
+            => Transform(rowOrientedLambda, substitutionInformation, false, out reconstructsValue);
+
+        /// <summary>
+        /// As the overload above. If <paramref name="nullAwareRebuild"/> is true, a rebuilt value of a type that can be
+        /// null is null for a row that the batch's nullness vector marks, as the batch indexer returns. The caller must
+        /// then define "_nullnessvector_col" as the batch's nullness vector array, as it defines the column arrays.
+        /// </summary>
+        public static LambdaExpression/*?*/ Transform(LambdaExpression rowOrientedLambda, IDictionary<ParameterExpression, SubstitutionInformation> substitutionInformation, bool nullAwareRebuild, out bool reconstructsValue)
         {
             Contract.Requires(rowOrientedLambda != null);
             Contract.Requires(substitutionInformation != null);
@@ -1510,7 +1519,8 @@ namespace Microsoft.StreamProcessing
             var me = new ColumnOriented
             {
                 parameterTableForDecomposableTypes = new Dictionary<Tuple<ParameterExpression, string>, ParameterInformation>(),
-                parameterTableForAtomicTypes = new Dictionary<ParameterExpression, ParameterInformation>()
+                parameterTableForAtomicTypes = new Dictionary<ParameterExpression, ParameterInformation>(),
+                nullTests = new Dictionary<ParameterExpression, Expression>()
             };
             var parameterMapping = new Dictionary<ParameterExpression, ParameterExpression>();
             var i = 0;
@@ -1566,6 +1576,18 @@ namespace Microsoft.StreamProcessing
                             Tuple.Create(parameter, f.OriginalName),
                             new ParameterInformation { ArrayVariable = arrayToUse, IndexVariable = indexExpression, });
                     }
+
+                    // b._nullnessvector.col[i >> 6] & (1L << (i & 0x3f)), the batch indexer's test; IntroduceArrayVariables
+                    // turns the array into _nullnessvector_col.
+                    var nullness = batchType.GetTypeInfo().GetField("_nullnessvector");
+                    if (nullAwareRebuild && nullness != null && parameter.Type.CanContainNull() && !parameter.Type.IsAnonymousTypeName())
+                    {
+                        var word = Expression.ArrayAccess(
+                            Expression.MakeMemberAccess(Expression.MakeMemberAccess(batchVariable, nullness), nullness.FieldType.GetTypeInfo().GetField("col")),
+                            Expression.RightShift(indexExpression, Expression.Constant(6)));
+                        var bit = Expression.LeftShift(Expression.Constant(1L), Expression.And(indexExpression, Expression.Constant(0x3f)));
+                        me.nullTests.Add(parameter, Expression.NotEqual(Expression.And(word, bit), Expression.Constant(0L)));
+                    }
                 }
             }
             var transformedBody = me.Visit(rowOrientedLambda.Body);
@@ -1591,7 +1613,10 @@ namespace Microsoft.StreamProcessing
                 // So its value must be reconstructed from its columnar representation.
                 // Flag that this is happening so clients can decide what to do about it.
                 this.reconstructsValue = true;
-                return ReconstructValue(node);
+                var rebuilt = ReconstructValue(node);
+                return this.nullTests.TryGetValue(node, out var isNull)
+                    ? Expression.Condition(isNull, Expression.Constant(null, node.Type), rebuilt)
+                    : rebuilt;
             }
             return base.VisitParameter(node);
         }

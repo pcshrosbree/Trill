@@ -109,6 +109,10 @@ internal sealed class <#= className #><#= genericParameters #> : UnaryPipe<<#= T
         <# } #>
         <# } #>
 
+        <# if (this.payloadType.CanContainNull()) { #>
+        var _nullnessvector_col = sourceBatch._nullnessvector.col;
+        <# } #>
+
         <#= this.multiStringInit #>
 
         <# if (this.vectorOperations != null) { #>
@@ -127,7 +131,7 @@ internal sealed class <#= className #><#= genericParameters #> : UnaryPipe<<#= T
                     <#= this.multiStringWrapperInit #>
 
                     <# if (this.noTransformation) { #>
-                    var <#= PARAMETER #> = <#= this.rebuiltPayload #>;
+                    var <#= PARAMETER #> = <# if (this.payloadMightBeNull) { #>(sourceBatch._nullnessvector.col[i >> 6] & (1L << (i & 0x3f))) != 0 ? default : <# } #><#= this.rebuiltPayload #>;
                     <# } #>
 
                     if (!(<#= PREDICATE #>))

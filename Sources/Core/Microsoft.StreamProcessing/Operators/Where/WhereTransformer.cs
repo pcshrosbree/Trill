@@ -23,6 +23,7 @@ namespace Microsoft.StreamProcessing
         private string multiStringWrapperInit;
         private string vectorOperations;
         private string rebuiltPayload;
+        private bool payloadMightBeNull;
 
         private WhereTemplate(
             string className, Type keyType, Type payloadType, string predicate, bool noTransformation, string parameterName, string multiStringInit, string multiStringReturns)
@@ -75,7 +76,7 @@ namespace Microsoft.StreamProcessing
                 // That value is built before the predicate runs, so a type whose constructor has effects of its own
                 // keeps the old code, where the predicate reaches each use. A class predicate that writes into a column
                 // keeps it too: row mode keeps that write in the stored object, as the column does, and a rebuilt local
-                // would not.
+                // would not. In the old code, a payload rebuilt at a use is null for a row the batch marks as null.
                 var constructor = sourceType.GetConstructor(Type.EmptyTypes);
                 var isStruct = sourceType.GetTypeInfo().IsValueType;
                 var writesColumn = ColumnWriteFinder.Find(stream.Predicate, new ColumnarRepresentation(sourceType));
@@ -97,7 +98,7 @@ namespace Microsoft.StreamProcessing
                     vectorOperations = result.vectorOperation;
                 }
 
-                var x = reconstructsPayload ? null : Extensions.TransformUnaryFunction<TKey, TPayload>(Expression.Lambda(transformedPredicate, parameter));
+                var x = reconstructsPayload ? null : Extensions.TransformFunctionNullAware<TKey, TPayload>(Expression.Lambda(transformedPredicate, parameter), 0);
                 noTransformation = x == null;
                 if (noTransformation)
                 {
@@ -130,7 +131,10 @@ namespace Microsoft.StreamProcessing
                 {
                     multiStringWrapperInit = multiStringWrapperInit,
                     vectorOperations = vectorOperations,
-                    rebuiltPayload = rebuiltPayload
+                    rebuiltPayload = rebuiltPayload,
+
+                    // The rebuilt payload of a row that the batch marks as null is null, as in row mode.
+                    payloadMightBeNull = sourceType.CanContainNull()
                 };
 
                 generatedClassName = generatedClassName.AddNumberOfNecessaryGenericArguments(keyType, sourceType);

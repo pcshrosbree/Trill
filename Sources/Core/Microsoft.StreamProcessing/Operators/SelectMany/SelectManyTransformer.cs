@@ -129,7 +129,7 @@ namespace Microsoft.StreamProcessing
                     if (stream.HasKey) newParameters[1] = selector.Parameters[keyParameterIndex];
 
                     var loopCounterLambda = Expression.Lambda(loopCounter, payloadParameter);
-                    var transformedLoopCounter = Extensions.TransformFunction<TKey, TPayload>(loopCounterLambda, 0);
+                    var transformedLoopCounter = Extensions.TransformFunctionNullAware<TKey, TPayload>(loopCounterLambda, 0);
                     template.loopCounter = transformedLoopCounter.Body.ExpressionToCSharp();
 
                     // REVIEW: Alternative: use Inline to replace occurrences of the key parameter
@@ -141,7 +141,8 @@ namespace Microsoft.StreamProcessing
                 }
                 else
                 {
-                    transformedSelector = Extensions.TransformFunction<TKey, TPayload>(stream.Selector, payloadParameterIndex).Body;
+                    // A payload rebuilt at a use is null for a row the batch marks as null, as is the loop counter's above.
+                    transformedSelector = Extensions.TransformFunctionNullAware<TKey, TPayload>(stream.Selector, payloadParameterIndex).Body;
 
                     if (transformedSelector == null)
                     {

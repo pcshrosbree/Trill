@@ -206,6 +206,10 @@ using Microsoft.StreamProcessing.Internal.Collections;
       }
     } 
             this.Write("\r\n        var srckey = batch.key.col;\r\n");
+  if (this.payloadType.CanContainNull())
+    {
+            this.Write("        var _nullnessvector_col = batch._nullnessvector.col;\r\n");
+  }
   if (this.hasKey)
     { 
             this.Write("        var key_col = srckey; // hack until MakeColumnOriented is fixed\r\n");

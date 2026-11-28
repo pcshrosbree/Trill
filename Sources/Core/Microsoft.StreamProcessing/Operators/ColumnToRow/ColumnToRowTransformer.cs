@@ -15,8 +15,12 @@ namespace Microsoft.StreamProcessing
         private static int ColumnToRowSequenceNumber = 0;
         private bool rowMajor = true;
 
+        // A row that the batch marks as null gets a null payload, as the batch indexer returns.
+        private readonly bool payloadMightBeNull;
+
         public ColumnToRowTemplate(string className, Type keyType, Type payloadType)
-            : base(className, keyType, payloadType, payloadType) { }
+            : base(className, keyType, payloadType, payloadType)
+            => this.payloadMightBeNull = payloadType.CanContainNull();
 
         internal static Tuple<Type, string> Generate<TKey, TPayload>(ColumnToRowStreamable<TKey, TPayload> stream)
         {

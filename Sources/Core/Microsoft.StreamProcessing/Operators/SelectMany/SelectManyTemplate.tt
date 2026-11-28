@@ -133,7 +133,11 @@ internal sealed class <#= className #><#= genericParameters #> : UnaryPipe<<#= T
     } #>
 
         var srckey = batch.key.col;
-<#  if (this.hasKey)
+<#  if (this.payloadType.CanContainNull())
+    { #>
+        var _nullnessvector_col = batch._nullnessvector.col;
+<#  }
+    if (this.hasKey)
     { #>
         var key_col = srckey; // hack until MakeColumnOriented is fixed
 <#  } #>

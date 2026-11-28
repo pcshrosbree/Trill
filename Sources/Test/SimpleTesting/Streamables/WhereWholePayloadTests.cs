@@ -333,4 +333,314 @@ namespace SimpleTesting
         public WhereWholePayloadTestsColumnarMultiStringTransforms()
             : base(true, true, Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations) { }
     }
+
+    // A predicate that uses a class payload whole must see null for a row whose payload is null, as in row mode. The
+    // input is B = 3, a null payload and B = 5 at times 1, 2 and 3.
+    public abstract class WhereNullClassPayloadTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
+    {
+        private readonly bool columnar;
+
+        internal WhereNullClassPayloadTestsBase(bool columnar, bool strict)
+            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict))
+            => this.columnar = columnar;
+
+        [TestMethod, TestCategory("Gated")]
+        public void IsNullKeepsOnlyTheNullRow()
+            => Assert.AreEqual("2:null", Run(WithNull().Where(p => p == null)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void IsNotNullDropsTheNullRow()
+            => Assert.AreEqual("1:3, 3:5", Run(WithNull().Where(p => p != null)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void IsNullOrMemberReadKeepsTheNullRowAndTheMatch()
+            => Assert.AreEqual("2:null, 3:5", Run(WithNull().Where(p => p == null || p.B == 5)));
+
+        // Controls: a class payload with no null rows, and a struct payload whose second row has default values.
+        [TestMethod, TestCategory("Gated")]
+        public void IsNotNullKeepsEveryRowWithoutNulls()
+            => Assert.AreEqual("1:3, 2:5", Run(Separate(new[] { Class(3), Class(5) }).Where(p => p != null)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void StructEqualToDefaultKeepsTheDefaultRow()
+        {
+            var query = Separate(new[] { new WholePayloadStruct { A = 1, B = 3 }, default, new WholePayloadStruct { A = 1, B = 5 } })
+                .Where(p => p.Equals(new WholePayloadStruct()));
+            Assert.AreEqual(this.columnar, query.Properties.IsColumnar);
+            Assert.AreEqual("2:0", string.Join(", ", query.ToStreamEventObservable().ToEnumerable().Where(e => e.IsData).Select(e => e.StartTime + ":" + e.Payload.B)));
+        }
+
+        // A class whose constructor has an effect keeps the rebuild at each use in generated code.
+        [TestMethod, TestCategory("Gated")]
+        public void ConstructorWithEffectsIsNullKeepsOnlyTheNullRow()
+        {
+            var query = Separate(new[] { Counted(3), null, Counted(5) }).Where(p => p == null);
+            Assert.AreEqual(this.columnar, query.Properties.IsColumnar);
+            Assert.AreEqual("2:null", Show(query));
+        }
+
+        [TestMethod, TestCategory("Gated")]
+        public void ConstructorWithEffectsIsNotNullDropsTheNullRow()
+        {
+            var query = Separate(new[] { Counted(3), null, Counted(5) }).Where(p => p != null);
+            Assert.AreEqual(this.columnar, query.Properties.IsColumnar);
+            Assert.AreEqual("1:3, 3:5", Show(query));
+        }
+
+        // Control: the same class without null rows.
+        [TestMethod, TestCategory("Gated")]
+        public void ConstructorWithEffectsIsNotNullKeepsEveryRowWithoutNulls()
+        {
+            var query = Separate(new[] { Counted(3), Counted(5) }).Where(p => p != null);
+            Assert.AreEqual(this.columnar, query.Properties.IsColumnar);
+            Assert.AreEqual("1:3, 2:5", Show(query));
+        }
+
+        // A class predicate that writes into a column keeps the rebuild at each use in generated code too.
+        [TestMethod, TestCategory("Gated")]
+        public void WriteAfterIsNotNullDropsTheNullRow()
+            => Assert.AreEqual("1:3, 3:5", Run(WithNull().Where(p => p != null && WholePayloadHelpers.Increment(ref p.A))));
+
+        // Control: the same predicate without null rows.
+        [TestMethod, TestCategory("Gated")]
+        public void WriteAfterIsNotNullKeepsEveryRowWithoutNulls()
+            => Assert.AreEqual("1:3, 2:5", Run(Separate(new[] { Class(3), Class(5) }).Where(p => p != null && WholePayloadHelpers.Increment(ref p.A))));
+
+        private static CountedConstructionPayload Counted(int b) => new CountedConstructionPayload { B = b };
+
+        private static string Show(IStreamable<Empty, CountedConstructionPayload> query)
+            => string.Join(", ", query.ToStreamEventObservable().ToEnumerable().Where(e => e.IsData)
+                .Select(e => e.StartTime + ":" + (e.Payload is null ? "null" : e.Payload.B.ToString(System.Globalization.CultureInfo.InvariantCulture))));
+
+        private static WholePayloadClass Class(int b) => new WholePayloadClass { A = 1, B = b, Name = "n" + b };
+
+        private static IStreamable<Empty, WholePayloadClass> WithNull() => Separate(new[] { Class(3), null, Class(5) });
+
+        // The Union keeps the Where out of the ingress, so it runs as a separate operator.
+        private static IStreamable<Empty, T> Separate<T>(T[] values)
+            => values.Select((v, i) => StreamEvent.CreatePoint(i + 1, v)).ToObservable().ToStreamable()
+                .Union(Array.Empty<StreamEvent<T>>().ToObservable().ToStreamable());
+
+        private string Run(IStreamable<Empty, WholePayloadClass> query)
+        {
+            Assert.AreEqual(this.columnar, query.Properties.IsColumnar);
+            return string.Join(", ", query.ToStreamEventObservable().ToEnumerable().Where(e => e.IsData)
+                .Select(e => e.StartTime + ":" + (e.Payload is null ? "null" : e.Payload.B.ToString(System.Globalization.CultureInfo.InvariantCulture))));
+        }
+    }
+
+    [TestClass]
+    public class WhereNullClassPayloadTestsRow : WhereNullClassPayloadTestsBase
+    {
+        public WhereNullClassPayloadTestsRow() : base(false, false) { }
+    }
+
+    [TestClass]
+    public class WhereNullClassPayloadTestsColumnar : WhereNullClassPayloadTestsBase
+    {
+        public WhereNullClassPayloadTestsColumnar() : base(true, false) { }
+    }
+
+    [TestClass]
+    public class WhereNullClassPayloadTestsColumnarStrict : WhereNullClassPayloadTestsBase
+    {
+        public WhereNullClassPayloadTestsColumnarStrict() : base(true, true) { }
+    }
+
+    public sealed class SelectNullResult
+    {
+        public int V;
+    }
+
+    // A Select that uses a class payload whole must see null for a null row, as in row mode. The input is B = 3, a
+    // null payload and B = 5 at times 1, 2 and 3.
+    public abstract class SelectNullClassPayloadTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
+    {
+        private readonly bool columnar;
+
+        internal SelectNullClassPayloadTestsBase(bool columnar, bool strict)
+            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict))
+            => this.columnar = columnar;
+
+        // Code generation cannot write this selector, so the Select runs in row mode on converted rows in every class.
+        [TestMethod, TestCategory("Gated")]
+        public void ArrayResultSeesTheNullRow()
+        {
+            var query = WithNull().Select(p => new[] { p == null ? -1 : p.B });
+            Assert.AreEqual("1:3, 2:-1, 3:5", Show(query, r => r[0]));
+            Assert.IsFalse(query.Properties.IsColumnar);
+        }
+
+        // Controls: generated code reads the payload through the batch indexer, and a selector that only reads a member.
+        [TestMethod, TestCategory("Gated")]
+        public void ClassResultSeesTheNullRow()
+        {
+            var query = WithNull().Select(p => new SelectNullResult { V = p == null ? -1 : p.B });
+            Assert.AreEqual(this.columnar, query.Properties.IsColumnar);
+            Assert.AreEqual("1:3, 2:-1, 3:5", Show(query, r => r.V));
+        }
+
+        [TestMethod, TestCategory("Gated")]
+        public void MemberReadWithoutNulls()
+        {
+            var query = Separate(new[] { Class(3), Class(5) }).Select(p => new SelectNullResult { V = p.B });
+            Assert.AreEqual(this.columnar, query.Properties.IsColumnar);
+            Assert.AreEqual("1:3, 2:5", Show(query, r => r.V));
+        }
+
+        private static WholePayloadClass Class(int b) => new WholePayloadClass { A = 1, B = b, Name = "n" + b };
+
+        private static IStreamable<Empty, WholePayloadClass> WithNull() => Separate(new[] { Class(3), null, Class(5) });
+
+        // The Union keeps the Select out of the ingress, so it runs as a separate operator.
+        private static IStreamable<Empty, T> Separate<T>(T[] values)
+            => values.Select((v, i) => StreamEvent.CreatePoint(i + 1, v)).ToObservable().ToStreamable()
+                .Union(Array.Empty<StreamEvent<T>>().ToObservable().ToStreamable());
+
+        private static string Show<T>(IStreamable<Empty, T> query, Func<T, int> value)
+            => string.Join(", ", query.ToStreamEventObservable().ToEnumerable().Where(e => e.IsData)
+                .Select(e => e.StartTime + ":" + value(e.Payload).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
+    [TestClass]
+    public class SelectNullClassPayloadTestsRow : SelectNullClassPayloadTestsBase
+    {
+        public SelectNullClassPayloadTestsRow() : base(false, false) { }
+    }
+
+    [TestClass]
+    public class SelectNullClassPayloadTestsColumnar : SelectNullClassPayloadTestsBase
+    {
+        public SelectNullClassPayloadTestsColumnar() : base(true, false) { }
+    }
+
+    [TestClass]
+    public class SelectNullClassPayloadTestsColumnarStrict : SelectNullClassPayloadTestsBase
+    {
+        public SelectNullClassPayloadTestsColumnarStrict() : base(true, true) { }
+    }
+
+    // A SelectMany whose selector uses a class payload whole must see null for a null row, as in row mode. The input is
+    // B = 3, a null payload and B = 5 at times 1, 2 and 3.
+    public abstract class SelectManyNullClassPayloadTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
+    {
+        private readonly bool columnar;
+
+        internal SelectManyNullClassPayloadTestsBase(bool columnar, bool strict)
+            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict))
+            => this.columnar = columnar;
+
+        [TestMethod, TestCategory("Gated")]
+        public void ListSelectorSeesTheNullRow()
+        {
+            var query = Separate(new[] { Class(3), null, Class(5) }).SelectMany(p => new System.Collections.Generic.List<int> { p == null ? -1 : p.B });
+            Assert.AreEqual(this.columnar, query.Properties.IsColumnar);
+            Assert.AreEqual("1:3, 2:-1, 3:5", Show(query));
+        }
+
+        // A class whose constructor has an effect keeps the rebuild at each use in generated code.
+        [TestMethod, TestCategory("Gated")]
+        public void ConstructorWithEffectsListSelectorSeesTheNullRow()
+        {
+            var query = Separate(new[] { new CountedConstructionPayload { B = 3 }, null, new CountedConstructionPayload { B = 5 } })
+                .SelectMany(p => new System.Collections.Generic.List<int> { p == null ? -1 : p.B });
+            Assert.AreEqual(this.columnar, query.Properties.IsColumnar);
+            Assert.AreEqual("1:3, 2:-1, 3:5", Show(query));
+        }
+
+        // Enumerable.Repeat takes another code path, which rewrites only its count.
+        [TestMethod, TestCategory("Gated")]
+        public void RepeatCountSeesTheNullRow()
+        {
+            var query = Separate(new[] { Class(1), null, Class(2) }).SelectMany(p => Enumerable.Repeat(7, p == null ? 1 : p.B));
+            Assert.AreEqual(this.columnar, query.Properties.IsColumnar);
+            Assert.AreEqual("1:7, 2:7, 3:7, 3:7", Show(query));
+        }
+
+        // Control: the same count without null rows.
+        [TestMethod, TestCategory("Gated")]
+        public void RepeatCountWithoutNulls()
+        {
+            var query = Separate(new[] { Class(1), Class(2) }).SelectMany(p => Enumerable.Repeat(7, p == null ? 1 : p.B));
+            Assert.AreEqual(this.columnar, query.Properties.IsColumnar);
+            Assert.AreEqual("1:7, 2:7, 2:7", Show(query));
+        }
+
+        // Control: a selector that only reads a member.
+        [TestMethod, TestCategory("Gated")]
+        public void MemberReadWithoutNulls()
+        {
+            var query = Separate(new[] { Class(3), Class(5) }).SelectMany(p => new System.Collections.Generic.List<int> { p.B });
+            Assert.AreEqual(this.columnar, query.Properties.IsColumnar);
+            Assert.AreEqual("1:3, 2:5", Show(query));
+        }
+
+        private static WholePayloadClass Class(int b) => new WholePayloadClass { A = 1, B = b, Name = "n" + b };
+
+        // The Union keeps the SelectMany out of the ingress, so it runs as a separate operator.
+        private static IStreamable<Empty, T> Separate<T>(T[] values)
+            => values.Select((v, i) => StreamEvent.CreatePoint(i + 1, v)).ToObservable().ToStreamable()
+                .Union(Array.Empty<StreamEvent<T>>().ToObservable().ToStreamable());
+
+        private static string Show(IStreamable<Empty, int> query)
+            => string.Join(", ", query.ToStreamEventObservable().ToEnumerable().Where(e => e.IsData).Select(e => e.StartTime + ":" + e.Payload));
+    }
+
+    [TestClass]
+    public class SelectManyNullClassPayloadTestsRow : SelectManyNullClassPayloadTestsBase
+    {
+        public SelectManyNullClassPayloadTestsRow() : base(false, false) { }
+    }
+
+    [TestClass]
+    public class SelectManyNullClassPayloadTestsColumnar : SelectManyNullClassPayloadTestsBase
+    {
+        public SelectManyNullClassPayloadTestsColumnar() : base(true, false) { }
+    }
+
+    [TestClass]
+    public class SelectManyNullClassPayloadTestsColumnarStrict : SelectManyNullClassPayloadTestsBase
+    {
+        public SelectManyNullClassPayloadTestsColumnarStrict() : base(true, true) { }
+    }
+
+    // Converting a columnar stream to rows must keep a null class payload null. Each test converts a columnar
+    // ingress, kept apart from it by a Union, with ColumnToRow and nothing else.
+    public abstract class ColumnToRowNullClassPayloadTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
+    {
+        internal ColumnToRowNullClassPayloadTestsBase(bool strict)
+            : base(new ConfigModifier().ForceRowBasedExecution(false).DontFallBackToRowBasedExecution(strict)) { }
+
+        [TestMethod, TestCategory("Gated")]
+        public void NullRowStaysNull()
+            => Assert.AreEqual("1:3, 2:null, 3:5", Convert(new WholePayloadClass { B = 3 }, null, new WholePayloadClass { B = 5 }));
+
+        // Control: rows without nulls.
+        [TestMethod, TestCategory("Gated")]
+        public void RowsWithoutNullsKeepTheirValues()
+            => Assert.AreEqual("1:3, 2:5", Convert(new WholePayloadClass { B = 3 }, new WholePayloadClass { B = 5 }));
+
+        private static string Convert(params WholePayloadClass[] values)
+        {
+            var source = values.Select((v, i) => StreamEvent.CreatePoint(i + 1, v)).ToObservable().ToStreamable()
+                .Union(Array.Empty<StreamEvent<WholePayloadClass>>().ToObservable().ToStreamable());
+            Assert.IsTrue(source.Properties.IsColumnar);
+            var rows = source.ColumnToRow();
+            Assert.IsFalse(rows.Properties.IsColumnar);
+            return string.Join(", ", rows.ToStreamEventObservable().ToEnumerable().Where(e => e.IsData)
+                .Select(e => e.StartTime + ":" + (e.Payload is null ? "null" : e.Payload.B.ToString(System.Globalization.CultureInfo.InvariantCulture))));
+        }
+    }
+
+    [TestClass]
+    public class ColumnToRowNullClassPayloadTestsColumnar : ColumnToRowNullClassPayloadTestsBase
+    {
+        public ColumnToRowNullClassPayloadTestsColumnar() : base(false) { }
+    }
+
+    [TestClass]
+    public class ColumnToRowNullClassPayloadTestsColumnarStrict : ColumnToRowNullClassPayloadTestsBase
+    {
+        public ColumnToRowNullClassPayloadTestsColumnarStrict() : base(true) { }
+    }
 }
