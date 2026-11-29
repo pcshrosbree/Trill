@@ -62,6 +62,46 @@ namespace Microsoft.StreamProcessing
             return !equalsIsBad && !hashIsBad;
         }
 
+        /// <summary>
+        /// Returns true iff <paramref name="input"/> converts columnar batches to rows and its payload comparer is the
+        /// default for a class that compares references, because no type in its hierarchy overrides Equals(object), and
+        /// the class has members that get columns. The conversion then builds a new object for each payload that is not
+        /// null, so such a comparer does not match an end edge to the start edge it ended. (A struct inherits
+        /// ValueType's override; a batch holds a class with no such members as the object itself.)
+        /// </summary>
+        public static bool LosesPayloadIdentity<TKey, TPayload>(this IStreamable<TKey, TPayload> input)
+            => input is ColumnToRowStreamable<TKey, TPayload>
+            && input.Properties.PayloadEqualityComparer is GenericEqualityComparerExpression<TPayload>
+            && !OverridesObjectEquals(typeof(TPayload))
+            && !new ColumnarRepresentation(typeof(TPayload)).noFields;
+
+        // Default equality calls the method in object.Equals(object)'s virtual slot; a method that hides it does not count.
+        private static bool OverridesObjectEquals(Type type)
+        {
+            for (var t = type; t.BaseType != null; t = t.BaseType)
+            {
+                var equals = t.GetMethod(nameof(object.Equals), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly, null, new[] { typeof(object) }, null);
+                if (equals != null && equals.GetBaseDefinition().DeclaringType == typeof(object)) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// The exception for an input that <see cref="LosesPayloadIdentity"/>, when the output would depend on whether an
+        /// end edge that matched no start edge ended a start edge with its start time and key.
+        /// </summary>
+        public static InvalidOperationException PayloadIdentityLost(string operatorName, Type payloadType)
+            => new InvalidOperationException(
+                $"{operatorName} cannot tell whether an end edge of payload type '{payloadType.FullName}' ended a start "
+                + "edge with the same start time and key, and its output depends on it. The type compares payloads by "
+                + "reference, as no type in its hierarchy overrides Equals(object), and the operator reads rows converted "
+                + "from columnar batches, which build a new object for each payload that is not null and has fields. "
+                + "If the end edge was given its start edge's object, it ended such a start edge; if it was not, it has "
+                + "no start edge and the input is malformed. "
+                + "Override Equals(object) and GetHashCode to compare values, implement IEquatable<T>, give the input a "
+                + "payload comparer that compares values, or run the query in row mode (Config.ForceRowBasedExecution).");
+
         public static bool IsFieldOrAutoProp(this MemberInfo member)
             => member is FieldInfo
             || (member is PropertyInfo p

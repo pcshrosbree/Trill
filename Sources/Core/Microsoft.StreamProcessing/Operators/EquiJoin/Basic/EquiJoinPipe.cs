@@ -29,6 +29,10 @@ namespace Microsoft.StreamProcessing
         private readonly Expression<Func<TRight, TRight, bool>> rightComparer;
         private readonly Func<TRight, TRight, bool> rightComparerEquals;
 
+        // True for an input whose end edges do not match their start edges: see Extensions.LosesPayloadIdentity.
+        private readonly bool leftLosesIdentity;
+        private readonly bool rightLosesIdentity;
+
         [DataMember]
         private StreamMessage<TKey, TResult> output;
 
@@ -100,6 +104,9 @@ namespace Microsoft.StreamProcessing
 
             this.rightComparer = stream.Right.Properties.PayloadEqualityComparer.GetEqualsExpr();
             this.rightComparerEquals = this.rightComparer.Compile();
+
+            this.leftLosesIdentity = stream.Left.LosesPayloadIdentity();
+            this.rightLosesIdentity = stream.Right.LosesPayloadIdentity();
 
             if (stream.Left.Properties.IsIntervalFree && stream.Right.Properties.IsConstantDuration)
             {
@@ -366,6 +373,7 @@ namespace Microsoft.StreamProcessing
                 // Remove from leftEdgeMap.
                 if (!this.isRightComplete)
                 {
+                    bool found = false;
                     var edges = this.leftEdgeMap.Find(hash);
                     while (edges.Next(out int index))
                     {
@@ -373,9 +381,12 @@ namespace Microsoft.StreamProcessing
                         if (AreSame(end, ref key, ref payload, ref temp))
                         {
                             edges.Remove();
+                            found = true;
                             break;
                         }
                     }
+
+                    if (!found && this.leftLosesIdentity && payload != null) MarkMayHaveEnded(this.leftEdgeMap, end, ref key, hash);
                 }
 
                 // Output end edges.
@@ -439,6 +450,7 @@ namespace Microsoft.StreamProcessing
                 // Remove from rightEdgeMap.
                 if (!this.isLeftComplete)
                 {
+                    bool found = false;
                     var edges = this.rightEdgeMap.Find(hash);
                     while (edges.Next(out int index))
                     {
@@ -447,9 +459,12 @@ namespace Microsoft.StreamProcessing
                         {
 
                             edges.Remove();
+                            found = true;
                             break;
                         }
                     }
+
+                    if (!found && this.rightLosesIdentity && payload != null) MarkMayHaveEnded(this.rightEdgeMap, end, ref key, hash);
                 }
 
                 // Output end edges.
@@ -576,7 +591,7 @@ namespace Microsoft.StreamProcessing
             while (edges.Next(out index))
             {
                 var ed = this.rightEdgeMap.Values[index];
-                if (this.keyComparerEquals(key, ed.Key))
+                if (JoinsEdge(ref key, ref ed))
                 {
                     long rightStart = ed.Start;
                     AddToBatch(
@@ -617,7 +632,7 @@ namespace Microsoft.StreamProcessing
             while (edges.Next(out index))
             {
                 var ld = this.leftEdgeMap.Values[index];
-                if (this.keyComparerEquals(key, ld.Key))
+                if (JoinsEdge(ref key, ref ld))
                 {
                     long leftStart = ld.Start;
                     AddToBatch(
@@ -658,7 +673,7 @@ namespace Microsoft.StreamProcessing
             while (edges.Next(out index))
             {
                 var red = this.rightEdgeMap.Values[index];
-                if (this.keyComparerEquals(key, red.Key))
+                if (JoinsEdge(ref key, ref red))
                 {
                     AddToBatch(
                         currentTime,
@@ -697,7 +712,7 @@ namespace Microsoft.StreamProcessing
             while (edges.Next(out index))
             {
                 var led = this.leftEdgeMap.Values[index];
-                if (this.keyComparerEquals(key, led.Key))
+                if (JoinsEdge(ref key, ref led))
                 {
                     AddToBatch(
                         currentTime,
@@ -736,7 +751,7 @@ namespace Microsoft.StreamProcessing
             while (edges.Next(out index))
             {
                 var red = this.rightEdgeMap.Values[index];
-                if (this.keyComparerEquals(key, red.Key))
+                if (JoinsEdge(ref key, ref red))
                 {
                     AddToBatch(
                         currentTime,
@@ -776,7 +791,7 @@ namespace Microsoft.StreamProcessing
             while (edges.Next(out index))
             {
                 var led = this.leftEdgeMap.Values[index];
-                if (this.keyComparerEquals(key, led.Key))
+                if (JoinsEdge(ref key, ref led))
                 {
                     AddToBatch(
                         currentTime,
@@ -815,7 +830,7 @@ namespace Microsoft.StreamProcessing
             while (edges.Next(out int index))
             {
                 var red = this.rightEdgeMap.Values[index];
-                if (this.keyComparerEquals(key, red.Key))
+                if (JoinsEdge(ref key, ref red))
                 {
                     long rightStart = red.Start;
                     AddToBatch(
@@ -837,7 +852,7 @@ namespace Microsoft.StreamProcessing
             while (edges.Next(out int index))
             {
                 var led = this.leftEdgeMap.Values[index];
-                if (this.keyComparerEquals(key, led.Key))
+                if (JoinsEdge(ref key, ref led))
                 {
                     long leftStart = led.Start;
                     AddToBatch(
@@ -886,6 +901,28 @@ namespace Microsoft.StreamProcessing
             this.output.hash.col[index] = hash;
 
             if (this.output.Count == Config.DataBatchSize) FlushContents();
+        }
+
+        // An end edge that is not null, in an input that loses payload identity, matched no stored start edge. It may
+        // have ended any stored start edge that is not null and has its start time and key (null stays null on
+        // converted rows): mark each.
+        private void MarkMayHaveEnded<TPayload>(FastMap<ActiveEdge<TPayload>> map, long start, ref TKey key, int hash)
+        {
+            var edges = map.Find(hash);
+            while (edges.Next(out int index))
+            {
+                if (map.Values[index].Start == start && this.keyComparerEquals(key, map.Values[index].Key) && map.Values[index].Payload != null)
+                    map.Values[index].MayHaveEnded = true;
+            }
+        }
+
+        // The key test for joining with a stored start edge; joining with a marked one throws instead.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private bool JoinsEdge<TPayload>(ref TKey key, ref ActiveEdge<TPayload> edge)
+        {
+            if (!this.keyComparerEquals(key, edge.Key)) return false;
+            if (edge.MayHaveEnded) throw Extensions.PayloadIdentityLost("Join", typeof(TPayload));
+            return true;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -942,6 +979,8 @@ namespace Microsoft.StreamProcessing
             public TKey Key;
             [DataMember]
             public TPayload Payload;
+            [DataMember]
+            public bool MayHaveEnded;
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Populate(long start, ref TKey key, ref TPayload payload)
@@ -949,6 +988,7 @@ namespace Microsoft.StreamProcessing
                 this.Start = start;
                 this.Key = key;
                 this.Payload = payload;
+                this.MayHaveEnded = false;
             }
 
             public override string ToString() => "[Start=" + this.Start + ", Key='" + this.Key + "', Payload='" + this.Payload + "']";

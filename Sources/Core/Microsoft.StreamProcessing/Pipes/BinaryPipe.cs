@@ -188,6 +188,7 @@ namespace Microsoft.StreamProcessing
                     // Process any batches that were enqueued while another thread held the lock above.
                     // Monitor is reentrant, so ProcessPendingBatches()'s TryEnter will succeed here.
                     ProcessPendingBatches();
+                    BothInputsCompleted();
                     base.OnCompleted();
 
                     while (this.leftQueue.TryDequeue(out var leftBatch))
@@ -204,6 +205,16 @@ namespace Microsoft.StreamProcessing
                     Monitor.Exit(this.sync);
                 }
             }
+        }
+
+        /// <summary>
+        /// Currently for internal use only - do not use directly.
+        /// Called once both inputs have completed and every batch that can be processed has been, before the
+        /// completion is passed on.
+        /// </summary>
+        [EditorBrowsable(EditorBrowsableState.Never)]
+        protected virtual void BothInputsCompleted()
+        {
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

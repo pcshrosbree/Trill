@@ -26,6 +26,9 @@ namespace Microsoft.StreamProcessing
         private readonly Expression<Func<TLeft, TLeft, bool>> leftComparer;
         private readonly Func<TLeft, TLeft, bool> leftComparerEquals;
 
+        // True for a left input whose end edges do not match their start edges: see Extensions.LosesPayloadIdentity.
+        private readonly bool leftLosesIdentity;
+
         [DataMember]
         private StreamMessage<TKey, TLeft> output;
 
@@ -78,6 +81,10 @@ namespace Microsoft.StreamProcessing
         [DataMember]
         private long currTime = long.MinValue;
 
+        // The stored left start edges that are shown and marked MayHaveEnded: see MarkMayHaveEnded.
+        [DataMember]
+        private int shownMayHaveEnded;
+
         [Obsolete("Used only by serialization. Do not call directly.")]
         public LeftAntiSemiJoinPipe() { }
 
@@ -89,6 +96,8 @@ namespace Microsoft.StreamProcessing
 
             this.leftComparer = stream.LeftComparer.GetEqualsExpr();
             this.leftComparerEquals = this.leftComparer.Compile();
+
+            this.leftLosesIdentity = stream.Left.LosesPayloadIdentity();
 
             if (stream.Left.Properties.IsConstantDuration)
             {
@@ -343,6 +352,7 @@ namespace Microsoft.StreamProcessing
             {
                 // Row is an end edge.
                 // Remove from leftEdgeMap.
+                bool found = false;
                 var leftEvents = this.leftEdgeMap.Find(hash);
                 while (leftEvents.Next(out int index))
                 {
@@ -356,12 +366,41 @@ namespace Microsoft.StreamProcessing
                             AddToBatch(start, currentStart, ref key, ref payload, hash);
                         }
                         leftEvents.Remove();
+                        found = true;
 
                         break;
                     }
                 }
+
+                if (!found && this.leftLosesIdentity && payload != null) MarkMayHaveEnded(end, ref key, hash);
             }
         }
+
+        // An end edge that is not null, in a left input that loses payload identity, matched no stored start edge. It may
+        // have ended any stored start edge that is not null and has its start time and key (null stays null on
+        // converted rows): mark each. A hidden one must not be shown again. A shown one lacks its end edge, unless a
+        // right row hides it at this same time and so gives that end edge: count it for LeaveTime.
+        private void MarkMayHaveEnded(long start, ref TKey key, int hash)
+        {
+            var leftEvents = this.leftEdgeMap.Find(hash);
+            while (leftEvents.Next(out int index))
+            {
+                if (this.leftEdgeMap.Values[index].Start == start && this.keyComparerEquals(key, this.leftEdgeMap.Values[index].Key)
+                    && this.leftEdgeMap.Values[index].Payload != null && !this.leftEdgeMap.Values[index].MayHaveEnded)
+                {
+                    this.leftEdgeMap.Values[index].MayHaveEnded = true;
+                    if (this.leftEdgeMap.Values[index].CurrentStart != NotActive) this.shownMayHaveEnded++;
+                }
+            }
+        }
+
+        // Both inputs have given their rows at the current time: a marked start edge still shown got no end edge.
+        private void CheckShownMayHaveEnded()
+        {
+            if (this.shownMayHaveEnded != 0) throw Extensions.PayloadIdentityLost("WhereNotExists", typeof(TLeft));
+        }
+
+        protected override void BothInputsCompleted() => CheckShownMayHaveEnded();
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void ProcessRightEvent(long start, long end, ref TKey key, int hash)
@@ -405,6 +444,8 @@ namespace Microsoft.StreamProcessing
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void LeaveTime()
         {
+            CheckShownMayHaveEnded();
+
             // Carry-out all queued end edges for right events.
             int hash;
             for (int i = 0; i < this.rightEndEdges.Count; i++)
@@ -608,6 +649,7 @@ namespace Microsoft.StreamProcessing
                         ref leftEdgeItem.Key,
                         ref leftEdgeItem.Payload,
                         hash);
+                    if (leftEdgeItem.MayHaveEnded) this.shownMayHaveEnded--;
 
                     // Mark left event as not visible.
                     this.leftEdgeMap.Values[index].CurrentStart = NotActive;
@@ -664,6 +706,8 @@ namespace Microsoft.StreamProcessing
                 var leftEdgeItem = this.leftEdgeMap.Values[index];
                 if (this.keyComparerEquals(key, leftEdgeItem.Key))
                 {
+                    if (leftEdgeItem.MayHaveEnded) throw Extensions.PayloadIdentityLost("WhereNotExists", typeof(TLeft));
+
                     // Output start edge.
                     AddToBatch(
                         time,
@@ -745,6 +789,8 @@ namespace Microsoft.StreamProcessing
             public TKey Key;
             [DataMember]
             public TLeft Payload;
+            [DataMember]
+            public bool MayHaveEnded;
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Populate(long start, long currentStart, long end, ref TKey key, ref TLeft payload)
@@ -754,6 +800,7 @@ namespace Microsoft.StreamProcessing
                 this.End = end;
                 this.Key = key;
                 this.Payload = payload;
+                this.MayHaveEnded = false;
             }
 
             public override string ToString()

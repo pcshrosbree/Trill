@@ -329,6 +329,7 @@ namespace SimpleTesting
             if (name.StartsWith("Null", StringComparison.Ordinal)) return NullDelegate(name);
             if (name.StartsWith("WorkAfter", StringComparison.Ordinal)) return WorkAfterReport(name);
             if (!name.EndsWith("NoScheduler", StringComparison.Ordinal)) Config.StreamScheduler = StreamScheduler.OwnedThreads(2);
+            if (name.StartsWith(JoinClassPayloadSchedulerChild.Prefix, StringComparison.Ordinal)) return JoinClassPayloadSchedulerChild.Run(name);
             switch (name)
             {
                 case "DisposeAfterInput": return DisposeAfterInput();
