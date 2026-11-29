@@ -103,6 +103,12 @@ namespace SimpleTesting
 
         public static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == SchedulerErrorChild.Flag)
+            {
+                SchedulerErrorChild.RunChild(args);
+                return;
+            }
+
             Alpha();
             var meths = typeof(int).GetMethods();
             var x = new { A = 3, B = 'a' };

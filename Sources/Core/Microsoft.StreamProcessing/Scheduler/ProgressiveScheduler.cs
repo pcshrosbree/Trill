@@ -210,8 +210,9 @@ namespace Microsoft.StreamProcessing
                             switch (message.Kind)
                             {
                                 case MessageKind.DataBatch:
-                                    if (te.Disposed) message.Message.Free();
-                                    else te.onNext(message.Message);
+                                    var next = te.onNext;
+                                    if (te.Disposed || next == null) message.Message.Free();
+                                    else next(message.Message);
                                     break;
                                 case MessageKind.Completed:
                                     if (!te.Completed)
@@ -221,7 +222,8 @@ namespace Microsoft.StreamProcessing
                                     }
                                     break;
                                 case MessageKind.Flush:
-                                    te.onFlush();
+                                    var flush = te.onFlush;
+                                    if (flush != null) flush();
                                     break;
                             }
 
@@ -238,7 +240,9 @@ namespace Microsoft.StreamProcessing
                 }
                 catch (Exception e)
                 {
-                    te.onError(e);
+                    // A completed entry has no observer left to tell.
+                    var error = te.onError;
+                    if (error != null) error(e);
                 }
             }
         }

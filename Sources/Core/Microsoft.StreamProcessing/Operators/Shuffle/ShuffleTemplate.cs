@@ -194,7 +194,7 @@ using Microsoft.StreamProcessing.Internal.Collections;
     {
         for (int j = 0; j < this.totalBranchesL2; j++)
         {
-            this.batches[j].Free();
+            this.batches[j]?.Free();
             this.Observers[j].OnCompleted();
         }
     }
@@ -203,7 +203,7 @@ using Microsoft.StreamProcessing.Internal.Collections;
     {
         for (int j = 0; j < this.totalBranchesL2; j++)
         {
-            this.batches[j].Free();
+            this.batches[j]?.Free();
             this.Observers[j].OnError(exception);
         }
     }
