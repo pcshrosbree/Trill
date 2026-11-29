@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
+using System.Reflection;
 using System.Threading;
 using Microsoft.StreamProcessing;
 using Microsoft.StreamProcessing.Sharding;
@@ -110,6 +111,114 @@ namespace SimpleTesting
         public SchedulerErrorTestsColumnarStrict() : base("ColumnarStrict") { }
     }
 
+    // Config.SchedulerErrorReporter, under OwnedThreads(2): the observer's own OnError throws on a scheduler thread.
+    // With the hook set the process goes on and the hook gets the observer's exception; without it the process ends.
+    public abstract class SchedulerErrorReporterTestsBase
+    {
+        private const string ObserverThrows = "System.ApplicationException: observer throws";
+
+        private readonly string mode;
+
+        internal SchedulerErrorReporterTestsBase(string mode) => this.mode = mode;
+
+        [TestMethod, TestCategory("Gated")]
+        public void ThrowingOnErrorIsReported()
+            => Assert.AreEqual(
+                SchedulerErrorChild.Expect("observer got InvalidOperationException (probe throws on B = 2); reporter got 1: ApplicationException (observer throws)"),
+                SchedulerErrorChild.Start(this.mode, "ThrowingOnErrorReported"));
+
+        // The child's line can race the crash, so these two check the exit code and the exception on stderr.
+        [TestMethod, TestCategory("Gated")]
+        public void ThrowingOnErrorEndsTheProcessWithoutTheHook()
+            => Assert.AreEqual(
+                SchedulerErrorChild.ExpectExitCode(134, ObserverThrows),
+                SchedulerErrorChild.Start(this.mode, "ThrowingOnErrorUnreported", exitCodeOnly: true, stderrHas: ObserverThrows));
+
+        // The Shuffle that ReDistribute adds passes the error to its branches and rethrows the observer's exception.
+        [TestMethod, TestCategory("Gated")]
+        public void ShardedThrowingOnErrorIsReported()
+            => Assert.AreEqual(
+                SchedulerErrorChild.Expect("observer got InvalidOperationException (probe throws on B = 2); reporter got 1: ApplicationException (observer throws)"),
+                SchedulerErrorChild.Start(this.mode, "ShardedThrowingOnErrorReported"));
+
+        [TestMethod, TestCategory("Gated")]
+        public void ShardedThrowingOnErrorEndsTheProcessWithoutTheHook()
+            => Assert.AreEqual(
+                SchedulerErrorChild.ExpectExitCode(134, ObserverThrows),
+                SchedulerErrorChild.Start(this.mode, "ShardedThrowingOnErrorUnreported", exitCodeOnly: true, stderrHas: ObserverThrows));
+
+        [TestMethod, TestCategory("Gated")]
+        public void ThrowingHookIsCounted()
+            => Assert.AreEqual(SchedulerErrorChild.Expect("reporter called 1; failures 1"), SchedulerErrorChild.Start(this.mode, "ReporterThrows"));
+    }
+
+    [TestClass]
+    public class SchedulerErrorReporterTestsRow : SchedulerErrorReporterTestsBase
+    {
+        public SchedulerErrorReporterTestsRow() : base("Row") { }
+    }
+
+    [TestClass]
+    public class SchedulerErrorReporterTestsColumnar : SchedulerErrorReporterTestsBase
+    {
+        public SchedulerErrorReporterTestsColumnar() : base("Columnar") { }
+    }
+
+    [TestClass]
+    public class SchedulerErrorReporterTestsColumnarStrict : SchedulerErrorReporterTestsBase
+    {
+        public SchedulerErrorReporterTestsColumnarStrict() : base("ColumnarStrict") { }
+    }
+
+    // A Shuffle's OnCompleted and OnError reach every branch when one branch throws, and then the first exception goes
+    // on. No scheduler: the test drives a two-branch same-key Shuffle through the source it subscribes to.
+    public abstract class ShuffleTerminalCallTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
+    {
+        internal ShuffleTerminalCallTestsBase(bool columnar, bool strict)
+            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict).MapArity(1).ReduceArity(1)) { }
+
+        [TestMethod, TestCategory("Gated")]
+        public void OnCompletedReachesEveryBranch()
+            => Assert.AreEqual(
+                "throws InvalidOperationException (branch 0 throws); branch 0: OnCompleted; branch 1: OnCompleted",
+                ShuffleTerminalCall.Run(pipe => pipe.OnCompleted()));
+
+        [TestMethod, TestCategory("Gated")]
+        public void OnErrorReachesEveryBranch()
+            => Assert.AreEqual(
+                "throws InvalidOperationException (branch 0 throws); branch 0: OnError (source fails); branch 1: OnError (source fails)",
+                ShuffleTerminalCall.Run(pipe => pipe.OnError(new InvalidOperationException("source fails"))));
+
+        // The scheduler calls OnError after a throwing OnCompleted; each branch batch must go back to its pool once.
+        [TestMethod, TestCategory("Gated")]
+        public void CompletedThenErrorReturnsEachBatchOnce()
+            => Assert.AreEqual(
+                "OnCompleted throws InvalidOperationException; OnError throws InvalidOperationException; batches handed out twice: 0",
+                ShuffleTerminalCall.CompletedThenError(false));
+
+        [TestMethod, TestCategory("Gated")]
+        public void FlushAfterCompletedThenErrorSkipsTheFreedBatches()
+            => Assert.AreEqual("OnFlush: no exception", ShuffleTerminalCall.CompletedThenError(true));
+    }
+
+    [TestClass]
+    public class ShuffleTerminalCallTestsRow : ShuffleTerminalCallTestsBase
+    {
+        public ShuffleTerminalCallTestsRow() : base(false, false) { }
+    }
+
+    [TestClass]
+    public class ShuffleTerminalCallTestsColumnar : ShuffleTerminalCallTestsBase
+    {
+        public ShuffleTerminalCallTestsColumnar() : base(true, false) { }
+    }
+
+    [TestClass]
+    public class ShuffleTerminalCallTestsColumnarStrict : ShuffleTerminalCallTestsBase
+    {
+        public ShuffleTerminalCallTestsColumnarStrict() : base(true, true) { }
+    }
+
     // Under StreamScheduler.OwnedThreads, a fault on a scheduler thread can end the process, so each case runs in a
     // child process (this assembly, started through Program.Main) and the test checks the child's exit code and line.
     internal static class SchedulerErrorChild
@@ -119,21 +228,29 @@ namespace SimpleTesting
         // Each test runs its child this many times, because the dispose cases depend on thread timing.
         public const int Runs = 10;
 
+        // Well above the child's own 60 s waits.
+        public const int ChildDeadlineMilliseconds = 180000;
+
         // MODE is Row, Columnar or ColumnarStrict. Prints one line, then waits 1 s, so that a scheduler thread that
         // fails after the line still ends the process before Environment.Exit does.
         public static void RunChild(string[] args)
         {
             var mode = args[1];
-            Config.ForceRowBasedExecution = mode == "Row";
-            Config.CodegenOptions.DontFallBackToRowBasedExecution = mode == "ColumnarStrict";
-            Console.WriteLine(Run(args[2]));
+            string line;
+            using (new ConfigModifier().ForceRowBasedExecution(mode == "Row").DontFallBackToRowBasedExecution(mode == "ColumnarStrict").Modify())
+            {
+                line = Run(args[2]);
+            }
+
+            Console.WriteLine(line);
             Console.Out.Flush();
             Thread.Sleep(1000);
             Environment.Exit(0);
         }
 
-        // Runs CASE in a child process Runs times; returns each distinct "exit CODE: LINE" with its count.
-        public static string Start(string mode, string name)
+        // Runs CASE in a child process Runs times; returns each distinct "exit CODE: LINE" (or "exit CODE", with whether
+        // stderr has STDERRHAS) with its count.
+        public static string Start(string mode, string name, bool exitCodeOnly = false, string stderrHas = null)
         {
             var seen = new SortedDictionary<string, int>(StringComparer.Ordinal);
             for (int i = 0; i < Runs; i++)
@@ -151,9 +268,23 @@ namespace SimpleTesting
                 using var child = System.Diagnostics.Process.Start(start);
                 var output = child.StandardOutput.ReadToEndAsync();
                 var error = child.StandardError.ReadToEndAsync();
+                if (!child.WaitForExit(ChildDeadlineMilliseconds))
+                {
+                    child.Kill(false);
+                    child.WaitForExit();
+                    Assert.Fail(
+                        "{0}, {1}: the child did not exit within {2} s; stdout: {3}; stderr: {4}",
+                        mode,
+                        name,
+                        ChildDeadlineMilliseconds / 1000,
+                        output.Result.Trim(),
+                        error.Result.Trim());
+                }
+
                 child.WaitForExit();
                 var line = output.Result.Trim();
-                var text = "exit " + child.ExitCode + ": " + (line.Length == 0 ? "no line; " + error.Result.Split('\n')[0].Trim() : line);
+                var text = exitCodeOnly ? "exit " + child.ExitCode + Stderr(error.Result, stderrHas)
+                    : "exit " + child.ExitCode + ": " + (line.Length == 0 ? "no line; " + error.Result.Split('\n')[0].Trim() : line);
                 seen[text] = seen.TryGetValue(text, out var count) ? count + 1 : 1;
             }
 
@@ -161,6 +292,13 @@ namespace SimpleTesting
         }
 
         public static string Expect(string line) => Runs + " of " + Runs + " exit 0: " + line;
+
+        public static string ExpectExitCode(int code, string stderrHas = null) => Runs + " of " + Runs + " exit " + code + Stderr(stderrHas, stderrHas);
+
+        private static string Stderr(string stderr, string expected)
+            => expected == null ? string.Empty
+                : stderr.Contains(expected, StringComparison.Ordinal) ? "; stderr has " + expected
+                : "; stderr lacks " + expected + ", first line: " + stderr.Split('\n')[0].Trim();
 
         private static string Run(string name)
         {
@@ -182,6 +320,13 @@ namespace SimpleTesting
                     var empty = Array.Empty<StreamEvent<WholePayloadClass>>().ToObservable()
                         .ToStreamable(null, FlushPolicy.FlushOnPunctuation, null, OnCompletedPolicy.None);
                     return Observe(Sharded(empty, p => p.B));
+                case "ThrowingOnErrorReported":
+                case "ThrowingOnErrorUnreported":
+                case "ReporterThrows":
+                    return ObserveThrowing(Points().GroupApply(p => 0, g => g.Select(p => SchedulerErrorProbe.Throws(p)), (k, v) => v), name);
+                case "ShardedThrowingOnErrorReported":
+                case "ShardedThrowingOnErrorUnreported":
+                    return ObserveThrowing(Sharded(Points(), p => SchedulerErrorProbe.Throws(p)), name);
                 default: throw new ArgumentException(name);
             }
         }
@@ -229,6 +374,55 @@ namespace SimpleTesting
 
             if (!done.Wait(TimeSpan.FromSeconds(60))) return "no OnError or OnCompleted within 60 s";
             lock (rows) return terminal + ", rows [" + string.Join(", ", rows.OrderBy(r => r, StringComparer.Ordinal)) + "]";
+        }
+
+        // The observer's OnError records the operator's exception and then throws. The hook, unless the case is
+        // Unreported, records what it gets. It is set by reflection, so that these tests also build against the engine
+        // before the hook.
+        private static string ObserveThrowing(IStreamable<Empty, int> query, string name)
+        {
+            var reports = new List<string>();
+            var reported = new ManualResetEventSlim();
+            var seen = new ManualResetEventSlim();
+            string observed = null;
+            var unreported = name.EndsWith("Unreported", StringComparison.Ordinal);
+            if (!unreported)
+            {
+                var hook = typeof(Config).GetProperty("SchedulerErrorReporter", BindingFlags.Public | BindingFlags.Static);
+                if (hook == null) return "Config has no SchedulerErrorReporter";
+                var hookThrows = name == "ReporterThrows";
+                hook.SetValue(null, new Action<Exception>(e =>
+                {
+                    lock (reports) reports.Add(e.GetType().Name + " (" + e.Message + ")");
+                    reported.Set();
+                    if (hookThrows) throw new InvalidOperationException("reporter throws");
+                }));
+            }
+
+            query.ToStreamEventObservable().Subscribe(
+                e => { },
+                e =>
+                {
+                    observed = e.GetType().Name + " (" + e.Message + ")";
+                    seen.Set();
+                    throw new ApplicationException("observer throws");
+                });
+            if (!seen.Wait(TimeSpan.FromSeconds(60))) return "no OnError within 60 s";
+            if (unreported)
+            {
+                Thread.Sleep(2000);
+                return "observer got " + observed + "; the process went on";
+            }
+
+            if (!reported.Wait(TimeSpan.FromSeconds(60))) return "observer got " + observed + "; no report within 60 s";
+            Thread.Sleep(500);
+            if (name == "ReporterThrows")
+            {
+                var failures = typeof(Config).GetProperty("SchedulerErrorReporterFailures", BindingFlags.NonPublic | BindingFlags.Static);
+                lock (reports) return "reporter called " + reports.Count + "; failures " + failures?.GetValue(null);
+            }
+
+            lock (reports) return "observer got " + observed + "; reporter got " + reports.Count + ": " + string.Join(", ", reports);
         }
 
         // Input, then Dispose at once while the scheduler threads may still pass a Flush downstream, then more input.
@@ -284,6 +478,148 @@ namespace SimpleTesting
             var reached = fence.Wait(TimeSpan.FromSeconds(60)) ? "fence reached" : "no fence within 60 s";
             scheduler.Stop();
             lock (errors) return reached + "; errors: " + (errors.Count == 0 ? "none" : string.Join(", ", errors));
+        }
+    }
+
+    internal static class ShuffleTerminalCall
+    {
+        // Subscribes two branches to a same-key Shuffle over a source that hands back the Shuffle's pipe; branch 0
+        // throws on its terminal call. Calls the terminal call on the pipe and says what each branch got.
+        public static string Run(Action<IStreamObserver<Empty, int>> terminal)
+        {
+            var source = new CapturingSource(!Config.ForceRowBasedExecution);
+            var shuffle = new ShuffleSameKeyStreamable<Empty, int, Empty>(source, 2, 0);
+            var branches = new[] { new BranchObserver(true), new BranchObserver(false) };
+            foreach (var branch in branches) shuffle.Subscribe(branch);
+            string thrown;
+            try
+            {
+                terminal(source.Pipe);
+                thrown = "no exception";
+            }
+            catch (Exception e)
+            {
+                thrown = "throws " + e.GetType().Name + " (" + e.Message + ")";
+            }
+
+            return thrown + "; branch 0: " + branches[0].Call + "; branch 1: " + branches[1].Call;
+        }
+
+        // One empty input batch, so that the Shuffle holds a batch for each branch; then OnCompleted, in which branch 0
+        // throws, and OnError, in the scheduler's order; then OnFlush if FLUSH. Says what the calls threw (with FLUSH,
+        // only OnFlush) and how many batches the pool then hands out twice.
+        public static string CompletedThenError(bool flush)
+        {
+            var columnar = !Config.ForceRowBasedExecution;
+            var pool = MemoryManager.GetMemoryPool<Empty, int>(columnar);
+            var source = new CapturingSource(columnar);
+            var shuffle = new ShuffleSameKeyStreamable<Empty, int, Empty>(source, 2, 0);
+            shuffle.Subscribe(new BranchObserver(true));
+            shuffle.Subscribe(new BranchObserver(false));
+            pool.Get(out StreamMessage<Empty, int> input);
+            input.Allocate();
+            source.Pipe.OnNext(input);
+            var calls = Call("OnCompleted", () => source.Pipe.OnCompleted()) + "; "
+                + Call("OnError", () => source.Pipe.OnError(new InvalidOperationException("OnCompleted failed")));
+            var flushed = flush ? Call("OnFlush", () => source.Pipe.OnFlush()) : null;
+            var twice = TakenTwice(pool);
+            return flush ? flushed : calls + "; batches handed out twice: " + twice;
+        }
+
+        private static string Call(string name, Action call)
+        {
+            try
+            {
+                call();
+                return name + ": no exception";
+            }
+            catch (Exception e)
+            {
+                return name + " throws " + e.GetType().Name;
+            }
+        }
+
+        // Takes 16 batches from the pool, counts the ones it hands out again, and gives each one back once.
+        private static int TakenTwice(Microsoft.StreamProcessing.Internal.Collections.MemoryPool<Empty, int> pool)
+        {
+            var taken = new List<StreamMessage<Empty, int>>();
+            int twice = 0;
+            for (int i = 0; i < 16; i++)
+            {
+                pool.Get(out StreamMessage<Empty, int> batch);
+                if (taken.Any(b => ReferenceEquals(b, batch))) twice++;
+                else taken.Add(batch);
+            }
+
+            foreach (var batch in taken) batch.Return();
+            return twice;
+        }
+    }
+
+    internal sealed class CapturingSource : IStreamable<Empty, int>
+    {
+        public CapturingSource(bool columnar)
+            => this.Properties = columnar ? StreamProperties<Empty, int>.Default : StreamProperties<Empty, int>.Default.ToRowBased();
+
+        public IStreamObserver<Empty, int> Pipe { get; private set; }
+
+        public StreamProperties<Empty, int> Properties { get; }
+
+        public string ErrorMessages => string.Empty;
+
+        public IDisposable Subscribe(IStreamObserver<Empty, int> observer)
+        {
+            this.Pipe = observer;
+            return Utility.EmptyDisposable;
+        }
+    }
+
+    internal sealed class BranchObserver : IStreamObserver<Empty, int>
+    {
+        private readonly bool throws;
+
+        public BranchObserver(bool throws) => this.throws = throws;
+
+        public string Call { get; private set; } = "none";
+
+        public Guid ClassId { get; } = Guid.NewGuid();
+
+        public int CurrentlyBufferedOutputCount => 0;
+
+        public int CurrentlyBufferedInputCount => 0;
+
+        public void OnNext(StreamMessage<Empty, int> batch) => batch.Free();
+
+        public void OnCompleted()
+        {
+            this.Call = "OnCompleted";
+            if (this.throws) throw new InvalidOperationException("branch 0 throws");
+        }
+
+        public void OnError(Exception error)
+        {
+            this.Call = "OnError (" + error.Message + ")";
+            if (this.throws) throw new InvalidOperationException("branch 0 throws");
+        }
+
+        public void OnFlush()
+        {
+        }
+
+        public void Checkpoint(System.IO.Stream stream)
+        {
+        }
+
+        public void Restore(System.IO.Stream stream)
+        {
+        }
+
+        public void Reset()
+        {
+        }
+
+        public void ProduceQueryPlan(PlanNode previous)
+        {
         }
     }
 }

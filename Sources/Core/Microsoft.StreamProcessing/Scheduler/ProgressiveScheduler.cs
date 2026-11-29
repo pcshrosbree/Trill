@@ -242,7 +242,18 @@ namespace Microsoft.StreamProcessing
                 {
                     // A completed entry has no observer left to tell.
                     var error = te.onError;
-                    if (error != null) error(e);
+                    if (error != null)
+                    {
+                        try
+                        {
+                            error(e);
+                        }
+                        catch (Exception fault)
+                        {
+                            // The error path itself threw, and no frame above this thread can catch it.
+                            if (!Config.ReportSchedulerError(fault)) throw;
+                        }
+                    }
                 }
             }
         }

@@ -164,6 +164,47 @@ namespace Microsoft.StreamProcessing
 
         internal static void CountRowModeReporterFailure() => Interlocked.Increment(ref rowModeReporterFailures);
 
+        private static Action<Exception> schedulerErrorReporter;
+        private static long schedulerErrorReporterFailures;
+
+        /// <summary>
+        /// Called with an exception that escapes on a thread owned by <see cref="StreamScheduler.OwnedThreads"/>
+        /// while the scheduler passes an error on: an exception thrown by the observer's own OnError, or by an
+        /// operator's OnError or OnCompleted on that path. Opt-in: when it is not set, the exception is rethrown and
+        /// stays unhandled, and the process ends, as for any unhandled exception on a thread.
+        /// </summary>
+        /// <remarks>
+        /// It is called on the scheduler thread, after the exception has left the operators, and may be called on
+        /// several threads at once. The scheduler thread then goes on with its other work. An exception thrown by
+        /// the hook is caught and counted in an internal counter; unlike <see cref="RowModeReporterFailures"/>, the
+        /// count is not public.
+        /// </remarks>
+        public static Action<Exception> SchedulerErrorReporter
+        {
+            get => Volatile.Read(ref schedulerErrorReporter);
+            set => Volatile.Write(ref schedulerErrorReporter, value);
+        }
+
+        internal static long SchedulerErrorReporterFailures => Interlocked.Read(ref schedulerErrorReporterFailures);
+
+        // Passes an exception that escaped on a scheduler thread to the hook. Returns false if no hook is set, so that
+        // the exception goes on as before. Never throws.
+        internal static bool ReportSchedulerError(Exception error)
+        {
+            var reporter = SchedulerErrorReporter;
+            if (reporter == null) return false;
+            try
+            {
+                reporter(error);
+            }
+            catch (Exception)
+            {
+                Interlocked.Increment(ref schedulerErrorReporterFailures);
+            }
+
+            return true;
+        }
+
         /// <summary>
         /// Allow the reorder policy to be applied later in the query than the ingress site, or possibly not at all if it is not required by the query.
         /// </summary>

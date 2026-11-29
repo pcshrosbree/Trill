@@ -80,20 +80,45 @@ namespace Microsoft.StreamProcessing
 
         public override void OnCompleted()
         {
+            // Every branch gets the call; then the first exception goes on.
+            Exception first = null;
             for (int j = 0; j < this.totalBranchesL2; j++)
             {
-                this.batches[j].Free();
-                this.Observers[j].OnCompleted();
+                // OnError can follow a throwing OnCompleted: free each batch once.
+                this.batches[j]?.Free();
+                this.batches[j] = null;
+                try
+                {
+                    this.Observers[j].OnCompleted();
+                }
+                catch (Exception e)
+                {
+                    if (first == null) first = e;
+                }
             }
+
+            if (first != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(first).Throw();
         }
 
         public override void OnError(Exception exception)
         {
+            // Every branch gets the call; then the first exception goes on.
+            Exception first = null;
             for (int j = 0; j < this.totalBranchesL2; j++)
             {
-                this.batches[j].Free();
-                this.Observers[j].OnError(exception);
+                this.batches[j]?.Free();
+                this.batches[j] = null;
+                try
+                {
+                    this.Observers[j].OnError(exception);
+                }
+                catch (Exception e)
+                {
+                    if (first == null) first = e;
+                }
             }
+
+            if (first != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(first).Throw();
         }
 
         public unsafe void OnNext(StreamMessage<TOuterKey, TSource> batch)
@@ -292,7 +317,7 @@ namespace Microsoft.StreamProcessing
         {
             for (int i = 0; i < this.batches.Length; i++)
             {
-                if (this.batches[i].Count == 0) continue;
+                if (this.batches[i] == null || this.batches[i].Count == 0) continue;
                 this.Observers[i].OnNext(this.batches[i]);
                 this.l1Pool.Get(out this.batches[i]);
                 this.batches[i].Allocate();
@@ -387,20 +412,45 @@ namespace Microsoft.StreamProcessing
 
         public override void OnCompleted()
         {
+            // Every branch gets the call; then the first exception goes on.
+            Exception first = null;
             for (int j = 0; j < this.totalBranchesL2; j++)
             {
-                this.batches[j].Free();
-                this.Observers[j].OnCompleted();
+                // OnError can follow a throwing OnCompleted: free each batch once.
+                this.batches[j]?.Free();
+                this.batches[j] = null;
+                try
+                {
+                    this.Observers[j].OnCompleted();
+                }
+                catch (Exception e)
+                {
+                    if (first == null) first = e;
+                }
             }
+
+            if (first != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(first).Throw();
         }
 
         public override void OnError(Exception exception)
         {
+            // Every branch gets the call; then the first exception goes on.
+            Exception first = null;
             for (int j = 0; j < this.totalBranchesL2; j++)
             {
-                this.batches[j].Free();
-                this.Observers[j].OnError(exception);
+                this.batches[j]?.Free();
+                this.batches[j] = null;
+                try
+                {
+                    this.Observers[j].OnError(exception);
+                }
+                catch (Exception e)
+                {
+                    if (first == null) first = e;
+                }
             }
+
+            if (first != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(first).Throw();
         }
 
         public unsafe void OnNext(StreamMessage<TOuterKey, TSource> batch)
@@ -581,7 +631,7 @@ namespace Microsoft.StreamProcessing
         {
             for (int i = 0; i < this.batches.Length; i++)
             {
-                if (this.batches[i].Count == 0) continue;
+                if (this.batches[i] == null || this.batches[i].Count == 0) continue;
                 this.Observers[i].OnNext(this.batches[i]);
                 this.l1Pool.Get(out this.batches[i]);
                 this.batches[i].Allocate();
@@ -676,20 +726,45 @@ namespace Microsoft.StreamProcessing
 
         public override void OnCompleted()
         {
+            // Every branch gets the call; then the first exception goes on.
+            Exception first = null;
             for (int j = 0; j < this.totalBranchesL2; j++)
             {
-                this.batches[j].Free();
-                this.Observers[j].OnCompleted();
+                // OnError can follow a throwing OnCompleted: free each batch once.
+                this.batches[j]?.Free();
+                this.batches[j] = null;
+                try
+                {
+                    this.Observers[j].OnCompleted();
+                }
+                catch (Exception e)
+                {
+                    if (first == null) first = e;
+                }
             }
+
+            if (first != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(first).Throw();
         }
 
         public override void OnError(Exception exception)
         {
+            // Every branch gets the call; then the first exception goes on.
+            Exception first = null;
             for (int j = 0; j < this.totalBranchesL2; j++)
             {
-                this.batches[j].Free();
-                this.Observers[j].OnError(exception);
+                this.batches[j]?.Free();
+                this.batches[j] = null;
+                try
+                {
+                    this.Observers[j].OnError(exception);
+                }
+                catch (Exception e)
+                {
+                    if (first == null) first = e;
+                }
             }
+
+            if (first != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(first).Throw();
         }
 
         public unsafe void OnNext(StreamMessage<TOuterKey, TSource> batch)
@@ -865,7 +940,7 @@ namespace Microsoft.StreamProcessing
         {
             for (int i = 0; i < this.batches.Length; i++)
             {
-                if (this.batches[i].Count == 0) continue;
+                if (this.batches[i] == null || this.batches[i].Count == 0) continue;
                 this.Observers[i].OnNext(this.batches[i]);
                 this.l1Pool.Get(out this.batches[i]);
                 this.batches[i].Allocate();
@@ -950,20 +1025,45 @@ namespace Microsoft.StreamProcessing
 
         public override void OnCompleted()
         {
+            // Every branch gets the call; then the first exception goes on.
+            Exception first = null;
             for (int j = 0; j < this.totalBranchesL2; j++)
             {
-                this.batches[j].Free();
-                this.Observers[j].OnCompleted();
+                // OnError can follow a throwing OnCompleted: free each batch once.
+                this.batches[j]?.Free();
+                this.batches[j] = null;
+                try
+                {
+                    this.Observers[j].OnCompleted();
+                }
+                catch (Exception e)
+                {
+                    if (first == null) first = e;
+                }
             }
+
+            if (first != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(first).Throw();
         }
 
         public override void OnError(Exception exception)
         {
+            // Every branch gets the call; then the first exception goes on.
+            Exception first = null;
             for (int j = 0; j < this.totalBranchesL2; j++)
             {
-                this.batches[j].Free();
-                this.Observers[j].OnError(exception);
+                this.batches[j]?.Free();
+                this.batches[j] = null;
+                try
+                {
+                    this.Observers[j].OnError(exception);
+                }
+                catch (Exception e)
+                {
+                    if (first == null) first = e;
+                }
             }
+
+            if (first != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(first).Throw();
         }
 
         public unsafe void OnNext(StreamMessage<TOuterKey, TSource> batch)
@@ -1136,7 +1236,7 @@ namespace Microsoft.StreamProcessing
         {
             for (int i = 0; i < this.batches.Length; i++)
             {
-                if (this.batches[i].Count == 0) continue;
+                if (this.batches[i] == null || this.batches[i].Count == 0) continue;
                 this.Observers[i].OnNext(this.batches[i]);
                 this.l1Pool.Get(out this.batches[i]);
                 this.batches[i].Allocate();
