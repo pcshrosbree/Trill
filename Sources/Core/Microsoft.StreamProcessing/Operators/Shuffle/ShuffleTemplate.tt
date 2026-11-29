@@ -337,6 +337,13 @@ internal sealed class <#= className #><#= genericParameters #> :
                     b.<#= f.Name #>.col[x] = <#= f.Name #>_col[i];
 <#      }
     } #>
+<#  if (this.payloadMightBeNull)
+    { #>
+                    if ((_nullnessvector_col[i >> 6] & (1L << (i & 0x3f))) != 0)
+                    {
+                        b._nullnessvector.col[x >> 6] |= 1L << (x & 0x3f);
+                    }
+<#  } #>
 
                     b.Count++;
 

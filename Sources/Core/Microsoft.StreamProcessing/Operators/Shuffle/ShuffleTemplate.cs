@@ -448,6 +448,12 @@ using Microsoft.StreamProcessing.Internal.Collections;
             this.Write("_col[i];\r\n");
       }
     } 
+  if (this.payloadMightBeNull)
+    {
+            this.Write("                    if ((_nullnessvector_col[i >> 6] & (1L << (i & 0x3f))) != 0)\r\n" +
+                    "                    {\r\n                        b._nullnessvector.col[x >> 6] |= 1L << (x & 0x3f);\r\n" +
+                    "                    }\r\n");
+  }
             this.Write(@"
                     b.Count++;
 

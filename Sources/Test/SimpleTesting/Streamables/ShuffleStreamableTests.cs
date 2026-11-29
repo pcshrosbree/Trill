@@ -585,4 +585,94 @@ namespace SimpleTesting
     {
         public ShuffleNullClassPayloadTestsColumnarStrict() : base(true, true) { }
     }
+
+    // After a Shuffle, a null class payload must reach the reduce as null, as in row mode. Each query groups B = 3 at
+    // time 1, a null payload at 2 and B = 5 at 3, as points, under one key, with two reduce branches (a Shuffle) unless
+    // a test says one branch (a Group), and tests the payload for null in the reduce.
+    public abstract class ShuffleOutputNullClassPayloadTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
+    {
+        internal ShuffleOutputNullClassPayloadTestsBase(bool columnar, bool strict)
+            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict).MapArity(1).ReduceArity(1)) { }
+
+        [TestMethod, TestCategory("Gated")]
+        public void SelectSeesTheNullRow()
+            => Assert.AreEqual("1-2:3, 2-3:-1, 3-4:5", Run(true, () => SelectQuery(NullPayloadRows.Classes(true))));
+
+        [TestMethod, TestCategory("Gated")]
+        public void WhereDropsTheNullRow()
+            => Assert.AreEqual("1-2:3, 3-4:5", Run(true, () => WhereQuery(NullPayloadRows.Classes(true))));
+
+        // Controls: no null row; one reduce branch; a struct payload whose second row has default values.
+        [TestMethod, TestCategory("Gated")]
+        public void SelectWithoutNulls()
+            => Assert.AreEqual("1-2:3, 3-4:5", Run(true, () => SelectQuery(NullPayloadRows.Classes(false))));
+
+        [TestMethod, TestCategory("Gated")]
+        public void WhereWithoutNulls()
+            => Assert.AreEqual("1-2:3, 3-4:5", Run(true, () => WhereQuery(NullPayloadRows.Classes(false))));
+
+        [TestMethod, TestCategory("Gated")]
+        public void SelectSeesTheNullRowInOneBranch()
+            => Assert.AreEqual("1-2:3, 2-3:-1, 3-4:5", Run(false, () => SelectQuery(NullPayloadRows.Classes(true))));
+
+        [TestMethod, TestCategory("Gated")]
+        public void WhereDropsTheNullRowInOneBranch()
+            => Assert.AreEqual("1-2:3, 3-4:5", Run(false, () => WhereQuery(NullPayloadRows.Classes(true))));
+
+        [TestMethod, TestCategory("Gated")]
+        public void StructSelectSeesTheDefaultRow()
+            => Assert.AreEqual(
+                "1-2:3, 2-3:-1, 3-4:5",
+                Run(true, () => NullPayloadRows.Points(NullPayloadRows.Structs()).GroupApply(p => 0, g => g.Select(p => p.Equals(new WholePayloadStruct()) ? -1 : p.B), (k, v) => v)));
+
+        // ReDistribute over two shards uses the same-key Shuffle.
+        [TestMethod, TestCategory("Gated")]
+        public void ReDistributeSelectSeesTheNullRow()
+            => Assert.AreEqual("1-2:3, 2-3:-1, 3-4:5", NullPayloadRows.Show(ReDistributeQuery(NullPayloadRows.Classes(true))));
+
+        [TestMethod, TestCategory("Gated")]
+        public void ReDistributeSelectWithoutNulls()
+            => Assert.AreEqual("1-2:3, 3-4:5", NullPayloadRows.Show(ReDistributeQuery(NullPayloadRows.Classes(false))));
+
+        private static IStreamable<Empty, int> ReDistributeQuery(StreamEvent<WholePayloadClass>[] events)
+            => NullPayloadRows.Points(events).Shard(2).ReKey(p => 0).ReDistribute()
+                .Query(s => s.Select(p => p == null ? -1 : p.B)).Unshuffle().Unshard();
+
+        private static IStreamable<Empty, int> SelectQuery(StreamEvent<WholePayloadClass>[] events)
+            => NullPayloadRows.Points(events).GroupApply(p => 0, g => g.Select(p => p == null ? -1 : p.B), (k, v) => v);
+
+        private static IStreamable<Empty, int> WhereQuery(StreamEvent<WholePayloadClass>[] events)
+            => NullPayloadRows.Points(events).GroupApply(p => 0, g => g.Where(p => p != null), (k, p) => p.B);
+
+        private static string Run(bool twoBranches, System.Func<IStreamable<Empty, int>> query)
+        {
+            if (!twoBranches)
+            {
+                return NullPayloadRows.Show(query());
+            }
+
+            using (new ConfigModifier().DefaultScheduler(StreamScheduler.OwnedThreads(2)).Modify())
+            {
+                return NullPayloadRows.Show(query());
+            }
+        }
+    }
+
+    [TestClass]
+    public class ShuffleOutputNullClassPayloadTestsRow : ShuffleOutputNullClassPayloadTestsBase
+    {
+        public ShuffleOutputNullClassPayloadTestsRow() : base(false, false) { }
+    }
+
+    [TestClass]
+    public class ShuffleOutputNullClassPayloadTestsColumnar : ShuffleOutputNullClassPayloadTestsBase
+    {
+        public ShuffleOutputNullClassPayloadTestsColumnar() : base(true, false) { }
+    }
+
+    [TestClass]
+    public class ShuffleOutputNullClassPayloadTestsColumnarStrict : ShuffleOutputNullClassPayloadTestsBase
+    {
+        public ShuffleOutputNullClassPayloadTestsColumnarStrict() : base(true, true) { }
+    }
 }
