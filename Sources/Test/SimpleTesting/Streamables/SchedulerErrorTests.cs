@@ -21,15 +21,15 @@ namespace SimpleTesting
     [TestClass]
     public class ScheduledUnitNullDelegateTests
     {
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void FlushWithNullOnFlushIsSkipped()
             => Assert.AreEqual(SchedulerErrorChild.Expect("fence reached; errors: none"), SchedulerErrorChild.Start("Row", "NullOnFlush"));
 
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void BatchWithNullOnNextIsSkipped()
             => Assert.AreEqual(SchedulerErrorChild.Expect("fence reached; errors: none"), SchedulerErrorChild.Start("Row", "NullOnNext"));
 
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void ThrowWithNullOnErrorDoesNotEndTheProcess()
             => Assert.AreEqual(SchedulerErrorChild.Expect("fence reached; errors: none"), SchedulerErrorChild.Start("Row", "NullOnError"));
     }
@@ -41,54 +41,54 @@ namespace SimpleTesting
 
         internal SchedulerErrorTestsBase(string mode) => this.mode = mode;
 
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void DisposeAfterInputDoesNotEndTheProcess()
             => Assert.AreEqual(SchedulerErrorChild.Expect("disposed, pushed 3"), SchedulerErrorChild.Start(this.mode, "DisposeAfterInput"));
 
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void ThrowingSelectReachesTheObserver()
             => Assert.AreEqual(
                 SchedulerErrorChild.Expect("throws InvalidOperationException (probe throws on B = 2)"),
                 SchedulerErrorChild.Start(this.mode, "ThrowingSelect"));
 
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void ThrowingKeyReachesTheObserver()
             => Assert.AreEqual(
                 SchedulerErrorChild.Expect("throws InvalidOperationException (probe throws on B = 2)"),
                 SchedulerErrorChild.Start(this.mode, "ThrowingKey"));
 
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void ShardedThrowingSelectReachesOnError()
             => Assert.AreEqual(
                 SchedulerErrorChild.Expect("OnError InvalidOperationException (probe throws on B = 2), rows []"),
                 SchedulerErrorChild.Start(this.mode, "ShardedThrowingSelect"));
 
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void ShardedThrowingSelectReachesToEnumerable()
             => Assert.AreEqual(
                 SchedulerErrorChild.Expect("throws InvalidOperationException (probe throws on B = 2)"),
                 SchedulerErrorChild.Start(this.mode, "ShardedThrowingSelectEnumerable"));
 
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void ShardedEmptyInputCompletes()
             => Assert.AreEqual(SchedulerErrorChild.Expect("OnCompleted, rows []"), SchedulerErrorChild.Start(this.mode, "ShardedEmptyInput"));
 
         // Controls: no throw; and no scheduler, where the exception reaches the caller.
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void NoThrow()
             => Assert.AreEqual(SchedulerErrorChild.Expect("rows [1:1, 2:2, 3:3]"), SchedulerErrorChild.Start(this.mode, "NoThrow"));
 
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void ShardedNoThrow()
             => Assert.AreEqual(SchedulerErrorChild.Expect("OnCompleted, rows [1:1, 2:2, 3:3]"), SchedulerErrorChild.Start(this.mode, "ShardedNoThrow"));
 
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void ThrowingSelectWithoutScheduler()
             => Assert.AreEqual(
                 SchedulerErrorChild.Expect("throws InvalidOperationException (probe throws on B = 2)"),
                 SchedulerErrorChild.Start(this.mode, "ThrowingSelectNoScheduler"));
 
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void ShardedEmptyInputWithoutScheduler()
             => Assert.AreEqual(SchedulerErrorChild.Expect("OnCompleted, rows []"), SchedulerErrorChild.Start(this.mode, "ShardedEmptyInputNoScheduler"));
     }
@@ -121,44 +121,44 @@ namespace SimpleTesting
 
         internal SchedulerErrorReporterTestsBase(string mode) => this.mode = mode;
 
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void ThrowingOnErrorIsReported()
             => Assert.AreEqual(
                 SchedulerErrorChild.Expect("observer got InvalidOperationException (probe throws on B = 2); reporter got 1: ApplicationException (observer throws)"),
                 SchedulerErrorChild.Start(this.mode, "ThrowingOnErrorReported"));
 
         // The child's line can race the crash, so these two check the exit code and the exception on stderr.
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void ThrowingOnErrorEndsTheProcessWithoutTheHook()
             => Assert.AreEqual(
                 SchedulerErrorChild.ExpectExitCode(SchedulerErrorChild.UnhandledExceptionExitCode, ObserverThrows),
                 SchedulerErrorChild.Start(this.mode, "ThrowingOnErrorUnreported", exitCodeOnly: true, stderrHas: ObserverThrows));
 
         // The Shuffle that ReDistribute adds passes the error to its branches and rethrows the observer's exception.
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void ShardedThrowingOnErrorIsReported()
             => Assert.AreEqual(
                 SchedulerErrorChild.Expect("observer got InvalidOperationException (probe throws on B = 2); reporter got 1: ApplicationException (observer throws)"),
                 SchedulerErrorChild.Start(this.mode, "ShardedThrowingOnErrorReported"));
 
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void ShardedThrowingOnErrorEndsTheProcessWithoutTheHook()
             => Assert.AreEqual(
                 SchedulerErrorChild.ExpectExitCode(SchedulerErrorChild.UnhandledExceptionExitCode, ObserverThrows),
                 SchedulerErrorChild.Start(this.mode, "ShardedThrowingOnErrorUnreported", exitCodeOnly: true, stderrHas: ObserverThrows));
 
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void ThrowingHookIsCounted()
             => Assert.AreEqual(SchedulerErrorChild.Expect("reporter called 1; failures 1"), SchedulerErrorChild.Start(this.mode, "ReporterThrows"));
 
         // One scheduler thread: after the hook takes an observer's exception, the same task entry's next batch still runs.
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void WorkAfterAReportRuns()
             => Assert.AreEqual(
                 SchedulerErrorChild.Expect("fence reached; reporter got 1: ApplicationException (onError throws)"),
                 SchedulerErrorChild.Start(this.mode, "WorkAfterReport"));
 
-        [TestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void WorkAfterAThrowingReportRuns()
             => Assert.AreEqual(
                 SchedulerErrorChild.Expect("fence reached; reporter got 1: ApplicationException (onError throws)"),
@@ -241,6 +241,7 @@ namespace SimpleTesting
 
     // Under StreamScheduler.OwnedThreads, a fault on a scheduler thread can end the process, so each case runs in a
     // child process (this assembly, started through Program.Main) and the test checks the child's exit code and line.
+    // The tests that start it carry the category SchedulerChildProcess, which CI runs in a job of its own.
     internal static class SchedulerErrorChild
     {
         public const string Flag = "--scheduler-error-child";
