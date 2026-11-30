@@ -177,7 +177,9 @@ namespace Microsoft.StreamProcessing
         /// It is called on the scheduler thread, after the exception has left the operators, and may be called on
         /// several threads at once. The scheduler thread then goes on with its other work. An exception thrown by
         /// the hook is caught and counted in an internal counter; unlike <see cref="RowModeReporterFailures"/>, the
-        /// count is not public.
+        /// count is not public. Keep the hook short and non-blocking: it runs inline on the scheduler thread, so a
+        /// hook that blocks holds up that thread's other work and the scheduler's shutdown. It is process-wide, not
+        /// per query.
         /// </remarks>
         public static Action<Exception> SchedulerErrorReporter
         {

@@ -190,10 +190,14 @@ using Microsoft.StreamProcessing.Internal.Collections;
         }
     }
 
+    // Branches whose OnCompleted returned normally; OnError skips them.
+    private bool[] completedBranches;
+
     public override void OnCompleted()
     {
         // Every branch gets the call; then the first exception goes on.
         Exception first = null;
+        if (this.completedBranches == null) this.completedBranches = new bool[this.totalBranchesL2];
         for (int j = 0; j < this.totalBranchesL2; j++)
         {
             // OnError can follow a throwing OnCompleted: free each batch once.
@@ -202,6 +206,7 @@ using Microsoft.StreamProcessing.Internal.Collections;
             try
             {
                 this.Observers[j].OnCompleted();
+                this.completedBranches[j] = true;
             }
             catch (Exception e)
             {
@@ -214,12 +219,13 @@ using Microsoft.StreamProcessing.Internal.Collections;
 
     public override void OnError(Exception exception)
     {
-        // Every branch gets the call; then the first exception goes on.
+        // Every branch not yet completed gets the call; then the first exception goes on.
         Exception first = null;
         for (int j = 0; j < this.totalBranchesL2; j++)
         {
             this.batches[j]?.Free();
             this.batches[j] = null;
+            if (this.completedBranches != null && this.completedBranches[j]) continue;
             try
             {
                 this.Observers[j].OnError(exception);

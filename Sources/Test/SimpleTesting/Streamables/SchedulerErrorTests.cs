@@ -131,7 +131,7 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void ThrowingOnErrorEndsTheProcessWithoutTheHook()
             => Assert.AreEqual(
-                SchedulerErrorChild.ExpectExitCode(134, ObserverThrows),
+                SchedulerErrorChild.ExpectExitCode(SchedulerErrorChild.UnhandledExceptionExitCode, ObserverThrows),
                 SchedulerErrorChild.Start(this.mode, "ThrowingOnErrorUnreported", exitCodeOnly: true, stderrHas: ObserverThrows));
 
         // The Shuffle that ReDistribute adds passes the error to its branches and rethrows the observer's exception.
@@ -144,12 +144,25 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void ShardedThrowingOnErrorEndsTheProcessWithoutTheHook()
             => Assert.AreEqual(
-                SchedulerErrorChild.ExpectExitCode(134, ObserverThrows),
+                SchedulerErrorChild.ExpectExitCode(SchedulerErrorChild.UnhandledExceptionExitCode, ObserverThrows),
                 SchedulerErrorChild.Start(this.mode, "ShardedThrowingOnErrorUnreported", exitCodeOnly: true, stderrHas: ObserverThrows));
 
         [TestMethod, TestCategory("Gated")]
         public void ThrowingHookIsCounted()
             => Assert.AreEqual(SchedulerErrorChild.Expect("reporter called 1; failures 1"), SchedulerErrorChild.Start(this.mode, "ReporterThrows"));
+
+        // One scheduler thread: after the hook takes an observer's exception, the same task entry's next batch still runs.
+        [TestMethod, TestCategory("Gated")]
+        public void WorkAfterAReportRuns()
+            => Assert.AreEqual(
+                SchedulerErrorChild.Expect("fence reached; reporter got 1: ApplicationException (onError throws)"),
+                SchedulerErrorChild.Start(this.mode, "WorkAfterReport"));
+
+        [TestMethod, TestCategory("Gated")]
+        public void WorkAfterAThrowingReportRuns()
+            => Assert.AreEqual(
+                SchedulerErrorChild.Expect("fence reached; reporter got 1: ApplicationException (onError throws)"),
+                SchedulerErrorChild.Start(this.mode, "WorkAfterThrowingReport"));
     }
 
     [TestClass]
@@ -199,6 +212,13 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void FlushAfterCompletedThenErrorSkipsTheFreedBatches()
             => Assert.AreEqual("OnFlush: no exception", ShuffleTerminalCall.CompletedThenError(true));
+
+        // OnError skips the branch whose OnCompleted returned normally; the throwing branch gets both calls.
+        [TestMethod, TestCategory("Gated")]
+        public void CompletedThenErrorSignalsEachBranchOnce()
+            => Assert.AreEqual(
+                "branch 0: OnCompleted 1, OnError 1; branch 1: OnCompleted 1, OnError 0; batches handed out twice: 0",
+                ShuffleTerminalCall.CompletedThenError(false, counts: true));
     }
 
     [TestClass]
@@ -230,6 +250,9 @@ namespace SimpleTesting
 
         // Well above the child's own 60 s waits.
         public const int ChildDeadlineMilliseconds = 180000;
+
+        // The exit code of a process ended by an unhandled exception: SIGABRT on Linux and macOS, 0xE0434352 on Windows.
+        public static readonly int UnhandledExceptionExitCode = OperatingSystem.IsWindows() ? unchecked((int)0xE0434352) : 134;
 
         // MODE is Row, Columnar or ColumnarStrict. Prints one line, then waits 1 s, so that a scheduler thread that
         // fails after the line still ends the process before Environment.Exit does.
@@ -303,6 +326,7 @@ namespace SimpleTesting
         private static string Run(string name)
         {
             if (name.StartsWith("Null", StringComparison.Ordinal)) return NullDelegate(name);
+            if (name.StartsWith("WorkAfter", StringComparison.Ordinal)) return WorkAfterReport(name);
             if (!name.EndsWith("NoScheduler", StringComparison.Ordinal)) Config.StreamScheduler = StreamScheduler.OwnedThreads(2);
             switch (name)
             {
@@ -479,6 +503,43 @@ namespace SimpleTesting
             scheduler.Stop();
             lock (errors) return reached + "; errors: " + (errors.Count == 0 ? "none" : string.Join(", ", errors));
         }
+
+        // A task entry on a one-thread scheduler whose Flush throws and whose OnError (the observer's) throws too, so
+        // the hook gets that exception; in WorkAfterThrowingReport the hook then throws. A batch queued after the Flush
+        // on the same entry sets the fence. The hook is set by reflection, as in ObserveThrowing.
+        private static string WorkAfterReport(string name)
+        {
+            var hook = typeof(Config).GetProperty("SchedulerErrorReporter", BindingFlags.Public | BindingFlags.Static);
+            if (hook == null) return "Config has no SchedulerErrorReporter";
+            var reports = new List<string>();
+            var hookThrows = name == "WorkAfterThrowingReport";
+            hook.SetValue(null, new Action<Exception>(e =>
+            {
+                lock (reports) reports.Add(e.GetType().Name + " (" + e.Message + ")");
+                if (hookThrows) throw new InvalidOperationException("reporter throws");
+            }));
+            var scheduler = new OwnedThreadsScheduler(1);
+            var fence = new ManualResetEventSlim();
+            Action<StreamMessage> fenceOnNext = m =>
+            {
+                m.Free();
+                fence.Set();
+            };
+            var entry = new TaskEntry(
+                Guid.NewGuid(),
+                fenceOnNext,
+                () => { },
+                () => throw new InvalidOperationException("flush throws"),
+                e => throw new ApplicationException("onError throws"));
+            var wrapper = new WrapperStreamObserver<Empty, int>(null, scheduler, entry);
+            MemoryManager.GetMemoryPool<Empty, int>(false).Get(out StreamMessage<Empty, int> batch);
+            batch.Allocate();
+            wrapper.OnFlush();
+            wrapper.OnNext(batch);
+            var reached = fence.Wait(TimeSpan.FromSeconds(15)) ? "fence reached" : "no fence within 15 s";
+            scheduler.Stop();
+            lock (reports) return reached + "; reporter got " + reports.Count + ": " + string.Join(", ", reports);
+        }
     }
 
     internal static class ShuffleTerminalCall
@@ -507,15 +568,16 @@ namespace SimpleTesting
 
         // One empty input batch, so that the Shuffle holds a batch for each branch; then OnCompleted, in which branch 0
         // throws, and OnError, in the scheduler's order; then OnFlush if FLUSH. Says what the calls threw (with FLUSH,
-        // only OnFlush) and how many batches the pool then hands out twice.
-        public static string CompletedThenError(bool flush)
+        // only OnFlush; with COUNTS, each branch's terminal calls instead) and how many batches the pool then hands out
+        // twice.
+        public static string CompletedThenError(bool flush, bool counts = false)
         {
             var columnar = !Config.ForceRowBasedExecution;
             var pool = MemoryManager.GetMemoryPool<Empty, int>(columnar);
             var source = new CapturingSource(columnar);
             var shuffle = new ShuffleSameKeyStreamable<Empty, int, Empty>(source, 2, 0);
-            shuffle.Subscribe(new BranchObserver(true));
-            shuffle.Subscribe(new BranchObserver(false));
+            var branches = new[] { new BranchObserver(true), new BranchObserver(false) };
+            foreach (var branch in branches) shuffle.Subscribe(branch);
             pool.Get(out StreamMessage<Empty, int> input);
             input.Allocate();
             source.Pipe.OnNext(input);
@@ -523,6 +585,7 @@ namespace SimpleTesting
                 + Call("OnError", () => source.Pipe.OnError(new InvalidOperationException("OnCompleted failed")));
             var flushed = flush ? Call("OnFlush", () => source.Pipe.OnFlush()) : null;
             var twice = TakenTwice(pool);
+            if (counts) return "branch 0: " + branches[0].Counts + "; branch 1: " + branches[1].Counts + "; batches handed out twice: " + twice;
             return flush ? flushed : calls + "; batches handed out twice: " + twice;
         }
 
@@ -577,10 +640,14 @@ namespace SimpleTesting
     internal sealed class BranchObserver : IStreamObserver<Empty, int>
     {
         private readonly bool throws;
+        private int completions;
+        private int errors;
 
         public BranchObserver(bool throws) => this.throws = throws;
 
         public string Call { get; private set; } = "none";
+
+        public string Counts => "OnCompleted " + this.completions + ", OnError " + this.errors;
 
         public Guid ClassId { get; } = Guid.NewGuid();
 
@@ -592,12 +659,14 @@ namespace SimpleTesting
 
         public void OnCompleted()
         {
+            this.completions++;
             this.Call = "OnCompleted";
             if (this.throws) throw new InvalidOperationException("branch 0 throws");
         }
 
         public void OnError(Exception error)
         {
+            this.errors++;
             this.Call = "OnError (" + error.Message + ")";
             if (this.throws) throw new InvalidOperationException("branch 0 throws");
         }
