@@ -30,6 +30,9 @@ namespace Microsoft.StreamProcessing
         private readonly Expression<Func<TLeft, TLeft, bool>> leftComparer;
         private readonly Func<TLeft, TLeft, bool> leftComparerEquals;
 
+        // True for a left input whose end edges need not match their start edges: see Extensions.LosesPayloadIdentity.
+        private readonly bool leftLosesIdentity;
+
         [DataMember]
         private FastDictionary2<TPartitionKey, PooledElasticCircularBuffer<LEntry>> leftQueue = new FastDictionary2<TPartitionKey, PooledElasticCircularBuffer<LEntry>>();
         [DataMember]
@@ -63,6 +66,8 @@ namespace Microsoft.StreamProcessing
 
             this.leftComparer = stream.LeftComparer.GetEqualsExpr();
             this.leftComparerEquals = this.leftComparer.Compile();
+
+            this.leftLosesIdentity = stream.Left.LosesPayloadIdentity();
 
             if (stream.Left.Properties.IsConstantDuration)
                 this.leftEndPointGenerator = () => new EndPointQueue();
@@ -455,6 +460,7 @@ namespace Microsoft.StreamProcessing
                 // Row is an end edge.
 
                 // Remove from leftEdgeMap.
+                bool found = false;
                 var lem = partition.leftEdgeMap;
                 var leftEvents = lem.Find(hash);
                 while (leftEvents.Next(out int index))
@@ -466,13 +472,49 @@ namespace Microsoft.StreamProcessing
                         {
                             // Matching left start edge is currently visible, so output end edge.
                             AddToBatch(start, currentStart, ref key, ref payload, hash);
+
+                            // Another end edge marked it; it has now got its own.
+                            if (lem.Values[index].MayHaveEnded) partition.shownMayHaveEnded--;
                         }
 
                         leftEvents.Remove();
+                        found = true;
                         break;
                     }
                 }
+
+                if (!found && this.leftLosesIdentity && payload != null) MarkMayHaveEnded(partition, end, ref key, hash);
             }
+        }
+
+        // As in LeftAntiSemiJoinPipe: an end edge that is not null, in a left input that loses payload identity, matched
+        // no stored start edge. It may have ended any stored start edge that is not null and has its start time and key:
+        // mark each, and count the shown ones for LeaveTime.
+        private void MarkMayHaveEnded(PartitionEntry partition, long start, ref TKey key, int hash)
+        {
+            var lem = partition.leftEdgeMap;
+            var leftEvents = lem.Find(hash);
+            while (leftEvents.Next(out int index))
+            {
+                if (lem.Values[index].Start == start && this.keyComparerEquals(key, lem.Values[index].Key)
+                    && lem.Values[index].Payload != null && !lem.Values[index].MayHaveEnded)
+                {
+                    lem.Values[index].MayHaveEnded = true;
+                    if (lem.Values[index].CurrentStart != NotActive) partition.shownMayHaveEnded++;
+                }
+            }
+        }
+
+        // Both inputs have given the partition's rows at its current time: a marked start edge still shown got no end edge.
+        private void CheckShownMayHaveEnded(PartitionEntry partition)
+        {
+            if (partition.shownMayHaveEnded != 0) throw Extensions.PayloadIdentityLost("WhereNotExists", typeof(TLeft));
+        }
+
+        protected override void BothInputsCompleted()
+        {
+            int iter = FastDictionary<TPartitionKey, PartitionEntry>.IteratorStart;
+            while (this.partitionData.Iterate(ref iter)) CheckShownMayHaveEnded(this.partitionData.entries[iter].value);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -516,6 +558,8 @@ namespace Microsoft.StreamProcessing
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void LeaveTime(PartitionEntry partition)
         {
+            CheckShownMayHaveEnded(partition);
+
             // Carry-out all queued end edges for right events.
             int hash;
             var leph = partition.leftEndPointHeap;
@@ -715,6 +759,7 @@ namespace Microsoft.StreamProcessing
                         ref lem.Values[index].Key,
                         ref lem.Values[index].Payload,
                         hash);
+                    if (lem.Values[index].MayHaveEnded) partition.shownMayHaveEnded--;
 
                     // Mark left event as not visible.
                     lem.Values[index].CurrentStart = NotActive;
@@ -770,6 +815,8 @@ namespace Microsoft.StreamProcessing
             {
                 if (this.keyComparerEquals(key, lem.Values[index].Key))
                 {
+                    if (lem.Values[index].MayHaveEnded) throw Extensions.PayloadIdentityLost("WhereNotExists", typeof(TLeft));
+
                     // Output start edge.
                     AddToBatch(
                         time,
@@ -916,6 +963,8 @@ namespace Microsoft.StreamProcessing
             public TKey Key;
             [DataMember]
             public TLeft Payload;
+            [DataMember]
+            public bool MayHaveEnded;
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Populate(long start, long currentStart, long end, ref TKey key, ref TLeft payload)
@@ -925,6 +974,7 @@ namespace Microsoft.StreamProcessing
                 this.End = end;
                 this.Key = key;
                 this.Payload = payload;
+                this.MayHaveEnded = false;
             }
 
             public override string ToString()
@@ -1035,6 +1085,12 @@ namespace Microsoft.StreamProcessing
             /// </summary>
             [DataMember]
             public FastMap<LeftEvent> leftEdgeMap = new FastMap<LeftEvent>();
+
+            /// <summary>
+            /// The left start edges in <see cref="leftEdgeMap"/> that are shown and marked MayHaveEnded.
+            /// </summary>
+            [DataMember]
+            public int shownMayHaveEnded;
 
             /// <summary>
             /// Stores left end edges at some point in the future, i.e. after <see cref="currTime"/>.

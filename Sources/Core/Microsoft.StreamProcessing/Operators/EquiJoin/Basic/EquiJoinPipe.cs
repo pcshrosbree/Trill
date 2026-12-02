@@ -29,7 +29,7 @@ namespace Microsoft.StreamProcessing
         private readonly Expression<Func<TRight, TRight, bool>> rightComparer;
         private readonly Func<TRight, TRight, bool> rightComparerEquals;
 
-        // True for an input whose end edges do not match their start edges: see Extensions.LosesPayloadIdentity.
+        // True for an input whose end edges need not match their start edges: see Extensions.LosesPayloadIdentity.
         private readonly bool leftLosesIdentity;
         private readonly bool rightLosesIdentity;
 

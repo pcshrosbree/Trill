@@ -199,6 +199,12 @@ namespace Microsoft.StreamProcessing
 
         internal bool IsMulticore;
 
+        /// <summary>
+        /// True when the stream may hold payload objects that an operator before this point built from columns; a Union
+        /// takes it from either input. An end edge of such a stream need not carry its start edge's object.
+        /// </summary>
+        internal bool PayloadsBuiltFromColumns;
+
         internal StreamProperties(
             bool isColumnar,
             bool isConstantDuration,
@@ -286,6 +292,14 @@ namespace Microsoft.StreamProcessing
         {
             var result = Clone();
             result.IsColumnar = false;
+            return result;
+        }
+
+        // Row mode, for rows that an operator converts from columnar batches and passes on.
+        internal StreamProperties<TKey, TPayload> ToRowsBuiltFromColumns()
+        {
+            var result = ToRowBased();
+            result.PayloadsBuiltFromColumns = true;
             return result;
         }
 
@@ -514,7 +528,8 @@ namespace Microsoft.StreamProcessing
         /// </summary>
         internal StreamProperties<TKey, TPayload> Clone()
             => new StreamProperties<TKey, TPayload>
-                (this.IsColumnar, this.IsConstantDuration, this.ConstantDurationLength, this.IsConstantHop, this.ConstantHopLength, this.ConstantHopOffset, this.IsIntervalFree, this.IsSyncTimeSimultaneityFree, this.IsSnapshotSorted, this.IsEventOverlappingFree, this.KeyEqualityComparer, this.PayloadEqualityComparer, this.KeyComparer, this.PayloadComparer, this.EqualityComparerSelectorMap.Clone(), this.SortSelectorMap.Clone(), this.QueryContainer);
+                (this.IsColumnar, this.IsConstantDuration, this.ConstantDurationLength, this.IsConstantHop, this.ConstantHopLength, this.ConstantHopOffset, this.IsIntervalFree, this.IsSyncTimeSimultaneityFree, this.IsSnapshotSorted, this.IsEventOverlappingFree, this.KeyEqualityComparer, this.PayloadEqualityComparer, this.KeyComparer, this.PayloadComparer, this.EqualityComparerSelectorMap.Clone(), this.SortSelectorMap.Clone(), this.QueryContainer)
+                { PayloadsBuiltFromColumns = this.PayloadsBuiltFromColumns };
 
         /// <summary>
         /// Clone
@@ -662,7 +677,8 @@ namespace Microsoft.StreamProcessing
                     && (typeof(TInnerKey).GetTypeInfo().IsVisible || typeof(TInnerKey).IsAnonymousTypeName())
                     && (typeof(TPayload).GetTypeInfo().IsVisible || typeof(TPayload).IsAnonymousTypeName())
                     && (typeof(TKey).GetTypeInfo().IsVisible || typeof(TKey).IsAnonymousTypeName()), this.IsConstantDuration, this.ConstantDurationLength, this.IsConstantHop, this.ConstantHopLength, this.ConstantHopOffset, this.IsIntervalFree, this.IsSyncTimeSimultaneityFree, this.IsSnapshotSorted, this.IsEventOverlappingFree,
-                newKeyEqualityComparer, this.PayloadEqualityComparer, newKeyComparer, this.PayloadComparer, this.EqualityComparerSelectorMap.Clone(), this.SortSelectorMap.Clone(), this.QueryContainer);
+                newKeyEqualityComparer, this.PayloadEqualityComparer, newKeyComparer, this.PayloadComparer, this.EqualityComparerSelectorMap.Clone(), this.SortSelectorMap.Clone(), this.QueryContainer)
+                { PayloadsBuiltFromColumns = this.PayloadsBuiltFromColumns };
         }
 
         /// <summary>
@@ -722,6 +738,7 @@ namespace Microsoft.StreamProcessing
 
             // Union can be columnar only if both are
             result.IsColumnar = this.IsColumnar && right.IsColumnar;
+            result.PayloadsBuiltFromColumns = this.PayloadsBuiltFromColumns || right.PayloadsBuiltFromColumns;
             if (result.QueryContainer != right.QueryContainer)
             {
                 throw new StreamProcessingException("Left and right inputs do not belong to the same query");

@@ -32,7 +32,7 @@ namespace Microsoft.StreamProcessing
                 // No current support for partitioned columnar
                 RefusePartitioned();
                 ReportRowMode();
-                this.properties = this.properties.ToRowBased();
+                this.properties = this.properties.ToRowsBuiltFromColumns();
                 this.Source = this.Source.ColumnToRow();
             }
         }

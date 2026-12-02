@@ -14,7 +14,7 @@ namespace Microsoft.StreamProcessing
                           = new SafeConcurrentDictionary<Tuple<Type, string>>();
 
         public ColumnToRowStreamable(IStreamable<TKey, TPayload> source)
-            : base(source, source.Properties.ToRowBased())
+            : base(source, source.Properties.ToRowsBuiltFromColumns())
         {
             Contract.Requires(source != null);
         }

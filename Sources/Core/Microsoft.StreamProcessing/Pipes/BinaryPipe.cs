@@ -190,19 +190,25 @@ namespace Microsoft.StreamProcessing
                     ProcessPendingBatches();
                     BothInputsCompleted();
                     base.OnCompleted();
-
-                    while (this.leftQueue.TryDequeue(out var leftBatch))
-                    {
-                        leftBatch.Free();
-                    }
-                    while (this.rightQueue.TryDequeue(out var rightBatch))
-                    {
-                        rightBatch.Free();
-                    }
                 }
                 finally
                 {
-                    Monitor.Exit(this.sync);
+                    try
+                    {
+                        // Also when the calls above throw: a batch still queued goes back to its pool.
+                        while (this.leftQueue.TryDequeue(out var leftBatch))
+                        {
+                            leftBatch.Free();
+                        }
+                        while (this.rightQueue.TryDequeue(out var rightBatch))
+                        {
+                            rightBatch.Free();
+                        }
+                    }
+                    finally
+                    {
+                        Monitor.Exit(this.sync);
+                    }
                 }
             }
         }

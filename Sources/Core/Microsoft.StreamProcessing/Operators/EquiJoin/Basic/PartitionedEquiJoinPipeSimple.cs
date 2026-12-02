@@ -30,6 +30,10 @@ namespace Microsoft.StreamProcessing
         private readonly Expression<Func<TRight, TRight, bool>> rightComparer;
         private readonly Func<TRight, TRight, bool> rightComparerEquals;
 
+        // True for an input whose end edges need not match their start edges: see Extensions.LosesPayloadIdentity.
+        private readonly bool leftLosesIdentity;
+        private readonly bool rightLosesIdentity;
+
         [DataMember]
         private FastDictionary2<TPartitionKey, Queue<LEntry>> leftQueue = new FastDictionary2<TPartitionKey, Queue<LEntry>>();
         [DataMember]
@@ -71,6 +75,9 @@ namespace Microsoft.StreamProcessing
 
             this.rightComparer = stream.Right.Properties.PayloadEqualityComparer.GetEqualsExpr();
             this.rightComparerEquals = this.rightComparer.Compile();
+
+            this.leftLosesIdentity = stream.Left.LosesPayloadIdentity();
+            this.rightLosesIdentity = stream.Right.LosesPayloadIdentity();
 
             if (stream.Left.Properties.IsIntervalFree && stream.Right.Properties.IsConstantDuration)
                 this.endpointGenerator = () => new EndPointQueue();
@@ -489,15 +496,19 @@ namespace Microsoft.StreamProcessing
                 // Remove from leftEdgeMap.
                 if (!partition.isRightComplete)
                 {
+                    bool found = false;
                     var edges = partition.leftEdgeMap.Find(partition.hash);
                     while (edges.Next(out int index))
                     {
                         if (AreSame(end, ref payload, ref partition.leftEdgeMap.Values[index]))
                         {
                             edges.Remove();
+                            found = true;
                             break;
                         }
                     }
+
+                    if (!found && this.leftLosesIdentity && payload != null) MarkMayHaveEnded(partition.leftEdgeMap, end, partition.hash);
                 }
 
                 // Output end edges.
@@ -555,15 +566,19 @@ namespace Microsoft.StreamProcessing
                 // Remove from leftEdgeMap.
                 if (!partition.isLeftComplete)
                 {
+                    bool found = false;
                     var edges = partition.rightEdgeMap.Find(partition.hash);
                     while (edges.Next(out int index))
                     {
                         if (AreSame(end, ref payload, ref partition.rightEdgeMap.Values[index]))
                         {
                             edges.Remove();
+                            found = true;
                             break;
                         }
                     }
+
+                    if (!found && this.rightLosesIdentity && payload != null) MarkMayHaveEnded(partition.rightEdgeMap, end, partition.hash);
                 }
 
                 // Output end edges.
@@ -664,6 +679,7 @@ namespace Microsoft.StreamProcessing
             int index;
             while (edges.Next(out index))
             {
+                ThrowIfMayHaveEnded(ref partition.rightEdgeMap.Values[index]);
                 long rightStart = partition.rightEdgeMap.Values[index].Start;
                 AddToBatch(
                     currentTime,
@@ -695,6 +711,7 @@ namespace Microsoft.StreamProcessing
             int index;
             while (edges.Next(out index))
             {
+                ThrowIfMayHaveEnded(ref partition.leftEdgeMap.Values[index]);
                 long leftStart = partition.leftEdgeMap.Values[index].Start;
                 AddToBatch(
                     currentTime,
@@ -726,6 +743,7 @@ namespace Microsoft.StreamProcessing
             int index;
             while (edges.Next(out index))
             {
+                ThrowIfMayHaveEnded(ref partition.rightEdgeMap.Values[index]);
                 AddToBatch(
                     currentTime,
                     StreamEvent.InfinitySyncTime,
@@ -755,6 +773,7 @@ namespace Microsoft.StreamProcessing
             int index;
             while (edges.Next(out index))
             {
+                ThrowIfMayHaveEnded(ref partition.leftEdgeMap.Values[index]);
                 AddToBatch(
                     currentTime,
                     StreamEvent.InfinitySyncTime,
@@ -784,6 +803,7 @@ namespace Microsoft.StreamProcessing
             int index;
             while (edges.Next(out index))
             {
+                ThrowIfMayHaveEnded(ref partition.rightEdgeMap.Values[index]);
                 AddToBatch(
                     currentTime,
                     StreamEvent.InfinitySyncTime,
@@ -814,6 +834,7 @@ namespace Microsoft.StreamProcessing
             int index;
             while (edges.Next(out index))
             {
+                ThrowIfMayHaveEnded(ref partition.leftEdgeMap.Values[index]);
                 AddToBatch(
                     currentTime,
                     StreamEvent.InfinitySyncTime,
@@ -843,6 +864,7 @@ namespace Microsoft.StreamProcessing
             var edges = partition.rightEdgeMap.Find(partition.hash);
             while (edges.Next(out int index))
             {
+                ThrowIfMayHaveEnded(ref partition.rightEdgeMap.Values[index]);
                 long rightStart = partition.rightEdgeMap.Values[index].Start;
                 AddToBatch(
                     currentTime,
@@ -860,6 +882,7 @@ namespace Microsoft.StreamProcessing
             var edges = partition.leftEdgeMap.Find(partition.hash);
             while (edges.Next(out int index))
             {
+                ThrowIfMayHaveEnded(ref partition.leftEdgeMap.Values[index]);
                 long leftStart = partition.leftEdgeMap.Values[index].Start;
                 AddToBatch(
                     currentTime,
@@ -908,6 +931,25 @@ namespace Microsoft.StreamProcessing
             else
                 this.output[index] = this.selector(leftPayload, rightPayload);
             if (this.output.Count == Config.DataBatchSize) FlushContents();
+        }
+
+        // As in EquiJoinPipe: an end edge that is not null, in an input that loses payload identity, matched no stored
+        // start edge. It may have ended any stored start edge that is not null and has its start time (every row of a
+        // partition has the partition's key): mark each.
+        private void MarkMayHaveEnded<TPayload>(FastMap<ActiveEdge<TPayload>> map, long start, int hash)
+        {
+            var edges = map.Find(hash);
+            while (edges.Next(out int index))
+            {
+                if (map.Values[index].Start == start && map.Values[index].Payload != null) map.Values[index].MayHaveEnded = true;
+            }
+        }
+
+        // Joining with a marked stored start edge throws.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void ThrowIfMayHaveEnded<TPayload>(ref ActiveEdge<TPayload> edge)
+        {
+            if (edge.MayHaveEnded) throw Extensions.PayloadIdentityLost("Join", typeof(TPayload));
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1023,12 +1065,15 @@ namespace Microsoft.StreamProcessing
             public long Start;
             [DataMember]
             public TPayload Payload;
+            [DataMember]
+            public bool MayHaveEnded;
 
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Populate(long start, ref TPayload payload)
             {
                 this.Start = start;
                 this.Payload = payload;
+                this.MayHaveEnded = false;
             }
 
             public override string ToString() => "[Start=" + this.Start + ", Payload='" + this.Payload + "']";

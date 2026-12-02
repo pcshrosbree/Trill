@@ -26,7 +26,7 @@ namespace Microsoft.StreamProcessing
         private readonly Expression<Func<TLeft, TLeft, bool>> leftComparer;
         private readonly Func<TLeft, TLeft, bool> leftComparerEquals;
 
-        // True for a left input whose end edges do not match their start edges: see Extensions.LosesPayloadIdentity.
+        // True for a left input whose end edges need not match their start edges: see Extensions.LosesPayloadIdentity.
         private readonly bool leftLosesIdentity;
 
         [DataMember]
@@ -364,6 +364,9 @@ namespace Microsoft.StreamProcessing
                         {
                             // Matching left start edge is currently visible, so output end edge.
                             AddToBatch(start, currentStart, ref key, ref payload, hash);
+
+                            // Another end edge marked it; it has now got its own.
+                            if (temp.MayHaveEnded) this.shownMayHaveEnded--;
                         }
                         leftEvents.Remove();
                         found = true;

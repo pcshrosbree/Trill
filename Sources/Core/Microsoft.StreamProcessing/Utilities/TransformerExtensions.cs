@@ -63,24 +63,25 @@ namespace Microsoft.StreamProcessing
         }
 
         /// <summary>
-        /// Returns true iff <paramref name="input"/> converts columnar batches to rows and its payload comparer is the
-        /// default for a class that compares references, because no type in its hierarchy overrides Equals(object), and
-        /// the class has members that get columns. The conversion then builds a new object for each payload that is not
-        /// null, so such a comparer does not match an end edge to the start edge it ended. (A struct inherits
-        /// ValueType's override; a batch holds a class with no such members as the object itself.)
+        /// Returns true iff <paramref name="input"/> may give rows converted from columnar batches and its payload comparer
+        /// is the default for a class that compares references, because no type in its hierarchy overrides
+        /// Equals(object), and the class has members that get columns. The conversion builds a new object for each
+        /// payload that is not null, so such a comparer does not match a converted end edge to its start edge. (A struct
+        /// inherits ValueType's override; a batch holds a class with no such members as the object itself.)
         /// </summary>
         public static bool LosesPayloadIdentity<TKey, TPayload>(this IStreamable<TKey, TPayload> input)
-            => input is ColumnToRowStreamable<TKey, TPayload>
+            => input.Properties.PayloadsBuiltFromColumns
             && input.Properties.PayloadEqualityComparer is GenericEqualityComparerExpression<TPayload>
             && !OverridesObjectEquals(typeof(TPayload))
             && !new ColumnarRepresentation(typeof(TPayload)).noFields;
 
-        // Default equality calls the method in object.Equals(object)'s virtual slot; a method that hides it does not count.
+        // Default equality calls the method in object.Equals(object)'s virtual slot; a method that hides it does not count,
+        // and a generic Equals<T>(object) is another method.
         private static bool OverridesObjectEquals(Type type)
         {
             for (var t = type; t.BaseType != null; t = t.BaseType)
             {
-                var equals = t.GetMethod(nameof(object.Equals), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly, null, new[] { typeof(object) }, null);
+                var equals = t.GetMethod(nameof(object.Equals), 0, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly, null, new[] { typeof(object) }, null);
                 if (equals != null && equals.GetBaseDefinition().DeclaringType == typeof(object)) return true;
             }
 

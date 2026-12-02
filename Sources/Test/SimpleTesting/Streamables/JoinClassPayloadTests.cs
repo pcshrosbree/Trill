@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reactive.Linq;
+using System.Reactive.Subjects;
 using System.Threading;
 using Microsoft.StreamProcessing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -72,17 +73,47 @@ namespace SimpleTesting
         public int Value;
     }
 
-    // A class payload whose equality compares the fields through IEquatable<T>.
+    // A class payload whose equality compares the fields through IEquatable<T> only: it does not override
+    // Equals(object), so that only Trill's use of IEquatable<T> makes its edges match.
+#pragma warning disable CA1067 // Override Object.Equals(object) when implementing IEquatable<T>
     public sealed class JoinEquatablePayload : IEquatable<JoinEquatablePayload>
+#pragma warning restore CA1067
     {
         public string Name;
         public int Value;
 
         public bool Equals(JoinEquatablePayload other) => other != null && this.Name == other.Name && this.Value == other.Value;
 
-        public override bool Equals(object obj) => Equals(obj as JoinEquatablePayload);
+        public override int GetHashCode() => this.Value;
+    }
+
+    // A class payload with its own Equals(object), which compares the fields, and a generic method named Equals that
+    // takes an object too.
+    public sealed class JoinValuedAndGenericEqualsPayload
+    {
+        public string Name;
+        public int Value;
+
+        public override bool Equals(object obj) => obj is JoinValuedAndGenericEqualsPayload other && this.Name == other.Name && this.Value == other.Value;
+
+        public bool Equals<T>(object obj) => obj is T;
 
         public override int GetHashCode() => this.Value;
+    }
+
+    // A class payload with default (reference) equality and a generic method named Equals that takes an object.
+    public sealed class JoinGenericEqualsPayload
+    {
+        public string Name;
+        public int Value;
+
+        public bool Equals<T>(object obj) => obj is T;
+    }
+
+    // A payload that cannot be held in columns, used by one test only, so that the memory pools show its batches alone.
+    public sealed class JoinQueuedPayload
+    {
+        public int Value { get; init; }
     }
 
     // A struct payload: its default comparer reads the fields, so columnar code can use it.
@@ -101,6 +132,13 @@ namespace SimpleTesting
     public sealed class JoinRowOnlyPayload
     {
         public int Value { get; init; }
+    }
+
+    // A payload that cannot be held in columns and holds a JoinPayload: a Select of Held gives rows that carry the
+    // objects given, in every mode.
+    public sealed class JoinRowOnlyHolder
+    {
+        public JoinPayload Held { get; init; }
     }
 
     internal static class JoinClassPayloadHelpers
@@ -231,6 +269,13 @@ namespace SimpleTesting
         public void WhereNotExistsOnEdgesOfAClassWithEquals()
             => Expect(JoinClassPayloadHelpers.UnmatchedEdges, () => JoinClassPayloadHelpers.Edges((n, v) => new JoinValuedPayload { Name = n, Value = v }).WhereNotExists(JoinClassPayloadHelpers.PointAtFive()),
                 q => JoinClassPayloadHelpers.Rows(q, p => p.Name + p.Value), refusedWhenStrict: true);
+
+        // The class also has a generic Equals<T>(object): the search for its Equals(object) override must not take the
+        // two for one method.
+        [TestMethod, TestCategory("Gated")]
+        public void JoinOnEdgesOfAClassWithEqualsAndAGenericEquals()
+            => Expect(JoinClassPayloadHelpers.JoinedEdges, () => JoinClassPayloadHelpers.Edges((n, v) => new JoinValuedAndGenericEqualsPayload { Name = n, Value = v }).Join(JoinClassPayloadHelpers.Seven(), (l, r) => r),
+                JoinClassPayloadHelpers.Rows, refusedWhenStrict: true);
 
         [TestMethod, TestCategory("Gated")]
         public void JoinOnEdgesOfAnEquatableClass()
@@ -624,6 +669,11 @@ namespace SimpleTesting
             => Expect(JoinClassPayloadHelpers.JoinedEdges, "Join", () => JoinClassPayloadHelpers.Edges((n, v) => new JoinTypedEqualsPayload { Name = n, Value = v }).Join(JoinClassPayloadHelpers.Seven(), (l, r) => r),
                 JoinClassPayloadHelpers.IntText, "SimpleTesting.JoinTypedEqualsPayload");
 
+        [TestMethod, TestCategory("Gated")]
+        public void JoinOnEdgesOfAClassWithOnlyAGenericEquals()
+            => Expect(JoinClassPayloadHelpers.JoinedEdges, "Join", () => JoinClassPayloadHelpers.Edges((n, v) => new JoinGenericEqualsPayload { Name = n, Value = v }).Join(JoinClassPayloadHelpers.Seven(), (l, r) => r),
+                JoinClassPayloadHelpers.IntText, "SimpleTesting.JoinGenericEqualsPayload");
+
         // The other input's start edge is at a1's end edge's time. A Join joins a start edge only after the other
         // input's rows at that time, so it joins the stored start edge of a1 after a1's end edge missed it. Row mode
         // gives no rows: a1 ends as the other edge starts.
@@ -661,6 +711,75 @@ namespace SimpleTesting
                 .WhereNotExists(JoinClassPayloadHelpers.IngressThatStops(StreamEvent.CreatePunctuation<int>(7))), JoinClassPayloadHelpers.PlainText);
         }
 
+        // As above, but the right input ends first and leaves a row at 9, which the query never reaches, in a batch
+        // that stays queued. The batch must go back to its pool when both inputs have ended, also when the check
+        // made then throws.
+        [TestMethod, TestCategory("Gated")]
+        public void WhereNotExistsReturnsAQueuedBatchWhenBothInputsEnd()
+        {
+            MemoryManager.Free(true);
+            var a = JoinClassPayloadHelpers.Plain("a", 1);
+            var left = new Subject<StreamEvent<JoinPayload>>();
+            var rows = new List<string>();
+            Exception thrown = null;
+            var query = left.ToStreamable(null, FlushPolicy.FlushOnPunctuation, null, OnCompletedPolicy.Flush)
+                .WhereNotExists(JoinClassPayloadHelpers.IngressThatStops(StreamEvent.CreatePoint(9, new JoinQueuedPayload { Value = 0 })));
+            using (query.ToStreamEventObservable().Where(e => e.IsData).Subscribe(e => rows.Add(JoinClassPayloadHelpers.Row(e, JoinClassPayloadHelpers.PlainText)), e => thrown = e))
+            {
+                try
+                {
+                    left.OnNext(StreamEvent.CreateStart(1, a));
+                    left.OnNext(StreamEvent.CreateEnd(7, 1, a));
+                    left.OnCompleted();
+                }
+                catch (InvalidOperationException e)
+                {
+                    thrown = e;
+                }
+            }
+
+            if (this.columnar)
+            {
+                Assert.IsInstanceOfType(thrown, typeof(InvalidOperationException));
+                StringAssert.StartsWith(thrown.Message, "WhereNotExists cannot tell whether an end edge of payload type 'SimpleTesting.JoinPayload'");
+            }
+            else
+            {
+                Assert.IsNull(thrown);
+                Assert.AreEqual("1+:a1, end 1-7:a1", string.Join(", ", rows));
+            }
+
+            var kept = MemoryManager.Leaked().Select(p => p.GetStatusReport()).Where(r => r.Contains(nameof(JoinQueuedPayload))).ToList();
+            Assert.AreEqual(0, kept.Count, "pools that did not get the queued batch back: " + string.Join(" | ", kept));
+        }
+
+        // Two start edges with the same start time: a1 on rows converted from columns, b2 on rows that carry the
+        // objects given. a1's end edge misses and marks both. b2's then finds its own start edge, and the right start
+        // edge at 7 hides a1 and so gives a1's end edge. Every edge has its end edge: nothing throws.
+        [TestMethod, TestCategory("Gated")]
+        public void WhereNotExistsOnAConvertedAndAKeptEdgeEndedAsARightEdgeStarts()
+            => Assert.AreEqual("1+:a1, 1+:b2, end 1-7:a1, end 1-7:b2", JoinClassPayloadHelpers.Rows(ConvertedEdge().Union(KeptEdge()).WhereNotExists(RightStartAt(7))));
+
+        // The same with b2's end edge first.
+        [TestMethod, TestCategory("Gated")]
+        public void WhereNotExistsOnAKeptAndAConvertedEdgeEndedAsARightEdgeStarts()
+            => Assert.AreEqual("1+:a1, 1+:b2, end 1-7:a1, end 1-7:b2", JoinClassPayloadHelpers.Rows(KeptEdge().Union(ConvertedEdge()).WhereNotExists(RightStartAt(7))));
+
+        // The right start edge at 0 hides both for good: a1's end edge marks hidden edges, and b2's finds a hidden one.
+        [TestMethod, TestCategory("Gated")]
+        public void WhereNotExistsOnAConvertedAndAKeptEdgeUnderARightStartEdgeThatStaysOpen()
+            => Assert.AreEqual(string.Empty, JoinClassPayloadHelpers.Rows(ConvertedEdge().Union(KeptEdge()).WhereNotExists(RightStartAt(0))));
+
+        // The right start edge comes later, at 9: b2 has its end edge, but a1 is still shown when the query leaves 7.
+        [TestMethod, TestCategory("Gated")]
+        public void WhereNotExistsOnAConvertedAndAKeptEdgeThenARightStartEdge()
+            => ExpectRun("1+:a1, 1+:b2, end 1-7:a1, end 1-7:b2", "WhereNotExists", () => ConvertedEdge().Union(KeptEdge()).WhereNotExists(RightStartAt(9)), JoinClassPayloadHelpers.PlainText);
+
+        // The same without b2: the Union still passes on that a1's rows were converted.
+        [TestMethod, TestCategory("Gated")]
+        public void WhereNotExistsOnAConvertedEdgeAndNoKeptEdgeThenARightStartEdge()
+            => ExpectRun("1+:a1, end 1-7:a1", "WhereNotExists", () => ConvertedEdge().Union(KeptEdge(false)).WhereNotExists(RightStartAt(9)), JoinClassPayloadHelpers.PlainText);
+
         // Malformed input: each end edge carries a new object, so in row mode it ends no start edge and the start
         // edges stay open. On converted rows that cannot be told from an end edge that carried its start edge's
         // object, so columnar mode throws here too, although its rows were row mode's.
@@ -690,6 +809,21 @@ namespace SimpleTesting
             return JoinClassPayloadHelpers.Ingress(false, StreamEvent.CreateStart(1, a), StreamEvent.CreateStart(4, b), StreamEvent.CreateEnd(7, 1, a), StreamEvent.CreateEnd(9, 4, b),
                 StreamEvent.CreatePunctuation<JoinPayload>(11));
         }
+
+        // a1 over [1,7) as a start and an end edge. In columnar mode the rows are converted from columns here, as an
+        // operator converts a columnar input when its other input is not columnar.
+        private static IStreamable<Empty, JoinPayload> ConvertedEdge() => JoinClassPayloadHelpers.OneEdge().ColumnToRow();
+
+        // b2 over [1,7) as a start and an end edge (or no rows), selected from a payload that cannot be held in
+        // columns: each edge carries the object given.
+        private static IStreamable<Empty, JoinPayload> KeptEdge(bool given = true)
+        {
+            var b = new JoinRowOnlyHolder { Held = JoinClassPayloadHelpers.Plain("b", 2) };
+            var events = given ? new[] { StreamEvent.CreateStart(1, b), StreamEvent.CreateEnd(7, 1, b) } : new StreamEvent<JoinRowOnlyHolder>[0];
+            return events.ToObservable().ToStreamable().Select(h => h.Held);
+        }
+
+        private static IStreamable<Empty, int> RightStartAt(long time) => JoinClassPayloadHelpers.Ingress(false, StreamEvent.CreateStart(time, 0));
 
         // Row mode: the edges carry the objects the query was given, as before. Columnar: the query throws while it
         // runs. Strict columnar: the query is refused when it is built, as before.

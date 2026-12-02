@@ -32,7 +32,7 @@ namespace Microsoft.StreamProcessing
             if (Source.Properties.IsColumnar && !CanGenerateColumnar())
             {
                 ReportRowMode();
-                properties = properties.ToRowBased();
+                properties = properties.ToRowsBuiltFromColumns();
                 Source = Source.ColumnToRow();
             }
         }
