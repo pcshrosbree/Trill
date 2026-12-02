@@ -3,6 +3,7 @@
 // Licensed under the MIT License
 // *********************************************************************
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reactive.Linq;
@@ -757,18 +758,15 @@ namespace SimpleTesting
         // objects given. a1's end edge misses and marks both. b2's then finds its own start edge, and the right start
         // edge at 7 hides a1 and so gives a1's end edge. Every edge has its end edge: nothing throws.
         [TestMethod, TestCategory("Gated")]
-        public void WhereNotExistsOnAConvertedAndAKeptEdgeEndedAsARightEdgeStarts()
-            => Assert.AreEqual("1+:a1, 1+:b2, end 1-7:a1, end 1-7:b2", JoinClassPayloadHelpers.Rows(ConvertedEdge().Union(KeptEdge()).WhereNotExists(RightStartAt(7))));
+        public void WhereNotExistsOnAConvertedAndAKeptEdgeEndedAsARightEdgeStarts() => MixedGives("1+:a1, 1+:b2, end 1-7:a1, end 1-7:b2", false, 7);
 
         // The same with b2's end edge first.
         [TestMethod, TestCategory("Gated")]
-        public void WhereNotExistsOnAKeptAndAConvertedEdgeEndedAsARightEdgeStarts()
-            => Assert.AreEqual("1+:a1, 1+:b2, end 1-7:a1, end 1-7:b2", JoinClassPayloadHelpers.Rows(KeptEdge().Union(ConvertedEdge()).WhereNotExists(RightStartAt(7))));
+        public void WhereNotExistsOnAKeptAndAConvertedEdgeEndedAsARightEdgeStarts() => MixedGives("1+:a1, 1+:b2, end 1-7:a1, end 1-7:b2", true, 7);
 
         // The right start edge at 0 hides both for good: a1's end edge marks hidden edges, and b2's finds a hidden one.
         [TestMethod, TestCategory("Gated")]
-        public void WhereNotExistsOnAConvertedAndAKeptEdgeUnderARightStartEdgeThatStaysOpen()
-            => Assert.AreEqual(string.Empty, JoinClassPayloadHelpers.Rows(ConvertedEdge().Union(KeptEdge()).WhereNotExists(RightStartAt(0))));
+        public void WhereNotExistsOnAConvertedAndAKeptEdgeUnderARightStartEdgeThatStaysOpen() => MixedGives(string.Empty, false, 0);
 
         // The right start edge comes later, at 9: b2 has its end edge, but a1 is still shown when the query leaves 7.
         [TestMethod, TestCategory("Gated")]
@@ -824,6 +822,33 @@ namespace SimpleTesting
         }
 
         private static IStreamable<Empty, int> RightStartAt(long time) => JoinClassPayloadHelpers.Ingress(false, StreamEvent.CreateStart(time, 0));
+
+        // A WhereNotExists whose left input is the Union of a converted edge and a kept edge gives these rows. In the
+        // columnar modes the two branches are checked too. Converted: its source is columnar and the stream after
+        // ColumnToRow is rows (an explicit conversion makes no row-mode report). Kept: the stream it hands on reported
+        // that it runs in rows because its payload type cannot be held in columns.
+        private void MixedGives(string expected, bool keptFirst, long rightStart)
+        {
+            var reports = new ConcurrentQueue<RowModeReport>();
+            Config.RowModeReporter = reports.Enqueue;
+            try
+            {
+                var source = JoinClassPayloadHelpers.OneEdge();
+                var converted = source.ColumnToRow();
+                var kept = KeptEdge();
+                var left = keptFirst ? kept.Union(converted) : converted.Union(kept);
+                Assert.AreEqual(expected, JoinClassPayloadHelpers.Rows(left.WhereNotExists(RightStartAt(rightStart))));
+                if (!this.columnar) return;
+                Assert.IsTrue(source.Properties.IsColumnar && !converted.Properties.IsColumnar, "the converted branch was not converted from columns to rows");
+                Assert.IsTrue(
+                    reports.Any(r => ReferenceEquals(r.Operator, kept) && r.Reason == RowModeReason.TypeNotColumnar && r.NonColumnarType == typeof(JoinRowOnlyHolder)),
+                    "the kept branch did not report that it runs in rows; the reports: " + string.Join("; ", reports));
+            }
+            finally
+            {
+                Config.RowModeReporter = null;
+            }
+        }
 
         // Row mode: the edges carry the objects the query was given, as before. Columnar: the query throws while it
         // runs. Strict columnar: the query is refused when it is built, as before.

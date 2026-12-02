@@ -634,7 +634,8 @@ namespace Microsoft.StreamProcessing
             var innerKeyComparer = ComparerExpression<PartitionKey<TPartitionKey>>.Default;
 
             return new StreamProperties<PartitionKey<TPartitionKey>, TPayload>(this.IsColumnar, this.IsConstantDuration, this.ConstantDurationLength, this.IsConstantHop, this.ConstantHopLength, this.ConstantHopOffset, this.IsIntervalFree, this.IsSyncTimeSimultaneityFree, this.IsSnapshotSorted, this.IsEventOverlappingFree,
-                innerEqualityComparer, this.PayloadEqualityComparer, innerKeyComparer, this.PayloadComparer, this.EqualityComparerSelectorMap.Clone(), this.SortSelectorMap.Clone(), this.QueryContainer);
+                innerEqualityComparer, this.PayloadEqualityComparer, innerKeyComparer, this.PayloadComparer, this.EqualityComparerSelectorMap.Clone(), this.SortSelectorMap.Clone(), this.QueryContainer)
+                { PayloadsBuiltFromColumns = this.PayloadsBuiltFromColumns };
         }
 
         /// <summary>
@@ -648,7 +649,8 @@ namespace Microsoft.StreamProcessing
             var innerKeyComparer = FindComparer(keySelector);
 
             return new StreamProperties<TInnerKey, TPayload>(this.IsColumnar, this.IsConstantDuration, this.ConstantDurationLength, this.IsConstantHop, this.ConstantHopLength, this.ConstantHopOffset, this.IsIntervalFree, this.IsSyncTimeSimultaneityFree, this.IsSnapshotSorted, this.IsEventOverlappingFree,
-                innerEqualityComparer, this.PayloadEqualityComparer, innerKeyComparer, this.PayloadComparer, this.EqualityComparerSelectorMap.Clone(), this.SortSelectorMap.Clone(), this.QueryContainer);
+                innerEqualityComparer, this.PayloadEqualityComparer, innerKeyComparer, this.PayloadComparer, this.EqualityComparerSelectorMap.Clone(), this.SortSelectorMap.Clone(), this.QueryContainer)
+                { PayloadsBuiltFromColumns = this.PayloadsBuiltFromColumns };
         }
 
         /// <summary>

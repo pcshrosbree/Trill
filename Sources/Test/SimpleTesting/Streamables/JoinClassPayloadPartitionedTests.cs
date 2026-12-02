@@ -3,11 +3,13 @@
 // Licensed under the MIT License
 // *********************************************************************
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reactive.Linq;
 using Microsoft.StreamProcessing;
+using Microsoft.StreamProcessing.Sharding;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace SimpleTesting
@@ -39,12 +41,19 @@ namespace SimpleTesting
         // The query throws the exception for lost payload identity while it runs, and every row it gave before is one
         // of row mode's rows.
         internal static void Throws<T>(string rowModeRows, string operatorName, IStreamable<PartitionKey<int>, T> query, Func<T, string> text)
+            => Throws(rowModeRows, operatorName, given => query.ToStreamEventObservable().Where(e => e.IsData).Do(e => given.Add(Row(e, text))).ToEnumerable().Count());
+
+        // The same for a stream with no key.
+        internal static void Throws<T>(string rowModeRows, string operatorName, IStreamable<Empty, T> query, Func<T, string> text)
+            => Throws(rowModeRows, operatorName, given => query.ToStreamEventObservable().Where(e => e.IsData).Do(e => given.Add(JoinClassPayloadHelpers.Row(e, text))).ToEnumerable().Count());
+
+        private static void Throws(string rowModeRows, string operatorName, Action<List<string>> run)
         {
             var given = new List<string>();
             Exception thrown = null;
             try
             {
-                query.ToStreamEventObservable().Where(e => e.IsData).Do(e => given.Add(Row(e, text))).ToEnumerable().Count();
+                run(given);
             }
             catch (Exception e)
             {
@@ -452,19 +461,16 @@ namespace SimpleTesting
         // misses and marks both. b2's then finds its own start edge, and the other input's start edge at 7 hides a1
         // and so gives a1's end edge. Every edge has its end edge: nothing throws.
         [TestMethod, TestCategory("Gated")]
-        public void WhereNotExistsOnAConvertedAndAKeptEdgeEndedAsAnEdgeStarts()
-            => JoinPartitionedHelpers.Gives("1+:a1, 1+:b2, end 1-7:a1, end 1-7:b2", ConvertedEdge().Union(KeptEdge()).WhereNotExists(StartAt(7)), JoinClassPayloadHelpers.PlainText);
+        public void WhereNotExistsOnAConvertedAndAKeptEdgeEndedAsAnEdgeStarts() => MixedGives("1+:a1, 1+:b2, end 1-7:a1, end 1-7:b2", false, 7);
 
         // The same with b2's end edge first.
         [TestMethod, TestCategory("Gated")]
-        public void WhereNotExistsOnAKeptAndAConvertedEdgeEndedAsAnEdgeStarts()
-            => JoinPartitionedHelpers.Gives("1+:a1, 1+:b2, end 1-7:a1, end 1-7:b2", KeptEdge().Union(ConvertedEdge()).WhereNotExists(StartAt(7)), JoinClassPayloadHelpers.PlainText);
+        public void WhereNotExistsOnAKeptAndAConvertedEdgeEndedAsAnEdgeStarts() => MixedGives("1+:a1, 1+:b2, end 1-7:a1, end 1-7:b2", true, 7);
 
         // The other input's start edge at 0 hides both for good: a1's end edge marks hidden edges, and b2's finds a
         // hidden one.
         [TestMethod, TestCategory("Gated")]
-        public void WhereNotExistsOnAConvertedAndAKeptEdgeUnderAStartEdgeThatStaysOpen()
-            => JoinPartitionedHelpers.Gives(string.Empty, ConvertedEdge().Union(KeptEdge()).WhereNotExists(StartAt(0)), JoinClassPayloadHelpers.PlainText);
+        public void WhereNotExistsOnAConvertedAndAKeptEdgeUnderAStartEdgeThatStaysOpen() => MixedGives(string.Empty, false, 0);
 
         // The other input's start edge comes later, at 9: b2 has its end edge, but a1 is still shown when the query
         // leaves 7.
@@ -500,22 +506,133 @@ namespace SimpleTesting
             return new[] { StreamEvent.CreateStart(1, a), StreamEvent.CreateEnd(7, 1, a) }.ToObservable().ToStreamable().Partition(p => 1);
         }
 
-        // b2 over [1,7) in partition 1 as a start and an end edge (or no rows), selected from a payload that cannot be
-        // held in columns: each edge carries the object given.
-        private static IStreamable<PartitionKey<int>, JoinPayload> KeptEdge(bool given = true)
+        // b2 over [1,7) as a start and an end edge (or no rows), selected from a payload that cannot be held in
+        // columns: each edge carries the object given.
+        private static IStreamable<Empty, JoinPayload> KeptRows(bool given = true)
         {
             var b = new JoinRowOnlyHolder { Held = JoinClassPayloadHelpers.Plain("b", 2) };
             var events = given ? new[] { StreamEvent.CreateStart(1, b), StreamEvent.CreateEnd(7, 1, b) } : new StreamEvent<JoinRowOnlyHolder>[0];
-            return events.ToObservable().ToStreamable().Select(h => h.Held).Partition(p => 1);
+            return events.ToObservable().ToStreamable().Select(h => h.Held);
         }
 
+        // The same in partition 1.
+        private static IStreamable<PartitionKey<int>, JoinPayload> KeptEdge(bool given = true) => KeptRows(given).Partition(p => 1);
+
         private static IStreamable<PartitionKey<int>, int> StartAt(long time) => new[] { StreamEvent.CreateStart(time, 0) }.ToObservable().ToStreamable().Partition(e => 1);
+
+        // A WhereNotExists whose left input is the Union of a converted edge and a kept edge gives these rows. In the
+        // columnar modes the row-mode reports must show the two branches: Partition() reported that it converted the
+        // converted branch, and the stream the kept branch gives to its Partition() reported that it runs in rows
+        // because its payload type cannot be held in columns.
+        private void MixedGives(string expected, bool keptFirst, long start)
+        {
+            var reports = new ConcurrentQueue<RowModeReport>();
+            Config.RowModeReporter = reports.Enqueue;
+            try
+            {
+                var converted = ConvertedEdge();
+                var keptRows = KeptRows();
+                var kept = keptRows.Partition(p => 1);
+                var left = keptFirst ? kept.Union(converted) : converted.Union(kept);
+                JoinPartitionedHelpers.Gives(expected, left.WhereNotExists(StartAt(start)), JoinClassPayloadHelpers.PlainText);
+                if (!this.columnar) return;
+                Assert.IsTrue(
+                    reports.Any(r => ReferenceEquals(r.Operator, converted) && r.Reason == RowModeReason.PartitionedStream),
+                    "Partition() did not report that it converted the converted branch; the reports: " + string.Join("; ", reports));
+                Assert.IsTrue(
+                    reports.Any(r => ReferenceEquals(r.Operator, keptRows) && r.Reason == RowModeReason.TypeNotColumnar && r.NonColumnarType == typeof(JoinRowOnlyHolder)),
+                    "the kept branch did not report that it runs in rows; the reports: " + string.Join("; ", reports));
+            }
+            finally
+            {
+                Config.RowModeReporter = null;
+            }
+        }
 
         private void Throws<T>(string expected, string operatorName, IStreamable<PartitionKey<int>, T> query, Func<T, string> text)
         {
             if (this.columnar) JoinPartitionedHelpers.Throws(expected, operatorName, query, text);
             else JoinPartitionedHelpers.Gives(expected, query, text);
         }
+    }
+
+    // The same through the public sharded classes. ShardedStreamable takes any streams: here one that Partition()
+    // gives, whose rows it converted from columns in columnar mode. ReKey puts a first-level grouping over the shard;
+    // Unshuffle is a ReKey to no key, after which the shard's stream can be partitioned again. The grouping and that
+    // second Partition() must pass on that the rows were converted, so that the operator after them throws.
+    public abstract class JoinClassPayloadPartitionedShardedTestsBase : TestWithConfigSettingsWithoutMemoryLeakDetection
+    {
+        private readonly bool columnar;
+
+        internal JoinClassPayloadPartitionedShardedTestsBase(bool columnar, bool strict)
+            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict))
+            => this.columnar = columnar;
+
+        // A Join over a re-keyed shard is not tested here: the shard still carries the partitioned stream's low
+        // watermark row, which a Join that is not partitioned reads as an end edge of no fixed key.
+        [TestMethod, TestCategory("Gated")]
+        public void WhereNotExistsOnEdgesOfAReKeyedShard()
+            => Throws(
+                JoinClassPayloadHelpers.UnmatchedEdges,
+                "WhereNotExists",
+                One(Shard(Edges()).ReKey(p => 0).Query(Shard(PointAtFive()).ReKey(v => 0), (l, r) => l.WhereNotExists(r)).Unshuffle()),
+                JoinClassPayloadHelpers.PlainText);
+
+        [TestMethod, TestCategory("Gated")]
+        public void JoinOnEdgesOfAShardPartitionedAgain()
+            => Throws(JoinClassPayloadHelpers.JoinedEdges, "Join", One(Shard(Edges()).Unshuffle()).Partition(p => 1).Join(Seven(), (l, r) => r), JoinClassPayloadHelpers.IntText);
+
+        [TestMethod, TestCategory("Gated")]
+        public void WhereNotExistsOnEdgesOfAShardPartitionedAgain()
+            => Throws(JoinClassPayloadHelpers.UnmatchedEdges, "WhereNotExists", One(Shard(Edges()).Unshuffle()).Partition(p => 1).WhereNotExists(PointAtFive()), JoinClassPayloadHelpers.PlainText);
+
+        // a1 over [1,7) and b2 over [4,9) as start and end edges, each end edge with its start edge's object, on the
+        // rows that Partition() gives.
+        private static IStreamable<PartitionKey<int>, JoinPayload> Edges()
+        {
+            var a = JoinClassPayloadHelpers.Plain("a", 1);
+            var b = JoinClassPayloadHelpers.Plain("b", 2);
+            return new[] { StreamEvent.CreateStart(1, a), StreamEvent.CreateStart(4, b), StreamEvent.CreateEnd(7, 1, a), StreamEvent.CreateEnd(9, 4, b) }.ToObservable().ToStreamable().Partition(p => 1);
+        }
+
+        private static IStreamable<PartitionKey<int>, int> Seven() => new[] { StreamEvent.CreateInterval(0, 20, 7) }.ToObservable().ToStreamable().Partition(v => 1);
+
+        private static IStreamable<PartitionKey<int>, int> PointAtFive() => new[] { StreamEvent.CreatePoint(5, 0) }.ToObservable().ToStreamable().Partition(v => 1);
+
+        private static IShardedStreamable<TKey, T> Shard<TKey, T>(IStreamable<TKey, T> stream) => new ShardedStreamable<TKey, T>(new[] { stream });
+
+        // The stream of a sharded streamable's one shard.
+        private static IStreamable<TKey, T> One<TKey, T>(IShardedStreamable<TKey, T> sharded) => ((ShardedStreamable<TKey, T>)sharded).Streamables[0];
+
+        private void Throws<T>(string expected, string operatorName, IStreamable<PartitionKey<int>, T> query, Func<T, string> text)
+        {
+            if (this.columnar) JoinPartitionedHelpers.Throws(expected, operatorName, query, text);
+            else JoinPartitionedHelpers.Gives(expected, query, text);
+        }
+
+        private void Throws<T>(string expected, string operatorName, IStreamable<Empty, T> query, Func<T, string> text)
+        {
+            if (this.columnar) JoinPartitionedHelpers.Throws(expected, operatorName, query, text);
+            else Assert.AreEqual(expected, JoinClassPayloadHelpers.Rows(query, text));
+        }
+    }
+
+    [TestClass]
+    public class JoinClassPayloadPartitionedShardedTestsRow : JoinClassPayloadPartitionedShardedTestsBase
+    {
+        public JoinClassPayloadPartitionedShardedTestsRow() : base(false, false) { }
+    }
+
+    [TestClass]
+    public class JoinClassPayloadPartitionedShardedTestsColumnar : JoinClassPayloadPartitionedShardedTestsBase
+    {
+        public JoinClassPayloadPartitionedShardedTestsColumnar() : base(true, false) { }
+    }
+
+    [TestClass]
+    public class JoinClassPayloadPartitionedShardedTestsColumnarStrict : JoinClassPayloadPartitionedShardedTestsBase
+    {
+        public JoinClassPayloadPartitionedShardedTestsColumnarStrict() : base(true, true) { }
     }
 
     [TestClass]
