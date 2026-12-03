@@ -63,6 +63,19 @@ namespace Microsoft.StreamProcessing
         {
             this.Completed = true;
             this.onCompleted();
+            ClearDelegates();
+        }
+
+        // After a fault: the scheduler passes the observer no further queued message, and the entry no longer holds it.
+        // The worker's catch reads onError first and still delivers that one call.
+        public void Retire()
+        {
+            this.Completed = true;
+            ClearDelegates();
+        }
+
+        private void ClearDelegates()
+        {
             this.onNext = null;
             this.onCompleted = null;
             this.onFlush = null;
@@ -242,6 +255,8 @@ namespace Microsoft.StreamProcessing
                 {
                     // A completed entry has no observer left to tell.
                     var error = te.onError;
+                    te.Retire();
+                    this.scheduler.taskTable.TryRemove(te.ClassId, out _);
                     if (error != null)
                     {
                         try

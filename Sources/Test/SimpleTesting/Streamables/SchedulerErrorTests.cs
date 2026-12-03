@@ -151,7 +151,7 @@ namespace SimpleTesting
         public void ThrowingHookIsCounted()
             => Assert.AreEqual(SchedulerErrorChild.Expect("reporter called 1; failures 1"), SchedulerErrorChild.Start(this.mode, "ReporterThrows"));
 
-        // One scheduler thread: after the hook takes an observer's exception, the same task entry's next batch still runs.
+        // One scheduler thread: after the hook takes an observer's exception, another task entry's batch still runs.
         [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void WorkAfterAReportRuns()
             => Assert.AreEqual(
@@ -328,6 +328,7 @@ namespace SimpleTesting
         {
             if (name.StartsWith("Null", StringComparison.Ordinal)) return NullDelegate(name);
             if (name.StartsWith("WorkAfter", StringComparison.Ordinal)) return WorkAfterReport(name);
+            if (name.StartsWith(TaskEntryRetirementChild.Prefix, StringComparison.Ordinal)) return TaskEntryRetirementChild.Run(name);
             if (!name.EndsWith("NoScheduler", StringComparison.Ordinal)) Config.StreamScheduler = StreamScheduler.OwnedThreads(2);
             if (name.StartsWith(JoinClassPayloadSchedulerChild.Prefix, StringComparison.Ordinal)) return JoinClassPayloadSchedulerChild.Run(name);
             switch (name)
@@ -467,7 +468,17 @@ namespace SimpleTesting
             lock (errors) return "disposed, pushed 3" + (errors.Count == 0 ? string.Empty : "; OnError " + string.Join(", ", errors));
         }
 
-        // A task entry with one null delegate on a one-thread scheduler, then a message that sets the fence.
+        // Whether ENTRY has no queued message and no thread processing it within 60 s.
+        public static bool WaitIdle(OwnedThreadsScheduler scheduler, TaskEntry entry)
+            => SpinWait.SpinUntil(
+                () =>
+                {
+                    lock (scheduler.global) return entry.TaskCount == 0 && entry.Status == TaskEntryStatus.Inactive;
+                },
+                TimeSpan.FromSeconds(60));
+
+        // A task entry with one null delegate on a one-thread scheduler, then a message that sets the fence. A throw
+        // retires the entry, so in NullOnError the fence is on a second entry, once the first is idle.
         private static string NullDelegate(string name)
         {
             var scheduler = new OwnedThreadsScheduler(1);
@@ -495,6 +506,12 @@ namespace SimpleTesting
                 wrapper.OnNext(batch);
                 wrapper.OnFlush();
             }
+            else if (name == "NullOnError")
+            {
+                wrapper.OnFlush();
+                if (!WaitIdle(scheduler, entry)) return "the entry is not idle within 60 s";
+                new WrapperStreamObserver<Empty, int>(null, scheduler, new TaskEntry(Guid.NewGuid(), fenceOnNext, () => { }, null, record)).OnNext(batch);
+            }
             else
             {
                 wrapper.OnFlush();
@@ -507,17 +524,19 @@ namespace SimpleTesting
         }
 
         // A task entry on a one-thread scheduler whose Flush throws and whose OnError (the observer's) throws too, so
-        // the hook gets that exception; in WorkAfterThrowingReport the hook then throws. A batch queued after the Flush
-        // on the same entry sets the fence. The hook is set by reflection, as in ObserveThrowing.
+        // the hook gets that exception; in WorkAfterThrowingReport the hook then throws. A batch queued on a second
+        // entry after the report sets the fence. The hook is set by reflection, as in ObserveThrowing.
         private static string WorkAfterReport(string name)
         {
             var hook = typeof(Config).GetProperty("SchedulerErrorReporter", BindingFlags.Public | BindingFlags.Static);
             if (hook == null) return "Config has no SchedulerErrorReporter";
             var reports = new List<string>();
+            var reported = new ManualResetEventSlim();
             var hookThrows = name == "WorkAfterThrowingReport";
             hook.SetValue(null, new Action<Exception>(e =>
             {
                 lock (reports) reports.Add(e.GetType().Name + " (" + e.Message + ")");
+                reported.Set();
                 if (hookThrows) throw new InvalidOperationException("reporter throws");
             }));
             var scheduler = new OwnedThreadsScheduler(1);
@@ -537,7 +556,8 @@ namespace SimpleTesting
             MemoryManager.GetMemoryPool<Empty, int>(false).Get(out StreamMessage<Empty, int> batch);
             batch.Allocate();
             wrapper.OnFlush();
-            wrapper.OnNext(batch);
+            if (!reported.Wait(TimeSpan.FromSeconds(15))) return "no report within 15 s";
+            new WrapperStreamObserver<Empty, int>(null, scheduler, new TaskEntry(Guid.NewGuid(), fenceOnNext, () => { }, null, null)).OnNext(batch);
             var reached = fence.Wait(TimeSpan.FromSeconds(15)) ? "fence reached" : "no fence within 15 s";
             scheduler.Stop();
             lock (reports) return reached + "; reporter got " + reports.Count + ": " + string.Join(", ", reports);
