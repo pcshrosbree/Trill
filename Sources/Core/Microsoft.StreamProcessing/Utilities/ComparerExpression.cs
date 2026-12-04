@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
+using Microsoft.StreamProcessing.Internal;
 
 namespace Microsoft.StreamProcessing
 {
@@ -283,14 +284,19 @@ namespace Microsoft.StreamProcessing
                 // A member's default comparison could not be built: the tuple keeps the comparison it had before.
                 return null;
             }
-            return Expression.Lambda<Comparison<T>>(body, left, right);
+
+            // Generated code calls the compiled comparison, so that a nested tuple is compared once, not once per use.
+            var compiled = Expression.Lambda<Comparison<T>>(body, left, right);
+            TupleComparisonSource<T>.Source = () => compiled;
+            var compare = typeof(TupleComparison<T>).GetTypeInfo().GetMethod(nameof(TupleComparison<T>.Compare));
+            return Expression.Lambda<Comparison<T>>(Expression.Call(compare, left, right), left, right);
         }
 
         private static Expression CompareTupleMembers(Expression left, Expression right)
         {
             var isValueTuple = left.Type.GetTypeInfo().IsValueType;
             var arity = left.Type.GetTypeInfo().GetGenericArguments().Length;
-            Expression body = zero;
+            Expression body = null;
             for (int i = arity; i >= 1; i--)
             {
                 var name = TupleTypes.Members[i - 1];
@@ -298,7 +304,8 @@ namespace Microsoft.StreamProcessing
                 var r = isValueTuple ? Expression.Field(right, name) : Expression.Property(right, name);
                 var compare = DefaultCompareExpr(l.Type).ReplaceParametersInBody(l, r);
                 if (!l.Type.GetTypeInfo().IsValueType && l.Type != typeof(string)) compare = NullsFirst(l, r, compare);
-                body = Expression.Condition(Expression.Equal(compare, zero), body, compare);
+                var c = Expression.Variable(typeof(int), "c");
+                body = body == null ? compare : Expression.Block(typeof(int), new[] { c }, Expression.Assign(c, compare), Expression.Condition(Expression.NotEqual(c, zero), c, body));
             }
             if (!isValueTuple) body = NullsFirst(left, right, body);
             return body;

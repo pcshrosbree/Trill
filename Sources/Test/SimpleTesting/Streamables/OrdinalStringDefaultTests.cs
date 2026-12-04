@@ -277,6 +277,46 @@ namespace SimpleTesting
             : base(new ConfigModifier().ForceRowBasedExecution(false).DontFallBackToRowBasedExecution(true)) { }
     }
 
+    // Columnar with fallback to row mode allowed.
+    [TestClass]
+    public class OrdinalStringDefaultTestsColumnarFallback : OrdinalStringDefaultTestsBase
+    {
+        public OrdinalStringDefaultTestsColumnarFallback()
+            : base(new ConfigModifier().ForceRowBasedExecution(false).DontFallBackToRowBasedExecution(false)) { }
+
+        // An anonymous type cannot be named in generated code, so a tuple with an anonymous-type member runs in row mode,
+        // with row mode's answer.
+        [TestMethod, TestCategory("Gated")]
+        public void TupleWithAnAnonymousTypeMemberRunsInRowMode()
+        {
+            var reports = new List<RowModeReport>();
+            var saved = Config.RowModeReporter;
+            Config.RowModeReporter = r =>
+            {
+                lock (reports) reports.Add(r);
+            };
+            try
+            {
+                OrdinalCultures.UnderEach(() => Assert.AreEqual("B", string.Join("|", OrdinalCultures.LiveAt(
+                    new[]
+                    {
+                        StreamEvent.CreateInterval(1, 10, new OrdinalKeyEvent { S = "a", I = 1 }),
+                        StreamEvent.CreateInterval(1, 10, new OrdinalKeyEvent { S = "B", I = 1 }),
+                    }.ToObservable().ToStreamable().Min(e => ValueTuple.Create(new { e.S }, e.I)),
+                    5,
+                    v => v.Item1.S))));
+            }
+            finally
+            {
+                Config.RowModeReporter = saved;
+            }
+
+            Assert.IsTrue(
+                reports.Any(r => r.Reason == RowModeReason.TypeNotColumnar && r.Detail.Contains("anonymous type")),
+                "reports: " + string.Join(" || ", reports));
+        }
+    }
+
     // The default comparer itself, outside any query.
     [TestClass]
     public class OrdinalStringComparerTests
@@ -373,6 +413,14 @@ namespace SimpleTesting
                 ComparerExpression<ValueTuple<int, OrdinalUnbuildableStatic>>.Default,
                 typeof(GenericComparableExpression<ValueTuple<int, OrdinalUnbuildableStatic>>));
             AssertBefore(ValueTuple.Create(1, (OrdinalUnbuildableStatic)null), ValueTuple.Create(2, (OrdinalUnbuildableStatic)null));
+        }
+
+        // The fallback is decided when the default is chosen, so the first comparison of such a tuple does not throw.
+        [TestMethod, TestCategory("Gated")]
+        public void TupleWithAMemberThatCannotBeBuiltComparesWithoutThrowing()
+        {
+            AssertBefore(ValueTuple.Create(1L, (OrdinalUnbuildableComparer)null), ValueTuple.Create(2L, (OrdinalUnbuildableComparer)null));
+            AssertBefore(ValueTuple.Create(1L, (OrdinalUnbuildableStatic)null), ValueTuple.Create(2L, (OrdinalUnbuildableStatic)null));
         }
 
         // A member declared object or as an interface takes that type's default, the BCL comparer, which orders strings by
