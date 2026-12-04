@@ -100,6 +100,7 @@ namespace SimpleTesting
         public bool Positive() => this.A > 0;
     }
 
+    // Only the cases whose lambda changes its argument are hardening, not contract: they pin today's unspecified behaviour.
     public abstract class WhereWholePayloadTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
     {
         private readonly bool columnar;

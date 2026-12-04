@@ -87,6 +87,7 @@ namespace SimpleTesting
         public FixedCounter Counter;
     }
 
+    // Only the cases whose lambda changes its argument are hardening, not contract: they pin today's unspecified behaviour.
     public abstract class WherePayloadWriteTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
     {
         private readonly bool columnar;
