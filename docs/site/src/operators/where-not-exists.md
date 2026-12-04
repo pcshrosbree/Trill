@@ -10,4 +10,6 @@ In the diagram, `a:1 [1,5)` survives as `[1,2)` and `[4,5)` around `a:10 [2,4)`;
 
 As with [LeftOuterJoin](left-outer-join.md), slices whose end Trill cannot know when they start are emitted as **start and end edges**.
 
+> **Columnar mode differs on start and end edges:** by default, Trill compares payloads of a class that neither overrides `Equals(object)` nor implements `IEquatable<T>` by reference. If the class has fields or properties that Trill stores in columns, columnar mode cannot use that comparison, so `WhereNotExists` falls back to row mode, on payloads rebuilt from the columns as new objects. It then cannot tell which start edge an end edge ends, and where its output depends on that, it throws `InvalidOperationException`. Row mode, and left inputs of intervals such as the diagram's, are not affected. To avoid it, give the payload type `Equals(object)` and `GetHashCode` that compare values, or implement `IEquatable<T>` with a matching `GetHashCode`, or run in row mode. (#196)
+
 **See also:** [Join](join.md), [LeftOuterJoin](left-outer-join.md), [ClipEventDuration](clip-event-duration.md)

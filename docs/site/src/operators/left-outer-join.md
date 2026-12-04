@@ -10,4 +10,6 @@ In the diagram, `a:1 [1,5)` becomes `a:1+none [1,2)`, `a:1+10 [2,4)` and `a:1+no
 
 The first unmatched slice of `a:1` and of `b:2` is emitted as a **start edge and an end edge**: when it starts, Trill cannot yet know when a match will arrive.
 
+> **Columnar mode differs on start and end edges:** `LeftOuterJoin` combines a [Join](join.md) with a [WhereNotExists](where-not-exists.md), so the notes on those pages apply here too. By default, with a payload class that has fields or properties and neither overrides `Equals(object)` nor implements `IEquatable<T>`, on input with start and end edges, columnar mode may throw `InvalidOperationException` where row mode gives the events. Give the payload type `Equals(object)` and `GetHashCode` that compare values, or implement `IEquatable<T>` with a matching `GetHashCode`, or run in row mode. (#196)
+
 **See also:** [Join](join.md), [WhereNotExists](where-not-exists.md)

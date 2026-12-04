@@ -10,4 +10,6 @@ In the diagram, `a:1 [1,5)` and `a:10 [2,4)` overlap in `[2,4)`; `b:2 [3,9)` and
 
 To join events that happen within some span of each other, first give the inputs that span as their lifetime with [AlterEventDuration](alter-event-duration.md).
 
+> **Columnar mode differs on start and end edges:** by default, Trill compares payloads of a class that neither overrides `Equals(object)` nor implements `IEquatable<T>` by reference. If the class has fields or properties that Trill stores in columns, columnar mode cannot use that comparison, so `Join` falls back to row mode, on payloads rebuilt from the columns as new objects. It then cannot tell which start edge an end edge ends, and where its output depends on that, it throws `InvalidOperationException`. Row mode, and inputs of intervals such as the diagram's, are not affected. To avoid it, give the payload type `Equals(object)` and `GetHashCode` that compare values, or implement `IEquatable<T>` with a matching `GetHashCode`, or run in row mode. (#196)
+
 **See also:** [LeftOuterJoin](left-outer-join.md), [WhereNotExists](where-not-exists.md), [AlterEventDuration](alter-event-duration.md)

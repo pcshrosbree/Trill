@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Reactive.Linq;
 using Microsoft.StreamProcessing;
 using TrillDocs;
@@ -170,6 +171,38 @@ public sealed class HidesNameOfSameType : AddsNameProperty
 public struct TwoInts
 {
     public int First;
+}
+
+/// <summary>
+/// The join and clip pages' first remedy: Ev's fields, with an Equals(object) and GetHashCode that compare values.
+/// ToString makes Show render the same text as for Ev.
+/// </summary>
+public sealed class ValueEv
+{
+    public string Key;
+    public int Value;
+
+    public override bool Equals(object obj) => obj is ValueEv v && v.Key == Key && v.Value == Value;
+
+    public override int GetHashCode() => HashCode.Combine(Key, Value);
+
+    public override string ToString() => Key + ":" + Value;
+}
+
+/// <summary>
+/// The join and clip pages' second remedy: IEquatable&lt;T&gt; with a matching GetHashCode, and no Equals(object)
+/// override. Trill's comparer for it calls GetHashCode, so that must compare values too.
+/// </summary>
+public sealed class EquatableEv : IEquatable<EquatableEv>
+{
+    public string Key;
+    public int Value;
+
+    public bool Equals(EquatableEv other) => other != null && other.Key == Key && other.Value == Value;
+
+    public override int GetHashCode() => HashCode.Combine(Key, Value);
+
+    public override string ToString() => Key + ":" + Value;
 }
 
 /// <summary>row-mode.md's example payload: its read-only field keeps it out of columnar mode.</summary>
@@ -1620,5 +1653,142 @@ public sealed class PageClaimTests
         Assert.AreEqual("Interval[2,5)103 Interval[7,8)107",
             Show(Operators.Collect(Ticks().AlterEventDuration(4).DefinePattern(100).Detect(p => AThenBAdding(p)))));
         Assert.ThrowsExactly<InvalidOperationException>(() => Ticks().DefinePattern(100).Detect(p => AThenBAdding(p)));
+    }
+
+    // The output events, or "throws" with the exception's type and the first sentence of its message.
+    static string Outcome(Func<List<EventDto>> run)
+    {
+        try
+        {
+            return Show(run());
+        }
+        catch (Exception e)
+        {
+            while (e.InnerException != null && (e is System.Reflection.TargetInvocationException || e is AggregateException)) e = e.InnerException;
+            var end = e.Message.IndexOf(". ", StringComparison.Ordinal);
+            return $"throws {e.GetType().Name}: {(end < 0 ? e.Message : e.Message[..(end + 1)])}";
+        }
+    }
+
+    // Runs each query in row mode, then in columnar mode, and returns both outcomes.
+    static string ByMode(Func<List<EventDto>> run)
+    {
+        try
+        {
+            Config.ForceRowBasedExecution = true;
+            var row = Outcome(run);
+            Config.ForceRowBasedExecution = false;
+            return $"row: {row} | columnar: {Outcome(run)}";
+        }
+        finally
+        {
+            Config.ForceRowBasedExecution = true;
+        }
+    }
+
+    // a:1 at 1, a null payload at 2 and b:2 at 3, as points. The Union keeps the next operator out of the ingress.
+    static IStreamable<Empty, Ev> WithANullPayload() =>
+        new[] { new Ev { Key = "a", Value = 1 }, null, new Ev { Key = "b", Value = 2 } }
+            .Select((p, i) => StreamEvent.CreatePoint(i + 1, p)).ToObservable().ToStreamable()
+            .Union(Array.Empty<StreamEvent<Ev>>().ToObservable().ToStreamable());
+
+    // where.md: in columnar mode, a predicate that reads a member of a null payload doesn't throw as in row mode; it
+    // reads the column and may keep the event (#179). Checking for null first gives the same events in both modes.
+    [TestMethod]
+    [DoNotParallelize]
+    public void WhereMemberReadOnANullPayloadByMode()
+    {
+        Assert.AreEqual($"row: {NullThrows} | columnar: Interval[1,2)a:1 Interval[2,3)",
+            ByMode(() => Operators.Collect(WithANullPayload().Where(e => e.Value < 2))));
+        Assert.AreEqual("row: Interval[1,2)a:1 | columnar: Interval[1,2)a:1",
+            ByMode(() => Operators.Collect(WithANullPayload().Where(e => e != null && e.Value < 2))));
+    }
+
+    const string NullThrows = "throws NullReferenceException: Object reference not set to an instance of an object.";
+
+    // where.md: a predicate that calls a method on a null payload throws in both modes.
+    [TestMethod]
+    [DoNotParallelize]
+    public void WhereMethodCallOnANullPayloadThrowsInBothModes() =>
+        Assert.AreEqual($"row: {NullThrows} | columnar: {NullThrows}",
+            ByMode(() => Operators.Collect(WithANullPayload().Where(e => e.ToString().Length > 0))));
+
+    static IStreamable<Empty, T> One<T>(StreamEvent<T> e) => new[] { e }.ToObservable().ToStreamable();
+
+    // a:1 over [1,7) and b:2 over [4,9), as start and end edges; each end edge carries its start edge's object.
+    static IStreamable<Empty, T> Edges<T>(Func<string, int, T> make)
+    {
+        var a = make("a", 1);
+        var b = make("b", 2);
+        return new[] { StreamEvent.CreateStart(1, a), StreamEvent.CreateStart(4, b), StreamEvent.CreateEnd(7, 1, a), StreamEvent.CreateEnd(9, 4, b) }
+            .ToObservable().ToStreamable();
+    }
+
+    static Ev MakeEv(string key, int value) => new() { Key = key, Value = value };
+
+    static ValueEv MakeValueEv(string key, int value) => new() { Key = key, Value = value };
+
+    static EquatableEv MakeEquatableEv(string key, int value) => new() { Key = key, Value = value };
+
+    // join.md: on start and end edges of a class payload with default equality, columnar mode throws rather than
+    // give wrong rows (#196); a payload type whose Equals compares values gives row mode's rows.
+    [TestMethod]
+    [DoNotParallelize]
+    public void JoinOnEdgesByPayloadEquality()
+    {
+        const string rows = "Start[1,inf)7 Start[4,inf)7 End[1,7)7 End[4,9)7";
+        IStreamable<Empty, int> Query<T>(Func<string, int, T> make) => Edges(make).Join(One(StreamEvent.CreateInterval(0, 20, 7)), (l, r) => r);
+        Assert.AreEqual($"row: {rows} | columnar: {LostMatch("Join")}", ByMode(() => Operators.Collect(Query(MakeEv))));
+        Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeValueEv))));
+        Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeEquatableEv))));
+    }
+
+    static string LostMatch(string op) =>
+        $"throws InvalidOperationException: {op} cannot tell whether an end edge of payload type 'TrillDocs.Ev' ended a start edge with the same start time and key, and its output depends on it.";
+
+    // left-outer-join.md: the same, through the Join and the WhereNotExists that LeftOuterJoin is made of.
+    [TestMethod]
+    [DoNotParallelize]
+    public void LeftOuterJoinOnEdgesByPayloadEquality()
+    {
+        const string rows = "Start[1,inf)-1 Start[4,inf)-1 End[4,5)-1 End[1,5)-1 Start[5,inf)7 Start[5,inf)7 End[5,7)7 End[5,9)7";
+        IStreamable<Empty, int> Query<T>(Func<string, int, T> make) =>
+            Edges(make).LeftOuterJoin(One(StreamEvent.CreateInterval(5, 20, 7)), l => 0, r => 0, l => -1, (l, r) => r);
+        Assert.AreEqual($"row: {rows} | columnar: {LostMatch("WhereNotExists")}", ByMode(() => Operators.Collect(Query(MakeEv))));
+        Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeValueEv))));
+        Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeEquatableEv))));
+    }
+
+    // where-not-exists.md: the same as join.md.
+    [TestMethod]
+    [DoNotParallelize]
+    public void WhereNotExistsOnEdgesByPayloadEquality()
+    {
+        const string rows = "Start[1,inf)a:1 Start[4,inf)b:2 End[4,5)b:2 End[1,5)a:1 Start[6,inf)b:2 Start[6,inf)a:1 End[6,7)a:1 End[6,9)b:2";
+        IStreamable<Empty, T> Query<T>(Func<string, int, T> make) => Edges(make).WhereNotExists(One(StreamEvent.CreatePoint(5, 0)));
+        Assert.AreEqual($"row: {rows} | columnar: {LostMatch("WhereNotExists")}", ByMode(() => Operators.Collect(Query(MakeEv))));
+        Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeValueEv))));
+        Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeEquatableEv))));
+    }
+
+    // clip-event-duration.md: after a Join that falls back to row mode, on start and end edges of a class payload with
+    // default equality, columnar mode throws rather than clip an event late (#197); a payload type whose Equals
+    // compares values gives row mode's rows. Here the Join falls back because columnar code cannot return the left
+    // payload (#133); its own comparer reads the fields.
+    [TestMethod]
+    [DoNotParallelize]
+    public void ClipAfterAFallbackOnEdgesByPayloadEquality()
+    {
+        IStreamable<Empty, T> Query<T>(Func<string, int, T> make, Expression<Func<T, T, bool>> same, Expression<Func<T, int>> hash) =>
+            Edges(make).SetProperty().PayloadEqualityComparer(new EqualityComparerExpression<T>(same, hash))
+                .Join(One(StreamEvent.CreateInterval(0, 20, 7)), (l, r) => l)
+                .ClipEventDuration(One(StreamEvent.CreatePoint(8, 0)));
+        const string rows = "Start[1,inf)a:1 Start[4,inf)b:2 End[1,7)a:1 End[4,8)b:2";
+        Assert.AreEqual($"row: {rows} | columnar: {LostMatch("ClipEventDuration")}",
+            ByMode(() => Operators.Collect(Query(MakeEv, (x, y) => x.Key == y.Key && x.Value == y.Value, x => x.Value))));
+        Assert.AreEqual($"row: {rows} | columnar: {rows}",
+            ByMode(() => Operators.Collect(Query(MakeValueEv, (x, y) => x.Key == y.Key && x.Value == y.Value, x => x.Value))));
+        Assert.AreEqual($"row: {rows} | columnar: {rows}",
+            ByMode(() => Operators.Collect(Query(MakeEquatableEv, (x, y) => x.Key == y.Key && x.Value == y.Value, x => x.Value))));
     }
 }
