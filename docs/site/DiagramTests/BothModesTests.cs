@@ -52,6 +52,9 @@ public sealed class BothModesTests
         ["select-many-by-key"] = GeneratedCodeDoesNotCompile,
         ["point-at-end"] = GeneratedCodeDoesNotCompile,
         ["extend-lifetime"] = GeneratedCodeDoesNotCompile,
+        // The Select reads a captured StreamProperties, which is not of a type that Trill turns into a
+        // constant, so its code names the closure and does not compile (CS1525); the page says so.
+        ["get-properties"] = GeneratedCodeDoesNotCompile,
     };
 
     const string ClipNeedsComparer = "NotSupported : Type of payload, 'TrillDocs.Ev', to Clip does not have a valid equality operator for columnar mode. "

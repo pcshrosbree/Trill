@@ -1805,4 +1805,238 @@ public sealed class PageClaimTests
         Assert.AreEqual($"row: {rows} | columnar: {rows}",
             ByMode(() => Operators.Collect(Query(MakeEquatableEv, (x, y) => x.Key == y.Key && x.Value == y.Value, x => x.Value))));
     }
+
+    // The diagrams' Left input: a:1 [1,5), b:2 [3,9), a:3 [6,8).
+    static EventDto[] Left() => [I(1, 5), I(3, 9, "b", 2), I(6, 8, "a", 3)];
+
+    // cache.md: Cache() runs this synchronous source at the call, stores every event by default, and replays twice
+    // without subscribing to the source again.
+    [TestMethod]
+    [DoNotParallelize]
+    public void CacheReplaysWithoutRunningTheQueryAgain()
+    {
+        const string all = "Interval[1,5)a:1 Interval[3,9)b:2 Interval[6,8)a:3";
+        const string expected = $"at return: subscriptions 1, completed True; after: subscriptions 1; {all}; {all}";
+        Assert.AreEqual($"row: {expected} | columnar: {expected}", ByMode(() =>
+        {
+            var subscriptions = 0;
+            var completed = false;
+            var source = Observable.Defer(() =>
+            {
+                subscriptions++;
+                return Left().Select(e => StreamEvent.CreateInterval(e.Start, e.End.Value, new Ev { Key = e.Key, Value = int.Parse(e.Label) }))
+                    .ToObservable().Do(_ => { }, () => completed = true);
+            }).ToStreamable();
+            var cache = source.Cache();
+            var atReturn = $"at return: subscriptions {subscriptions}, completed {completed}";
+            var first = Show(Operators.Collect(cache));
+            var second = Show(Operators.Collect(cache));
+            return [new EventDto("Interval", 0, 1, null, $"{atReturn}; after: subscriptions {subscriptions}; {first}; {second}")];
+        }).Replace("Interval[0,1)", ""));
+    }
+
+    // cache.md: "returns only when the stream completes". The source sends its event and completes on another thread,
+    // 100 ms after Cache() subscribes; Cache() must not return before that.
+    [TestMethod]
+    [DoNotParallelize]
+    public void CacheWaitsForASourceThatCompletesLater()
+    {
+        const string expected = "completed True; Interval[1,2)a:1";
+        Assert.AreEqual($"row: {expected} | columnar: {expected}", ByMode(() =>
+        {
+            var completed = false;
+            var source = Observable.Create<StreamEvent<Ev>>(o =>
+            {
+                Task.Run(async () =>
+                {
+                    await Task.Delay(100);
+                    o.OnNext(StreamEvent.CreateInterval(1, 2, new Ev { Key = "a", Value = 1 }));
+                    completed = true;
+                    o.OnCompleted();
+                });
+                return System.Reactive.Disposables.Disposable.Empty;
+            }).ToStreamable();
+            var cache = source.Cache();
+            var atReturn = completed;
+            return [new EventDto("Interval", 0, 1, null, $"completed {atReturn}; {Show(Operators.Collect(cache))}")];
+        }).Replace("Interval[0,1)", ""));
+    }
+
+    // cache.md: "A punctuation is a row too, so on a stream with punctuations, Cache(limit) can store fewer than limit
+    // events." A punctuation after a:1 ends its batch, so Cache(2) keeps a:1 and no other event.
+    [TestMethod]
+    [DoNotParallelize]
+    public void CacheLimitCountsAPunctuation() =>
+        Assert.AreEqual("row: Interval[1,2)a:1 | columnar: Interval[1,2)a:1", ByMode(() => Operators.Collect(
+            new[] { StreamEvent.CreateInterval(1, 2, new Ev { Key = "a", Value = 1 }), StreamEvent.CreatePunctuation<Ev>(2),
+                    StreamEvent.CreateInterval(3, 4, new Ev { Key = "b", Value = 2 }), StreamEvent.CreateInterval(5, 6, new Ev { Key = "a", Value = 3 }) }
+                .ToObservable().ToStreamable().Cache(2))));
+
+    // cache.md: "coalesceEndEdges: true turns each start edge and its end edge into one interval event", and its note:
+    // in columnar mode it throws for Ev, a class with default equality (#164); a field-based payload comparer avoids it.
+    [TestMethod]
+    [DoNotParallelize]
+    public void CacheCoalescesEndEdgesIntoIntervals()
+    {
+        const string intervals = "Interval[1,7)a:1 Interval[4,9)b:2";
+        Assert.AreEqual($"row: {intervals} | columnar: throws InvalidOperationException: Type of payload, 'TrillDocs.Ev', to EndEdgeFreeOutputStreamable does not have a valid equality operator for columnar mode.",
+            ByMode(() => Operators.Collect(Edges(MakeEv).Cache(coalesceEndEdges: true))));
+        Assert.AreEqual($"row: {intervals} | columnar: {intervals}",
+            ByMode(() => Operators.Collect(Edges(MakeEv).SetProperty().PayloadEqualityComparer(
+                new EqualityComparerExpression<Ev>((x, y) => x.Key == y.Key && x.Value == y.Value, x => x.Value))
+                .Cache(coalesceEndEdges: true))));
+    }
+
+    // The properties Cache(inferProperties: true) reports, in both modes.
+    static string CachedDuration(Func<IStreamable<Empty, Ev>> input) => ByMode(() =>
+    {
+        var p = input().Cache(inferProperties: true).Properties;
+        return [new EventDto("Interval", 0, 1, null, $"{p.IsConstantDuration} {p.ConstantDurationLength?.ToString() ?? "null"}")];
+    }).Replace("Interval[0,1)", "");
+
+    static IStreamable<Empty, Ev> OneTickEvents(OnCompletedPolicy policy) =>
+        new[] { StreamEvent.CreateInterval(1, 2, new Ev { Key = "a", Value = 1 }), StreamEvent.CreateInterval(2, 3, new Ev { Key = "b", Value = 2 }) }
+            .ToObservable().ToStreamable(onCompletedPolicy: policy);
+
+    // cache.md's inferProperties faults: a missed constant duration and a duration of 0 for an empty cache (#204), and
+    // NullReferenceException for an empty stream or one of start edges (#207). When either is fixed, update the page.
+    [TestMethod]
+    [DoNotParallelize]
+    public void CacheInferPropertiesFaults()
+    {
+        Assert.AreEqual("row: False null | columnar: False null", CachedDuration(() => OneTickEvents(OnCompletedPolicy.EndOfStream)));
+        Assert.AreEqual("row: False null | columnar: False null", CachedDuration(() => OneTickEvents(OnCompletedPolicy.Flush)));
+        // OnCompletedPolicy.None flushes nothing, so this cache has no events.
+        Assert.AreEqual("row: True 0 | columnar: True 0", CachedDuration(() => OneTickEvents(OnCompletedPolicy.None)));
+        const string throws = $"row: {NullThrows} | columnar: {NullThrows}";
+        Assert.AreEqual(throws, CachedDuration(() => Array.Empty<StreamEvent<Ev>>().ToObservable().ToStreamable()));
+        Assert.AreEqual(throws, CachedDuration(() =>
+            new[] { StreamEvent.CreateStart(1, new Ev { Key = "a", Value = 1 }) }.ToObservable().ToStreamable()));
+    }
+
+    // publish.md: "A subscriber added after Connect() receives only the events still to come, so if the stream has end
+    // edges, it can receive an end edge without the start edge before it." The source is fed by hand: a:1 starts at
+    // 1, a punctuation at 2 sends it on, then the late subscriber joins, then a:1 ends at 5. The source is subscribed
+    // once.
+    [TestMethod]
+    [DoNotParallelize]
+    public void PublishLateSubscriberGetsOnlyLaterEvents()
+    {
+        const string expected = "subscriptions 1; early: Start[1,inf)a:1 End[1,5)a:1; late: End[1,5)a:1";
+        Assert.AreEqual($"row: {expected} | columnar: {expected}", ByMode(() =>
+        {
+            var subscriptions = 0;
+            var feed = new System.Reactive.Subjects.Subject<StreamEvent<Ev>>();
+            var shared = Observable.Defer(() => { subscriptions++; return feed; }).ToStreamable().Publish();
+            var a = new Ev { Key = "a", Value = 1 };
+            List<EventDto> early = [], late = [];
+            void Into(List<EventDto> list) => shared.ToStreamEventObservable().Where(e => e.IsData).Subscribe(e =>
+                list.Add(new EventDto(e.Kind.ToString(), e.StartTime, e.EndTime == StreamEvent.InfinitySyncTime ? null : e.EndTime,
+                    e.Payload.Key, e.Payload.Value.ToString())));
+            Into(early);
+            shared.Connect();
+            feed.OnNext(StreamEvent.CreateStart(1, a));
+            feed.OnNext(StreamEvent.CreatePunctuation<Ev>(2));
+            Into(late);
+            feed.OnNext(StreamEvent.CreateEnd(5, 1, a));
+            feed.OnCompleted();
+            return [new EventDto("Interval", 0, 1, null, $"subscriptions {subscriptions}; early: {Show(early)}; late: {Show(late)}")];
+        }).Replace("Interval[0,1)", ""));
+    }
+
+    // publish.md: each subscriber made before Connect() receives the events, and a subscriber made after it receives
+    // only the events still to come: none, for this input, which Connect() sends at once.
+    [TestMethod]
+    [DoNotParallelize]
+    public void PublishSendsToSubscribersMadeBeforeConnect() =>
+        Assert.AreEqual("row: Interval[1,5)a:1 Interval[6,8)a:3; Interval[6,8)a:3; late 0 | columnar: Interval[1,5)a:1 Interval[6,8)a:3; Interval[6,8)a:3; late 0",
+            ByMode(() =>
+            {
+                var shared = Operators.Ingress(Left()).Publish();
+                List<EventDto> keyA = [], above2 = [], late = [];
+                void Into(List<EventDto> list, IStreamable<Empty, Ev> s) => s.ToStreamEventObservable().Where(e => e.IsData)
+                    .Subscribe(e => list.Add(new EventDto("Interval", e.StartTime, e.EndTime, e.Payload.Key, e.Payload.Value.ToString())));
+                Into(keyA, shared.Where(e => e.Key == "a"));
+                Into(above2, shared.Where(e => e.Value > 2));
+                shared.Connect();
+                Into(late, shared);
+                return [new EventDto("Interval", 0, 1, null, $"{Show(keyA)}; {Show(above2)}; late {late.Count}")];
+            }).Replace("Interval[0,1)", ""));
+
+    // get-properties.md: in columnar mode a lambda that reads p falls back to row mode; copying the value into a long
+    // first keeps the operator columnar. Both give the same events.
+    [TestMethod]
+    [DoNotParallelize]
+    public void GetPropertiesCapturedValueAndALocalCopy()
+    {
+        var reports = new List<string>();
+        var saved = Config.RowModeReporter;
+        try
+        {
+            Config.ForceRowBasedExecution = false;
+            Config.RowModeReporter = r => reports.Add(r.Reason.ToString());
+            var withP = Operators.Ingress(Left()).AlterEventDuration(2).GetProperties(out var p)
+                .Select(e => new Ev { Key = e.Key, Value = e.Value * 10 + (int)p.ConstantDurationLength });
+            Assert.AreEqual("Interval[1,3)a:12 Interval[3,5)b:22 Interval[6,8)a:32", Show(Operators.Collect(withP)));
+            Assert.AreEqual("CodeGenerationFailed", string.Join(", ", reports));
+
+            reports.Clear();
+            var stream = Operators.Ingress(Left()).AlterEventDuration(2).GetProperties(out var q);
+            long length = q.ConstantDurationLength ?? 0;
+            var withLength = stream.Select(e => new Ev { Key = e.Key, Value = e.Value * 10 + (int)length });
+            Assert.AreEqual("Interval[1,3)a:12 Interval[3,5)b:22 Interval[6,8)a:32", Show(Operators.Collect(withLength)));
+            Assert.AreEqual("", string.Join(", ", reports));
+        }
+        finally
+        {
+            Config.RowModeReporter = saved;
+            Config.ForceRowBasedExecution = true;
+        }
+    }
+
+    // set-property.md and set-properties.md: "Without the property, ExtendLifetime adds 1 to each end."
+    [TestMethod]
+    public void ExtendLifetimeWithoutTheProperty() =>
+        Assert.AreEqual("Interval[1,6)a:1 Interval[3,10)b:2 Interval[6,9)a:3", Show(Run(s => s.ExtendLifetime(1), Left())));
+
+    // get-properties.md: "GetProperties(out var p) returns the same stream, and sets p to the stream's properties."
+    [TestMethod]
+    public void GetPropertiesReturnsTheSameStreamAndItsProperties()
+    {
+        var source = Operators.Ingress(Left()).AlterEventDuration(2);
+        var returned = source.GetProperties(out var p);
+        Assert.AreSame(source, returned);
+        Assert.AreSame(source.Properties, p);
+        Assert.AreEqual("True 2", $"{p.IsConstantDuration} {p.ConstantDurationLength}");
+    }
+
+    // set-property.md and set-properties.md: each setter, and SetProperties, returns a stream with the same events and
+    // the property changed. The properties are read directly, with no operator after them.
+    [TestMethod]
+    public void SettersChangeThePropertyAndKeepTheEvents()
+    {
+        const string all = "Interval[1,5)a:1 Interval[3,9)b:2 Interval[6,8)a:3";
+        var input = Operators.Ingress(Left());
+        Assert.AreEqual("False", $"{input.Properties.IsConstantDuration}");
+
+        var constant = input.SetProperty().IsConstantDuration(true, 4);
+        Assert.AreEqual("True 4", $"{constant.Properties.IsConstantDuration} {constant.Properties.ConstantDurationLength}");
+        Assert.AreEqual(all, Show(Run(s => s.SetProperty().IsConstantDuration(true, 4), Left())));
+
+        var replaced = input.SetProperties(input.AlterEventDuration(4).Properties);
+        Assert.AreEqual("True 4", $"{replaced.Properties.IsConstantDuration} {replaced.Properties.ConstantDurationLength}");
+        Assert.AreEqual(all, Show(Run(s => s.SetProperties(s.AlterEventDuration(4).Properties), Left())));
+
+        // StreamProperties keeps IsSnapshotSorted in a private field, so the test reads it by reflection.
+        var sortedField = typeof(StreamProperties<Empty, Ev>).GetField("IsSnapshotSorted",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Assert.AreEqual(false, sortedField.GetValue(input.Properties));
+        Assert.AreEqual(true, sortedField.GetValue(input.SetProperty().IsSnapshotSorted(true).Properties));
+        Assert.AreEqual(all, Show(Run(s => s.SetProperty().IsSnapshotSorted(true), Left())));
+
+        var comparer = new EqualityComparerExpression<Ev>((x, y) => x.Key == y.Key && x.Value == y.Value, x => x.Value);
+        Assert.AreNotSame(comparer, input.Properties.PayloadEqualityComparer);
+        Assert.AreSame(comparer, input.SetProperty().PayloadEqualityComparer(comparer).Properties.PayloadEqualityComparer);
+        Assert.AreEqual(all, Show(Run(s => s.SetProperty().PayloadEqualityComparer(comparer), Left())));
+    }
 }

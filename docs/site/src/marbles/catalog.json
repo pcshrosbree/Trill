@@ -2078,6 +2078,63 @@
     ]
   },
   {
+    "id": "publish",
+    "title": "Publish",
+    "category": "Combining streams",
+    "code": "input.Publish()",
+    "inputNames": [
+      "input"
+    ],
+    "defaultInputs": [
+      [
+        {
+          "kind": "Interval",
+          "start": 1,
+          "end": 5,
+          "key": "a",
+          "label": "1"
+        },
+        {
+          "kind": "Interval",
+          "start": 3,
+          "end": 9,
+          "key": "b",
+          "label": "2"
+        },
+        {
+          "kind": "Interval",
+          "start": 6,
+          "end": 8,
+          "key": "a",
+          "label": "3"
+        }
+      ]
+    ],
+    "output": [
+      {
+        "kind": "Interval",
+        "start": 1,
+        "end": 5,
+        "key": "a",
+        "label": "1"
+      },
+      {
+        "kind": "Interval",
+        "start": 3,
+        "end": 9,
+        "key": "b",
+        "label": "2"
+      },
+      {
+        "kind": "Interval",
+        "start": 6,
+        "end": 8,
+        "key": "a",
+        "label": "3"
+      }
+    ]
+  },
+  {
     "id": "join",
     "title": "Join",
     "category": "Joins",
@@ -3623,6 +3680,227 @@
         "end": 8,
         "key": null,
         "label": "107"
+      }
+    ]
+  },
+  {
+    "id": "cache",
+    "title": "Cache",
+    "category": "Caching and properties",
+    "code": "input.Cache(2)",
+    "inputNames": [
+      "input"
+    ],
+    "defaultInputs": [
+      [
+        {
+          "kind": "Interval",
+          "start": 1,
+          "end": 5,
+          "key": "a",
+          "label": "1"
+        },
+        {
+          "kind": "Interval",
+          "start": 3,
+          "end": 9,
+          "key": "b",
+          "label": "2"
+        },
+        {
+          "kind": "Interval",
+          "start": 6,
+          "end": 8,
+          "key": "a",
+          "label": "3"
+        }
+      ]
+    ],
+    "output": [
+      {
+        "kind": "Interval",
+        "start": 1,
+        "end": 5,
+        "key": "a",
+        "label": "1"
+      },
+      {
+        "kind": "Interval",
+        "start": 3,
+        "end": 9,
+        "key": "b",
+        "label": "2"
+      }
+    ]
+  },
+  {
+    "id": "get-properties",
+    "title": "GetProperties",
+    "category": "Caching and properties",
+    "code": "input.AlterEventDuration(2).GetProperties(out var p)\n    .Select(e =\u003E new Out(e.Key, e.Value \u002B \u0022, constant duration \u0022 \u002B p.ConstantDurationLength))",
+    "inputNames": [
+      "input"
+    ],
+    "defaultInputs": [
+      [
+        {
+          "kind": "Interval",
+          "start": 1,
+          "end": 5,
+          "key": "a",
+          "label": "1"
+        },
+        {
+          "kind": "Interval",
+          "start": 3,
+          "end": 9,
+          "key": "b",
+          "label": "2"
+        },
+        {
+          "kind": "Interval",
+          "start": 6,
+          "end": 8,
+          "key": "a",
+          "label": "3"
+        }
+      ]
+    ],
+    "output": [
+      {
+        "kind": "Interval",
+        "start": 1,
+        "end": 3,
+        "key": "a",
+        "label": "1, constant duration 2"
+      },
+      {
+        "kind": "Interval",
+        "start": 3,
+        "end": 5,
+        "key": "b",
+        "label": "2, constant duration 2"
+      },
+      {
+        "kind": "Interval",
+        "start": 6,
+        "end": 8,
+        "key": "a",
+        "label": "3, constant duration 2"
+      }
+    ]
+  },
+  {
+    "id": "set-properties",
+    "title": "SetProperties",
+    "category": "Caching and properties",
+    "code": "input.SetProperties(input.AlterEventDuration(4).Properties).ExtendLifetime(1)",
+    "inputNames": [
+      "input"
+    ],
+    "defaultInputs": [
+      [
+        {
+          "kind": "Interval",
+          "start": 1,
+          "end": 5,
+          "key": "a",
+          "label": "1"
+        },
+        {
+          "kind": "Interval",
+          "start": 3,
+          "end": 9,
+          "key": "b",
+          "label": "2"
+        },
+        {
+          "kind": "Interval",
+          "start": 6,
+          "end": 8,
+          "key": "a",
+          "label": "3"
+        }
+      ]
+    ],
+    "output": [
+      {
+        "kind": "Interval",
+        "start": 1,
+        "end": 6,
+        "key": "a",
+        "label": "1"
+      },
+      {
+        "kind": "Interval",
+        "start": 3,
+        "end": 8,
+        "key": "b",
+        "label": "2"
+      },
+      {
+        "kind": "Interval",
+        "start": 6,
+        "end": 11,
+        "key": "a",
+        "label": "3"
+      }
+    ]
+  },
+  {
+    "id": "set-property",
+    "title": "SetProperty",
+    "category": "Caching and properties",
+    "code": "input.SetProperty().IsConstantDuration(true, 4).ExtendLifetime(1)",
+    "inputNames": [
+      "input"
+    ],
+    "defaultInputs": [
+      [
+        {
+          "kind": "Interval",
+          "start": 1,
+          "end": 5,
+          "key": "a",
+          "label": "1"
+        },
+        {
+          "kind": "Interval",
+          "start": 3,
+          "end": 9,
+          "key": "b",
+          "label": "2"
+        },
+        {
+          "kind": "Interval",
+          "start": 6,
+          "end": 8,
+          "key": "a",
+          "label": "3"
+        }
+      ]
+    ],
+    "output": [
+      {
+        "kind": "Interval",
+        "start": 1,
+        "end": 6,
+        "key": "a",
+        "label": "1"
+      },
+      {
+        "kind": "Interval",
+        "start": 3,
+        "end": 8,
+        "key": "b",
+        "label": "2"
+      },
+      {
+        "kind": "Interval",
+        "start": 6,
+        "end": 11,
+        "key": "a",
+        "label": "3"
       }
     ]
   }

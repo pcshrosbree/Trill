@@ -1,6 +1,6 @@
 # Operators by category
 
-Each operator has a page with an interactive diagram computed by Trill. It covers filtering and projection, joins, pattern detection, windows and aggregates, and the operators they build on.
+Each operator has a page with an interactive diagram computed by Trill. It covers filtering and projection, joins, pattern detection, windows and aggregates, and the operators they build on, as well as caching and stream properties.
 
 ## Filtering and projection
 
@@ -44,6 +44,7 @@ Each operator has a page with an interactive diagram computed by Trill. It cover
 |---|---|
 | [Union](operators/union.md) | Merges two streams of the same type into one. |
 | [Multicast](operators/multicast.md) | Lets one query use the same input stream more than once. |
+| [Publish](operators/publish.md) | Shares one subscription to a stream among several subscribers, and starts it when told to. |
 
 ## Joins
 
@@ -77,3 +78,12 @@ Each operator has a page with an interactive diagram computed by Trill. It cover
 | [FollowedByImmediate](operators/followed-by-immediate.md) | Finds an event that meets one condition, followed directly by an event that meets another, within a time limit. |
 | [FollowedByImmediate (two streams)](operators/followed-by-immediate-two-streams.md) | Finds an event on the left followed directly by an event on the right, within a time limit. |
 | [DefinePattern](operators/define-pattern.md) | Starts a pattern on a stream, with a default register, to run with `Detect`. |
+
+## Caching and properties
+
+| Operator | What it does |
+|---|---|
+| [Cache](operators/cache.md) | Runs a query once, stores its events, and replays them to every subscriber. |
+| [GetProperties](operators/get-properties.md) | Passes a stream through unchanged, and hands back what Trill knows about it. |
+| [SetProperties](operators/set-properties.md) | Passes a stream's events through unchanged, but replaces its properties with others. |
+| [SetProperty](operators/set-property.md) | Passes a stream's events through unchanged, but sets one of its properties. |

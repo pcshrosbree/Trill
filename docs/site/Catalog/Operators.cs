@@ -12,7 +12,8 @@ public static class Operators
 {
     /// <summary>Category names, in index order.</summary>
     public static readonly string[] Categories =
-        ["Filtering and projection", "Lifetimes and windows", "Combining streams", "Joins", "Aggregates", "Patterns"];
+        ["Filtering and projection", "Lifetimes and windows", "Combining streams", "Joins", "Aggregates", "Patterns",
+         "Caching and properties"];
 
     // Shared inputs. Two keyed interval streams for the binary operators, and
     // one stream of one-tick events for windows, aggregates and patterns.
@@ -92,6 +93,8 @@ public static class Operators
             (left, right) => left.Union(right)),
         Unary("multicast", "Multicast", 2, Left,
             input => input.Multicast(s => s.Where(e => e.Key == "a").Union(s.Where(e => e.Value > 2)))),
+        Unary("publish", "Publish", 2, Left,
+            input => input.Publish()),
 
         Binary("join", "Join", 3, Left, Right,
             (left, right) => left.Join(right, l => l.Key, r => r.Key,
@@ -154,6 +157,16 @@ public static class Operators
                 .SingleElement(e => e.Key == "a", (e, r) => r + e.Value)
                 .SingleElement(e => e.Key == "b", (e, r) => r + e.Value)
                 .Detect(maxDuration: 4)),
+
+        Unary("cache", "Cache", 6, Left,
+            input => input.Cache(2)),
+        Unary("get-properties", "GetProperties", 6, Left,
+            input => input.AlterEventDuration(2).GetProperties(out var p)
+                .Select(e => new Out(e.Key, e.Value + ", constant duration " + p.ConstantDurationLength))),
+        Unary("set-properties", "SetProperties", 6, Left,
+            input => input.SetProperties(input.AlterEventDuration(4).Properties).ExtendLifetime(1)),
+        Unary("set-property", "SetProperty", 6, Left,
+            input => input.SetProperty().IsConstantDuration(true, 4).ExtendLifetime(1)),
     ];
 
     /// <summary>Runs <paramref name="entry"/> over <paramref name="inputs"/> in row mode.</summary>
@@ -213,6 +226,8 @@ public static class Operators
             long? end = e.EndTime == StreamEvent.InfinitySyncTime ? null : e.EndTime;
             output.Add(new EventDto(e.Kind.ToString(), e.StartTime, end, key, label));
         });
+        // A published stream sends nothing until it is connected, which must follow the subscription.
+        (query as IConnectableStreamable<Empty, T>)?.Connect();
         return output;
     }
 
