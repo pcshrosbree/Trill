@@ -75,6 +75,13 @@ namespace Microsoft.StreamProcessing
             }
 
             Initialize();
+
+            // The selector may pass on either input's payload objects.
+            if (this.Left.Properties.PayloadsBuiltFromColumns || this.Right.Properties.PayloadsBuiltFromColumns)
+            {
+                this.properties = this.properties.Clone();
+                this.properties.PayloadsBuiltFromColumns = true;
+            }
         }
 
         private static Type CreatePartitionedEquiJoinType()

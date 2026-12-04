@@ -25,6 +25,9 @@ namespace Microsoft.StreamProcessing
         private readonly Expression<Func<TLeft, TLeft, bool>> leftComparer;
         private readonly Func<TLeft, TLeft, bool> leftComparerEquals;
 
+        // True for a left input whose end edges need not match their start edges: see Extensions.LosesPayloadIdentity.
+        private readonly bool leftLosesIdentity;
+
         [DataMember]
         private FastDictionary2<TPartitionKey, Queue<LEntry>> leftQueue = new FastDictionary2<TPartitionKey, Queue<LEntry>>();
         [DataMember]
@@ -58,6 +61,7 @@ namespace Microsoft.StreamProcessing
 
             this.leftComparer = stream.LeftComparer.GetEqualsExpr();
             this.leftComparerEquals = this.leftComparer.Compile();
+            this.leftLosesIdentity = stream.Left.LosesPayloadIdentity();
 
             this.pool = MemoryManager.GetMemoryPool<TKey, TLeft>(stream.Properties.IsColumnar);
             this.pool.Get(out this.output);
@@ -380,9 +384,35 @@ namespace Microsoft.StreamProcessing
         {
             if (time > partition.currTime)
             {
+                if (partition.missedEnds.Count != 0) CheckMissedEnds(partition);
                 partition.currTime = time;
                 ReachTime(partition);
             }
+        }
+
+        // Each end edge in missedEnds may have ended any stored start edge that is not null and has its start time and key,
+        // or none (malformed input). A right row at that time ends such a start edge there; once the partition leaves the
+        // time, one still stored would stay open, so the output depends on which it was.
+        private void CheckMissedEnds(PartitionEntry partition)
+        {
+            var lem = partition.leftEdgeMap;
+            foreach (var missed in partition.missedEnds)
+            {
+                var edges = lem.Find(missed.Hash);
+                while (edges.Next(out int index))
+                {
+                    if (lem.Values[index].Start == missed.Start && this.keyComparerEquals(missed.Key, lem.Values[index].Key) && lem.Values[index].Payload != null)
+                        throw Extensions.PayloadIdentityLost("ClipEventDuration", typeof(TLeft));
+                }
+            }
+
+            partition.missedEnds.Clear();
+        }
+
+        protected override void BothInputsCompleted()
+        {
+            int iter = FastDictionary<TPartitionKey, PartitionEntry>.IteratorStart;
+            while (this.partitionData.Iterate(ref iter)) CheckMissedEnds(this.partitionData.entries[iter].value);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -430,6 +460,7 @@ namespace Microsoft.StreamProcessing
             else
             {
                 // Row is an end edge.
+                bool found = false;
                 var leftEvents = lem.Find(hash);
                 while (leftEvents.Next(out int index))
                 {
@@ -440,9 +471,12 @@ namespace Microsoft.StreamProcessing
 
                         // Remove from leftMap.
                         leftEvents.Remove();
+                        found = true;
                         break;
                     }
                 }
+
+                if (!found && this.leftLosesIdentity && payload != null) partition.missedEnds.Add(new MissedEnd { Start = end, Key = key, Hash = hash });
             }
         }
 
@@ -682,6 +716,17 @@ namespace Microsoft.StreamProcessing
                 => "[Start=" + this.Start + ", Key='" + this.Key + "', Payload='" + this.Payload + "]";
         }
 
+        [DataContract]
+        private struct MissedEnd
+        {
+            [DataMember]
+            public long Start;
+            [DataMember]
+            public TKey Key;
+            [DataMember]
+            public int Hash;
+        }
+
         public override bool LeftInputHasState
         {
             get
@@ -759,6 +804,10 @@ namespace Microsoft.StreamProcessing
             public long nextRightTime = long.MinValue;
             [DataMember]
             public long currTime = long.MinValue;
+
+            // The end edges at currTime that matched no start edge on an input that loses payload identity.
+            [DataMember]
+            public List<MissedEnd> missedEnds = new List<MissedEnd>();
 
             public bool IsClean() => this.leftIntervalMap.IsEmpty && this.leftEdgeMap.IsEmpty && this.leftEndPointHeap.IsEmpty;
         }

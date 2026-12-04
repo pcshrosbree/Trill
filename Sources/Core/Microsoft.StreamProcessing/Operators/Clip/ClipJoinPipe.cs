@@ -3,6 +3,7 @@
 // Licensed under the MIT License
 // *********************************************************************
 using System;
+using System.Collections.Generic;
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using System.Runtime.Serialization;
@@ -23,8 +24,15 @@ namespace Microsoft.StreamProcessing
         private readonly Expression<Func<TLeft, TLeft, bool>> leftComparer;
         private readonly Func<TLeft, TLeft, bool> leftComparerEquals;
 
+        // True for a left input whose end edges need not match their start edges: see Extensions.LosesPayloadIdentity.
+        private readonly bool leftLosesIdentity;
+
         [DataMember]
         private StreamMessage<TKey, TLeft> output;
+
+        // The end edges at currTime that matched no start edge on such an input: see CheckMissedEnds.
+        [DataMember]
+        private List<MissedEnd> missedEnds = new List<MissedEnd>();
 
         /// <summary>
         /// Stores intervals for active left events.
@@ -63,6 +71,7 @@ namespace Microsoft.StreamProcessing
 
             this.leftComparer = stream.LeftComparer.GetEqualsExpr();
             this.leftComparerEquals = this.leftComparer.Compile();
+            this.leftLosesIdentity = stream.Left.LosesPayloadIdentity();
 
             this.leftEndPointHeap = new RemovableEndPointHeap();
             this.pool = MemoryManager.GetMemoryPool<TKey, TLeft>(stream.Properties.IsColumnar);
@@ -229,6 +238,7 @@ namespace Microsoft.StreamProcessing
         {
             if (time != this.currTime)
             {
+                if (this.missedEnds.Count != 0) CheckMissedEnds();
                 this.currTime = time;
                 ReachTime();
             }
@@ -280,6 +290,7 @@ namespace Microsoft.StreamProcessing
             else
             {
                 // Row is an end edge.
+                bool found = false;
                 var leftEvents = this.leftEdgeMap.Find(hash);
                 while (leftEvents.Next(out int index))
                 {
@@ -290,11 +301,34 @@ namespace Microsoft.StreamProcessing
 
                         // Remove from leftMap.
                         leftEvents.Remove();
+                        found = true;
                         break;
                     }
                 }
+
+                if (!found && this.leftLosesIdentity && payload != null) this.missedEnds.Add(new MissedEnd { Start = end, Key = key, Hash = hash });
             }
         }
+
+        // Each end edge in missedEnds may have ended any stored start edge that is not null and has its start time and key,
+        // or none (malformed input). A right row at that time ends such a start edge there; once the query leaves the
+        // time, one still stored would stay open, so the output depends on which it was.
+        private void CheckMissedEnds()
+        {
+            foreach (var missed in this.missedEnds)
+            {
+                var edges = this.leftEdgeMap.Find(missed.Hash);
+                while (edges.Next(out int index))
+                {
+                    if (this.leftEdgeMap.Values[index].Start == missed.Start && this.keyComparerEquals(missed.Key, this.leftEdgeMap.Values[index].Key) && this.leftEdgeMap.Values[index].Payload != null)
+                        throw Extensions.PayloadIdentityLost("ClipEventDuration", typeof(TLeft));
+                }
+            }
+
+            this.missedEnds.Clear();
+        }
+
+        protected override void BothInputsCompleted() => CheckMissedEnds();
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void ProcessRightEvent(long start, long end, ref TKey key, int hash)
@@ -468,6 +502,17 @@ namespace Microsoft.StreamProcessing
 
             public override string ToString()
                 => "[Start=" + this.Start + ", Key='" + this.Key + "', Payload='" + this.Payload + "]";
+        }
+
+        [DataContract]
+        private struct MissedEnd
+        {
+            [DataMember]
+            public long Start;
+            [DataMember]
+            public TKey Key;
+            [DataMember]
+            public int Hash;
         }
     }
 }
