@@ -392,21 +392,28 @@ namespace Microsoft.StreamProcessing
 
         // Each end edge in missedEnds may have ended any stored start edge that is not null and has its start time and key,
         // or none (malformed input). A right row at that time ends such a start edge there; once the partition leaves the
-        // time, one still stored would stay open, so the output depends on which it was.
+        // time, one still stored would stay open, so the output depends on which it was. An end edge is recorded only if
+        // such a start edge is stored: none can come later, as its start time is before the end edge's time.
         private void CheckMissedEnds(PartitionEntry partition)
         {
-            var lem = partition.leftEdgeMap;
             foreach (var missed in partition.missedEnds)
             {
-                var edges = lem.Find(missed.Hash);
-                while (edges.Next(out int index))
-                {
-                    if (lem.Values[index].Start == missed.Start && this.keyComparerEquals(missed.Key, lem.Values[index].Key) && lem.Values[index].Payload != null)
-                        throw Extensions.PayloadIdentityLost("ClipEventDuration", typeof(TLeft));
-                }
+                if (HasStartEdge(partition.leftEdgeMap, missed.Start, missed.Key, missed.Hash)) throw Extensions.PayloadIdentityLost("ClipEventDuration", typeof(TLeft));
             }
 
             partition.missedEnds.Clear();
+        }
+
+        private bool HasStartEdge(FastMap<LeftEdge> lem, long start, TKey key, int hash)
+        {
+            var edges = lem.Find(hash);
+            while (edges.Next(out int index))
+            {
+                if (lem.Values[index].Start == start && this.keyComparerEquals(key, lem.Values[index].Key) && lem.Values[index].Payload != null)
+                    return true;
+            }
+
+            return false;
         }
 
         protected override void BothInputsCompleted()
@@ -476,7 +483,7 @@ namespace Microsoft.StreamProcessing
                     }
                 }
 
-                if (!found && this.leftLosesIdentity && payload != null) partition.missedEnds.Add(new MissedEnd { Start = end, Key = key, Hash = hash });
+                if (!found && this.leftLosesIdentity && payload != null && HasStartEdge(lem, end, key, hash)) partition.missedEnds.Add(new MissedEnd { Start = end, Key = key, Hash = hash });
             }
         }
 

@@ -306,26 +306,34 @@ namespace Microsoft.StreamProcessing
                     }
                 }
 
-                if (!found && this.leftLosesIdentity && payload != null) this.missedEnds.Add(new MissedEnd { Start = end, Key = key, Hash = hash });
+                if (!found && this.leftLosesIdentity && payload != null && HasStartEdge(end, key, hash)) this.missedEnds.Add(new MissedEnd { Start = end, Key = key, Hash = hash });
             }
         }
 
         // Each end edge in missedEnds may have ended any stored start edge that is not null and has its start time and key,
         // or none (malformed input). A right row at that time ends such a start edge there; once the query leaves the
-        // time, one still stored would stay open, so the output depends on which it was.
+        // time, one still stored would stay open, so the output depends on which it was. An end edge is recorded only if
+        // such a start edge is stored: none can come later, as its start time is before the end edge's time.
         private void CheckMissedEnds()
         {
             foreach (var missed in this.missedEnds)
             {
-                var edges = this.leftEdgeMap.Find(missed.Hash);
-                while (edges.Next(out int index))
-                {
-                    if (this.leftEdgeMap.Values[index].Start == missed.Start && this.keyComparerEquals(missed.Key, this.leftEdgeMap.Values[index].Key) && this.leftEdgeMap.Values[index].Payload != null)
-                        throw Extensions.PayloadIdentityLost("ClipEventDuration", typeof(TLeft));
-                }
+                if (HasStartEdge(missed.Start, missed.Key, missed.Hash)) throw Extensions.PayloadIdentityLost("ClipEventDuration", typeof(TLeft));
             }
 
             this.missedEnds.Clear();
+        }
+
+        private bool HasStartEdge(long start, TKey key, int hash)
+        {
+            var edges = this.leftEdgeMap.Find(hash);
+            while (edges.Next(out int index))
+            {
+                if (this.leftEdgeMap.Values[index].Start == start && this.keyComparerEquals(key, this.leftEdgeMap.Values[index].Key) && this.leftEdgeMap.Values[index].Payload != null)
+                    return true;
+            }
+
+            return false;
         }
 
         protected override void BothInputsCompleted() => CheckMissedEnds();

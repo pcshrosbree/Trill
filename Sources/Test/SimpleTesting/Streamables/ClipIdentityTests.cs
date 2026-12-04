@@ -3,10 +3,12 @@
 // Licensed under the MIT License
 // *********************************************************************
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
+using System.Reflection;
 using Microsoft.StreamProcessing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -94,6 +96,56 @@ namespace SimpleTesting
         internal static IStreamable<Empty, JoinRowOnlyPayload> RowOnlyStartAtZero() => new[] { StreamEvent.CreateStart(0, new JoinRowOnlyPayload { Value = 7 }) }.ToObservable().ToStreamable();
 
         internal static string ValuedText(JoinValuedPayload p) => p.Name + p.Value;
+
+        // The end edges a Clip pipe holds in its missedEnds lists (one list, or one for each partition).
+        internal static int MissedEnds(object pipe)
+        {
+            const BindingFlags Flags = BindingFlags.NonPublic | BindingFlags.Instance;
+            var list = pipe.GetType().GetField("missedEnds", Flags);
+            if (list != null) return ((ICollection)list.GetValue(pipe)).Count;
+            var data = pipe.GetType().GetField("partitionData", Flags) ?? throw new AssertFailedException(pipe.GetType().Name + " has no field missedEnds");
+            int count = 0;
+            foreach (var entry in (Array)data.FieldType.GetField("entries").GetValue(data.GetValue(pipe)))
+            {
+                var partition = entry.GetType().GetField("value").GetValue(entry);
+                if (partition == null) continue;
+                var partitionList = partition.GetType().GetField("missedEnds") ?? throw new AssertFailedException(pipe.GetType().Name + " has no field missedEnds");
+                count += ((ICollection)partitionList.GetValue(partition)).Count;
+            }
+
+            return count;
+        }
+    }
+
+    // Passes on its source's rows and keeps the observer it is subscribed with. For the left input of a binary
+    // operator, that observer's Parent is the operator's pipe.
+    internal sealed class ClipIdentityCapture<TKey, TPayload> : IStreamable<TKey, TPayload>
+    {
+        private readonly IStreamable<TKey, TPayload> source;
+        private IStreamObserver<TKey, TPayload> observer;
+
+        public ClipIdentityCapture(IStreamable<TKey, TPayload> source) => this.source = source;
+
+        public StreamProperties<TKey, TPayload> Properties => this.source.Properties;
+
+        public string ErrorMessages => this.source.ErrorMessages;
+
+        public IDisposable Subscribe(IStreamObserver<TKey, TPayload> observer)
+        {
+            this.observer = observer;
+            return this.source.Subscribe(observer);
+        }
+
+        public object Pipe()
+        {
+            for (var t = this.observer.GetType(); t != null; t = t.BaseType)
+            {
+                var parent = t.GetField("Parent", BindingFlags.NonPublic | BindingFlags.Instance);
+                if (parent != null) return parent.GetValue(this.observer);
+            }
+
+            throw new AssertFailedException("the observer has no Parent");
+        }
     }
 
     // ClipEventDuration on class payloads whose default comparer compares references (#197). Clip matches each left end
@@ -278,6 +330,37 @@ namespace SimpleTesting
                     .ClipEventDuration(JoinClassPayloadHelpers.IngressThatStops(StreamEvent.CreatePunctuation<int>(7))));
         }
 
+        // A zero-length row at 5 (sync time 5, other time 5), which Clip takes as an end edge whose start time is 5, comes
+        // before a1's start edge at 5. No start edge is stored when it misses, so Clip does not record it, and a1's later
+        // start edge does not make the query throw. Row mode does not match the row to a1 either.
+        [TestMethod, TestCategory("Gated")]
+        public void ClipOnAZeroLengthRowBeforeAStartEdgeAtItsTime()
+        {
+            var a = JoinClassPayloadHelpers.Plain("a", 1);
+            Gives("5+:a1, end 5-8:a1", () => ClipIdentityHelpers.Converted(new StreamEvent<JoinPayload>(5, 5, a), StreamEvent.CreateStart(5, a)).ClipEventDuration(ClipIdentityHelpers.PointAt(8)), JoinClassPayloadHelpers.PlainText);
+        }
+
+        // An end edge that matches no start edge, with no stored start edge it may have ended: Clip records nothing for
+        // it. The rows do not show that, so the test reads the pipe's list once the end edge is processed.
+        [TestMethod, TestCategory("Gated")]
+        public void ClipRecordsNoMissWithoutAStartEdge()
+        {
+            var left = new Subject<StreamEvent<JoinPayload>>();
+            var right = new Subject<StreamEvent<int>>();
+            var capture = new ClipIdentityCapture<Empty, JoinPayload>(left.ToStreamable().ColumnToRow());
+            using (capture.ClipEventDuration(right.ToStreamable()).ToStreamEventObservable().Subscribe(e => { }))
+            {
+                left.OnNext(StreamEvent.CreateEnd(7, 1, JoinClassPayloadHelpers.Plain("b", 2)));
+                left.OnNext(StreamEvent.CreatePunctuation<JoinPayload>(7));
+                right.OnNext(StreamEvent.CreatePunctuation<int>(7));
+                var pipe = capture.Pipe();
+                Assert.AreEqual(0, ((BinaryPipe<Empty, JoinPayload, int, JoinPayload>)pipe).CurrentlyBufferedLeftInputCount, "the end edge was not processed");
+                Assert.AreEqual(0, ClipIdentityHelpers.MissedEnds(pipe));
+                left.OnCompleted();
+                right.OnCompleted();
+            }
+        }
+
         private static IStreamable<Empty, JoinPayload> Joined()
             => JoinClassPayloadHelpers.Edges(JoinClassPayloadHelpers.Plain).SetProperty().PayloadEqualityComparer(ClipIdentityHelpers.Fields)
                 .Join(JoinClassPayloadHelpers.Seven(), (l, r) => l);
@@ -448,6 +531,34 @@ namespace SimpleTesting
             var a = JoinClassPayloadHelpers.Plain("a", 1);
             Throws("1+:a1, end 1-7:a1", JoinClassPayloadHelpers.IngressThatStops(StreamEvent.CreateStart(1, a), StreamEvent.CreateEnd(7, 1, a)).Partition(e => 1)
                 .ClipEventDuration(JoinClassPayloadHelpers.IngressThatStops(StreamEvent.CreatePunctuation<int>(7)).Partition(e => 1)));
+        }
+
+        // A zero-length row at 5 before a1's start edge at 5: Clip does not record it, and nothing throws.
+        [TestMethod, TestCategory("Gated")]
+        public void ClipOnAZeroLengthRowBeforeAStartEdgeAtItsTime()
+        {
+            var a = JoinClassPayloadHelpers.Plain("a", 1);
+            JoinPartitionedHelpers.Gives("5+:a1, end 5-8:a1", Partitioned(new StreamEvent<JoinPayload>(5, 5, a), StreamEvent.CreateStart(5, a)).ClipEventDuration(PointAt(8)), JoinClassPayloadHelpers.PlainText);
+        }
+
+        // An end edge with no stored start edge it may have ended: the partition's list stays empty.
+        [TestMethod, TestCategory("Gated")]
+        public void ClipRecordsNoMissWithoutAStartEdge()
+        {
+            var left = new Subject<StreamEvent<JoinPayload>>();
+            var right = new Subject<StreamEvent<int>>();
+            var capture = new ClipIdentityCapture<PartitionKey<int>, JoinPayload>(left.ToStreamable().Partition(e => 1));
+            using (capture.ClipEventDuration(right.ToStreamable().Partition(e => 1)).ToStreamEventObservable().Subscribe(e => { }))
+            {
+                left.OnNext(StreamEvent.CreateEnd(7, 1, JoinClassPayloadHelpers.Plain("b", 2)));
+                left.OnNext(StreamEvent.CreatePunctuation<JoinPayload>(7));
+                right.OnNext(StreamEvent.CreatePunctuation<int>(7));
+                var pipe = capture.Pipe();
+                Assert.AreEqual(0, ((BinaryPipe<PartitionKey<int>, JoinPayload, int, JoinPayload>)pipe).CurrentlyBufferedLeftInputCount, "the end edge was not processed");
+                Assert.AreEqual(0, ClipIdentityHelpers.MissedEnds(pipe));
+                left.OnCompleted();
+                right.OnCompleted();
+            }
         }
 
         private static IStreamable<PartitionKey<int>, T> Partitioned<T>(params StreamEvent<T>[] events) => events.ToObservable().ToStreamable().Partition(e => 1);
