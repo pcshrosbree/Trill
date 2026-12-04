@@ -8,7 +8,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
-using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.StreamProcessing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -941,62 +940,21 @@ namespace SimpleTesting
     // child process.
     public abstract class JoinClassPayloadSchedulerTestsBase
     {
-        // What a binary pipe throws when it finds its state still Processing after a throw. Until #199 is fixed, the
-        // other input's completion can bring it to the observer before the Join's exception.
-        private const string StaleState = "InvalidOperationException (Operation is not valid due to the current state of the object.)";
-
-        // How many of a test's ten children may give StaleState. On Windows CI 1 child of 120 did, so the one-sided
-        // 95% Clopper-Pearson upper bound on a child's chance is p = 0.0389. For X ~ Binomial(10, p), with the
-        // children taken as independent, P(X > 4) is 1 in 52,378 test runs and 1 in 3,274 CI runs of 16 test runs.
-        private const int MaxStale = 4;
-
         private readonly string mode;
 
         internal JoinClassPayloadSchedulerTestsBase(string mode) => this.mode = mode;
 
         [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void KeyedJoinOnEdgesReachesOnError()
-        {
-            var seen = SchedulerErrorChild.Start(this.mode, JoinClassPayloadSchedulerChild.KeyedJoin);
-            if (this.mode == "Row")
-            {
-                Assert.AreEqual(SchedulerErrorChild.Expect("OnCompleted, rows [" + JoinClassPayloadHelpers.JoinedEdges + "]"), seen);
-                return;
-            }
-
-            JoinsOrStale(seen, "OnError ");
-        }
+            => Assert.AreEqual(
+                SchedulerErrorChild.Expect(this.mode == "Row" ? "OnCompleted, rows [" + JoinClassPayloadHelpers.JoinedEdges + "]" : "OnError " + JoinClassPayloadSchedulerChild.JoinError + ", rows []"),
+                SchedulerErrorChild.Start(this.mode, JoinClassPayloadSchedulerChild.KeyedJoin));
 
         [TestMethod, TestCategory("Gated"), TestCategory("SchedulerChildProcess")]
         public void KeyedJoinOnEdgesReachesToEnumerable()
-        {
-            var seen = SchedulerErrorChild.Start(this.mode, JoinClassPayloadSchedulerChild.KeyedJoinEnumerable);
-            if (this.mode == "Row")
-            {
-                Assert.AreEqual(SchedulerErrorChild.Expect("rows [" + JoinClassPayloadHelpers.JoinedEdges + "]"), seen);
-                return;
-            }
-
-            JoinsOrStale(seen, "throws ");
-        }
-
-        // The columnar modes, until #199 is fixed: every child exits 0 with no rows and gives the Join's exception or
-        // exactly StaleState, and at most MaxStale of the children give StaleState.
-        private static void JoinsOrStale(string seen, string call)
-        {
-            int stale = 0;
-            foreach (var kind in seen.Split(" | "))
-            {
-                var child = Regex.Match(kind, @"^(\d+) of " + SchedulerErrorChild.Runs + @" exit 0: (.*), rows \[(.*)\]$");
-                Assert.IsTrue(child.Success, "a child did not exit 0 with an exception and its rows: " + seen);
-                Assert.AreEqual(string.Empty, child.Groups[3].Value, "a child gave rows: " + seen);
-                bool isStale = child.Groups[2].Value == call + StaleState;
-                Assert.IsTrue(isStale || child.Groups[2].Value == call + JoinClassPayloadSchedulerChild.JoinError, "a child gave another exception: " + seen);
-                if (isStale) stale += int.Parse(child.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
-            }
-
-            Assert.IsTrue(stale <= MaxStale, "more than " + MaxStale + " children gave the stale-state exception: " + seen);
-        }
+            => Assert.AreEqual(
+                SchedulerErrorChild.Expect(this.mode == "Row" ? "rows [" + JoinClassPayloadHelpers.JoinedEdges + "]" : "throws " + JoinClassPayloadSchedulerChild.JoinError + ", rows []"),
+                SchedulerErrorChild.Start(this.mode, JoinClassPayloadSchedulerChild.KeyedJoinEnumerable));
     }
 
     [TestClass]

@@ -9,6 +9,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Runtime.Serialization;
 using System.Threading;
 
@@ -69,6 +70,10 @@ namespace Microsoft.StreamProcessing
         [DataMember]
         private volatile ProcessState state = ProcessState.WaitingForAny;
 
+        // What a batch's processing, or the Free of a batch it finished, threw. Each later call that takes the lock to
+        // process throws it again instead of reading the state.
+        private ExceptionDispatchInfo fault;
+
         [DataContract]
         private enum ProcessState
         {
@@ -113,6 +118,31 @@ namespace Microsoft.StreamProcessing
             this.Right = right;
 
             this.binarySync = new object();
+        }
+
+        private static Exception FreeAll<TPayload>(ConcurrentQueue<StreamMessage<TKey, TPayload>> queue, Exception failure)
+        {
+            while (queue.TryDequeue(out var batch))
+            {
+                failure = FreeKeepingFirst(batch, failure);
+            }
+
+            return failure;
+        }
+
+        // Frees BATCH. If its Free throws, returns FAILURE when that is set, else the new exception.
+        private static Exception FreeKeepingFirst(StreamMessage batch, Exception failure)
+        {
+            try
+            {
+                batch.Free();
+            }
+            catch (Exception e)
+            {
+                failure ??= e;
+            }
+
+            return failure;
         }
 
         // Specializations of BinaryPipe override these methods. It is the responsibility of the BinaryPipe
@@ -183,6 +213,7 @@ namespace Microsoft.StreamProcessing
                 // This will not deadlock, since it we can only be waiting another thread further along in the
                 // query, and there cannot be cycles in the query.
                 Monitor.Enter(this.sync);
+                bool completed = false;
                 try
                 {
                     // Process any batches that were enqueued while another thread held the lock above.
@@ -190,20 +221,16 @@ namespace Microsoft.StreamProcessing
                     ProcessPendingBatches();
                     BothInputsCompleted();
                     base.OnCompleted();
+                    completed = true;
                 }
                 finally
                 {
                     try
                     {
-                        // Also when the calls above throw: a batch still queued goes back to its pool.
-                        while (this.leftQueue.TryDequeue(out var leftBatch))
-                        {
-                            leftBatch.Free();
-                        }
-                        while (this.rightQueue.TryDequeue(out var rightBatch))
-                        {
-                            rightBatch.Free();
-                        }
+                        // Also when the calls above throw: a batch still queued goes back to its pool. A Free that
+                        // throws then does not replace their exception.
+                        var failure = FreeQueuedBatches();
+                        if (completed && failure != null) ExceptionDispatchInfo.Throw(failure);
                     }
                     finally
                     {
@@ -232,10 +259,20 @@ namespace Microsoft.StreamProcessing
                 return;
             }
 
-            // Upon acquiring and releasing the lock, state should be one of WaitingFor*, not Processing, since if
-            // there is still processing to be done, we shouldn't release the lock.
+            bool leftInFlight = false;
+            bool rightInFlight = false;
+
+            // When a call returns normally, state is one of WaitingFor*, not Processing, since if there is still
+            // processing to be done, we shouldn't release the lock. After a throw it stays Processing, and later calls
+            // throw the recorded exception before they read it.
             try
             {
+                if (this.fault != null)
+                {
+                    FreeQueuedBatches();
+                    this.fault.Throw();
+                }
+
                 while (true)
                 {
                     bool process;
@@ -266,6 +303,8 @@ namespace Microsoft.StreamProcessing
                         bool rightBatchDone = false;
                         bool leftBatchFree = true;
                         bool rightBatchFree = true;
+                        leftInFlight = hasLeftBatch;
+                        rightInFlight = hasRightBatch;
 
                         if (hasLeftBatch && hasRightBatch)
                         {
@@ -287,15 +326,21 @@ namespace Microsoft.StreamProcessing
 
                         if (leftBatchDone)
                         {
+                            leftInFlight = false;
                             this.leftQueue.TryDequeue(out leftBatch);
-                            if (leftBatchFree) leftBatch.Free();
                         }
 
                         if (rightBatchDone)
                         {
+                            rightInFlight = false;
                             this.rightQueue.TryDequeue(out rightBatch);
-                            if (rightBatchFree) rightBatch.Free();
                         }
+
+                        // Both done batches leave their queues before either is freed, so a Free that throws does not
+                        // keep the other from its pool.
+                        var failure = leftBatchDone && leftBatchFree ? FreeKeepingFirst(leftBatch, null) : null;
+                        if (rightBatchDone && rightBatchFree) failure = FreeKeepingFirst(rightBatch, failure);
+                        if (failure != null) ExceptionDispatchInfo.Throw(failure);
 
                         if (!leftBatchDone && !rightBatchDone)
                         {
@@ -305,11 +350,25 @@ namespace Microsoft.StreamProcessing
                     }
                 }
             }
+            catch (Exception e) when (this.fault == null)
+            {
+                this.fault = ExceptionDispatchInfo.Capture(e);
+
+                // A batch being processed may have been passed on (a union passes on whole batches), so it leaves its
+                // queue without going back to its pool.
+                if (leftInFlight) this.leftQueue.TryDequeue(out _);
+                if (rightInFlight) this.rightQueue.TryDequeue(out _);
+                FreeQueuedBatches();
+                throw;
+            }
             finally
             {
                 Monitor.Exit(this.sync);
             }
         }
+
+        // Frees every queued batch. A batch whose Free throws is not tried again; the first such exception is returned.
+        private Exception FreeQueuedBatches() => FreeAll(this.rightQueue, FreeAll(this.leftQueue, null));
 
         /// <summary>
         /// Currently for internal use only - do not use directly.
