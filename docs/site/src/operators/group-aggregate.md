@@ -10,4 +10,6 @@ The output is the same as `GroupApply` with `Aggregate` on each group: `GroupApp
 
 In the diagram, `TumblingWindowLifetime(5)` puts the events at 1, 2 and 4 in `[5,10)` and those at 7 and 9 in `[10,15)`. In `[5,10)` group `a` has `a:1` and `a:3`, so its count is 2 and its sum 4, and group `b` has only `b:2`. In `[10,15)` each group has one event: `b:4` and `a:5`.
 
+> **Columnar mode differs on comparing the payload with itself:** within one evaluation, a lambda's argument is one object, so for a class payload `ReferenceEquals(e, e)` is `true` in C#, and row mode agrees. Columnar mode stores a class payload with fields as one column per field, and builds a new object from those columns at each use of `e`. So in columnar mode the comparison is `false`, and a key selector such as `e => ReferenceEquals(e, e) ? 1 : 0` returns `0` instead of `1`. Run such queries in row mode (`Config.ForceRowBasedExecution = true`) until this is fixed. (#111)
+
 **See also:** [GroupApply](group-apply.md), [Aggregate (several aggregates)](aggregate.md), [TumblingWindowLifetime](tumbling-window.md), [Count (tumbling window)](count.md)

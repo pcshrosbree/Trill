@@ -55,3 +55,4 @@
   - [SetProperties](operators/set-properties.md)
   - [SetProperty](operators/set-property.md)
 - [Row mode and the RowModeReporter hook](row-mode.md)
+- [Lambdas must not change their argument](lambdas.md)

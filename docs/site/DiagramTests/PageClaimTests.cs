@@ -2084,4 +2084,31 @@ public sealed class PageClaimTests
     public void SelectGenericMethodWithAnOverloadByMode() =>
         Assert.AreEqual("row: Interval[1,2)a:1 | columnar: Interval[1,2)a:0", ByMode(() => Operators.Collect(Operators.Ingress([I(1, 2, "a", 0)])
             .Select(e => new Ev { Key = e.Key, Value = Overloads.H<int>(e.Value) }))));
+
+    // a:1 at [1, 2). The Union keeps the next operator out of the ingress.
+    static IStreamable<Empty, Ev> OneEventApart() =>
+        Operators.Ingress([I(1, 2, "a", 1)]).Union(Array.Empty<StreamEvent<Ev>>().ToObservable().ToStreamable());
+
+    // group-aggregate.md, #111: a key selector that compares its class payload with itself. C# gives true, as row mode
+    // does; columnar mode builds a new payload object at each use of e and gets false. Reading a field agrees.
+    [TestMethod]
+    [DoNotParallelize]
+    public void GroupAggregateKeyComparingThePayloadWithItselfByMode()
+    {
+        Assert.AreEqual("row: Start[1,inf)1 End[1,2)1 | columnar: Start[1,inf)0 End[1,2)0", ByMode(() => Operators.Collect(OneEventApart()
+            .GroupAggregate(e => ReferenceEquals(e, e) ? 1 : 0, w => w.Count(), (g, c) => g.Key))));
+        Assert.AreEqual("row: Start[1,inf)1 End[1,2)1 | columnar: Start[1,inf)1 End[1,2)1", ByMode(() => Operators.Collect(OneEventApart()
+            .GroupAggregate(e => e.Value, w => w.Count(), (g, c) => g.Key))));
+    }
+
+    // aggregate.md, #111: the same comparison in an aggregate's selector.
+    [TestMethod]
+    [DoNotParallelize]
+    public void AggregateSelectorComparingThePayloadWithItselfByMode()
+    {
+        Assert.AreEqual("row: Start[1,inf)1 End[1,2)1 | columnar: Start[1,inf)0 End[1,2)0", ByMode(() => Operators.Collect(OneEventApart()
+            .Aggregate(w => w.Sum(e => ReferenceEquals(e, e) ? 1 : 0), w => w.Count(), (s, c) => s))));
+        Assert.AreEqual("row: Start[1,inf)1 End[1,2)1 | columnar: Start[1,inf)1 End[1,2)1", ByMode(() => Operators.Collect(OneEventApart()
+            .Aggregate(w => w.Sum(e => e.Value), w => w.Count(), (s, c) => s))));
+    }
 }
