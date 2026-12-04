@@ -148,7 +148,7 @@ namespace Microsoft.StreamProcessing
     public sealed class Process
     {
         private const int CheckpointVersionMajor = 2;
-        private const int CheckpointVersionMinor = 0;
+        private const int CheckpointVersionMinor = 1;
         private const int CheckpointVersionRevision = 0;
 
         private readonly object sentinel = new object();

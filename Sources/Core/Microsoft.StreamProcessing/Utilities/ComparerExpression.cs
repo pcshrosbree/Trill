@@ -25,6 +25,21 @@ namespace Microsoft.StreamProcessing
         Expression<Comparison<T>> GetCompareExpr();
     }
 
+    internal static class TupleTypes
+    {
+        internal static readonly string[] Members = { "Item1", "Item2", "Item3", "Item4", "Item5", "Item6", "Item7", "Rest" };
+
+        private static readonly Type[] Definitions =
+        {
+            typeof(ValueTuple<>), typeof(ValueTuple<,>), typeof(ValueTuple<,,>), typeof(ValueTuple<,,,>),
+            typeof(ValueTuple<,,,,>), typeof(ValueTuple<,,,,,>), typeof(ValueTuple<,,,,,,>), typeof(ValueTuple<,,,,,,,>),
+            typeof(Tuple<>), typeof(Tuple<,>), typeof(Tuple<,,>), typeof(Tuple<,,,>),
+            typeof(Tuple<,,,,>), typeof(Tuple<,,,,,>), typeof(Tuple<,,,,,,>), typeof(Tuple<,,,,,,,>),
+        };
+
+        internal static bool IsTuple(Type t) => t.GetTypeInfo().IsGenericType && Array.IndexOf(Definitions, t.GetGenericTypeDefinition()) >= 0;
+    }
+
     internal sealed class ComparerExpressionCache
     {
         private static readonly ConcurrentDictionary<Type, object> typeComparerCache = new ConcurrentDictionary<Type, object>();
@@ -41,7 +56,7 @@ namespace Microsoft.StreamProcessing
             typeComparerCache.TryAdd(typeof(long), new PrimitiveComparerExpression<long>((x, y) => x < y ? -1 : x == y ? 0 : 1));
             typeComparerCache.TryAdd(typeof(ulong), new PrimitiveComparerExpression<ulong>((x, y) => x < y ? -1 : x == y ? 0 : 1));
             typeComparerCache.TryAdd(typeof(decimal), new PrimitiveComparerExpression<decimal>((x, y) => x < y ? -1 : x == y ? 0 : 1));
-            typeComparerCache.TryAdd(typeof(string), new GenericComparableExpression<string>());
+            typeComparerCache.TryAdd(typeof(string), new OrdinalStringComparerExpression());
             typeComparerCache.TryAdd(typeof(TimeSpan), new GenericComparableExpression<TimeSpan>());
             typeComparerCache.TryAdd(typeof(DateTime), new GenericComparableExpression<DateTime>());
             typeComparerCache.TryAdd(typeof(DateTimeOffset), new GenericComparableExpression<DateTimeOffset>());
@@ -105,6 +120,14 @@ namespace Microsoft.StreamProcessing
                     {
                         var expr = ComparerExprForAnonymousType(type);
                         comparer = expr == null ? new GenericComparerExpression<T>() : new ComparerExpression<T>(expr);
+                        ComparerExpressionCache.Add(comparer);
+                        return comparer;
+                    }
+
+                    var tupleExpr = ComparerExprForTuple(typeof(T));
+                    if (tupleExpr != null)
+                    {
+                        comparer = new ComparerExpression<T>(tupleExpr);
                         ComparerExpressionCache.Add(comparer);
                         return comparer;
                     }
@@ -225,6 +248,75 @@ namespace Microsoft.StreamProcessing
             }
         }
         private static readonly Expression zero = Expression.Constant(0, typeof(int));
+        private static readonly Expression one = Expression.Constant(1, typeof(int));
+        private static readonly Expression minusOne = Expression.Constant(-1, typeof(int));
+
+        /// <summary>
+        /// For a ValueTuple or System.Tuple of 1 to 8 members, or a Nullable of such a ValueTuple, an expression that
+        /// compares member by member as for an anonymous type; null, and a Nullable without a value, sort first.
+        /// Otherwise null.
+        /// </summary>
+        private static Expression<Comparison<T>> ComparerExprForTuple(Type t)
+        {
+            var left = Expression.Parameter(t, "left");
+            var right = Expression.Parameter(t, "right");
+            var inner = Nullable.GetUnderlyingType(t);
+            Expression body;
+            try
+            {
+                if (inner != null)
+                {
+                    if (!TupleTypes.IsTuple(inner)) return null;
+                    var leftHas = Expression.Property(left, "HasValue");
+                    var rightHas = Expression.Property(right, "HasValue");
+                    var innerCompare = CompareTupleMembers(Expression.Property(left, "Value"), Expression.Property(right, "Value"));
+                    body = Expression.Condition(leftHas, Expression.Condition(rightHas, innerCompare, one), Expression.Condition(rightHas, minusOne, zero));
+                }
+                else
+                {
+                    if (!TupleTypes.IsTuple(t)) return null;
+                    body = CompareTupleMembers(left, right);
+                }
+            }
+            catch (TargetInvocationException)
+            {
+                // A member's default comparison could not be built: the tuple keeps the comparison it had before.
+                return null;
+            }
+            return Expression.Lambda<Comparison<T>>(body, left, right);
+        }
+
+        private static Expression CompareTupleMembers(Expression left, Expression right)
+        {
+            var isValueTuple = left.Type.GetTypeInfo().IsValueType;
+            var arity = left.Type.GetTypeInfo().GetGenericArguments().Length;
+            Expression body = zero;
+            for (int i = arity; i >= 1; i--)
+            {
+                var name = TupleTypes.Members[i - 1];
+                var l = isValueTuple ? Expression.Field(left, name) : Expression.Property(left, name);
+                var r = isValueTuple ? Expression.Field(right, name) : Expression.Property(right, name);
+                var compare = DefaultCompareExpr(l.Type).ReplaceParametersInBody(l, r);
+                if (!l.Type.GetTypeInfo().IsValueType && l.Type != typeof(string)) compare = NullsFirst(l, r, compare);
+                body = Expression.Condition(Expression.Equal(compare, zero), body, compare);
+            }
+            if (!isValueTuple) body = NullsFirst(left, right, body);
+            return body;
+        }
+
+        private static Expression NullsFirst(Expression left, Expression right, Expression compare)
+        {
+            var nullObject = Expression.Constant(null, typeof(object));
+            var leftIsNull = Expression.ReferenceEqual(Expression.Convert(left, typeof(object)), nullObject);
+            var rightIsNull = Expression.ReferenceEqual(Expression.Convert(right, typeof(object)), nullObject);
+            return Expression.Condition(leftIsNull, Expression.Condition(rightIsNull, zero, minusOne), Expression.Condition(rightIsNull, one, compare));
+        }
+
+        private static LambdaExpression DefaultCompareExpr(Type type)
+        {
+            var comparer = typeof(ComparerExpression<>).MakeGenericType(type).GetTypeInfo().GetProperty("Default").GetValue(null);
+            return (LambdaExpression)comparer.GetType().GetTypeInfo().GetMethod("GetCompareExpr").Invoke(comparer, null);
+        }
 
         // Given an expression e (of type int), returns:
         //   compare_expression_for_left.P_andright.P == 0 : e : compare_expression_for_left.P_andright.P;
@@ -260,6 +352,12 @@ namespace Microsoft.StreamProcessing
     internal sealed class GenericComparableExpression<T> : ComparerExpression<T> where T : IComparable<T>
     {
         public GenericComparableExpression() : base(compareExpr: (x, y) => x.CompareTo(y)) { }
+    }
+
+    // Not a PrimitiveComparerExpression: a sorted dictionary would then use Comparer<string>.Default, which is culture order.
+    internal sealed class OrdinalStringComparerExpression : ComparerExpression<string>
+    {
+        public OrdinalStringComparerExpression() : base(compareExpr: (x, y) => string.CompareOrdinal(x, y)) { }
     }
 
     internal sealed class ComparerExpressionForGenericIComparer<T> : ComparerExpression<T> where T : IComparer<T>

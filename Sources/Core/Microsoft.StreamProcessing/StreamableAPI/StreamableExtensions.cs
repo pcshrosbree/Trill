@@ -153,6 +153,8 @@ namespace Microsoft.StreamProcessing
         /// <summary>
         /// Sets a property whether or nor the stream is sorted per snapshot. If sorted, specifies the sort fields associated with the stream (entire payload by default)
         /// </summary>
+        /// <remarks>Sort fields are compared in Trill's default order, in which strings compare ordinally, by UTF-16 code unit. Sort string fields with
+        /// <see cref="System.StringComparer.Ordinal"/> before declaring them sorted.</remarks>
         public static IStreamable<TKey, TPayload> IsSnapshotSorted<TKey, TPayload, T>
             (this IPropertySetter<TKey, TPayload> source, bool isSnapshotSorted, Expression<Func<TPayload, T>> sortFieldsSelector, Guid? packingScheme = null)
             => new SetPropertyStreamable<TKey, TPayload>(source.GetStreamable(), e => e.ToSnapshotSorted(isSnapshotSorted, sortFieldsSelector, packingScheme));
@@ -756,6 +758,7 @@ namespace Microsoft.StreamProcessing
         /// <summary>
         /// Computes a time-sensitive minimum aggregate using snapshot semantics.
         /// </summary>
+        /// <remarks>Strings compare ordinally, by UTF-16 code unit, whatever the current culture. For culture order, pass a comparison such as <c>(x, y) =&gt; string.Compare(x, y, StringComparison.CurrentCulture)</c>.</remarks>
         public static IStreamable<TKey, T> Min<TKey, TPayload, T>(
             this IStreamable<TKey, TPayload> source,
             Expression<Func<TPayload, T>> selector)
@@ -801,6 +804,7 @@ namespace Microsoft.StreamProcessing
         /// <summary>
         /// Computes a time-sensitive maximum aggregate using snapshot semantics.
         /// </summary>
+        /// <remarks>Strings compare ordinally, by UTF-16 code unit, whatever the current culture. For culture order, pass a comparison such as <c>(x, y) =&gt; string.Compare(x, y, StringComparison.CurrentCulture)</c>.</remarks>
         public static IStreamable<TKey, T> Max<TKey, TPayload, T>(
             this IStreamable<TKey, TPayload> source,
             Expression<Func<TPayload, T>> selector)
@@ -864,7 +868,7 @@ namespace Microsoft.StreamProcessing
         /// </summary>
         /// <remarks>
         /// Events with equal ordering values share a rank, and the next rank skips, as SQL's RANK does. Every event
-        /// tied for the last place is kept, so the list can have more than <paramref name="k"/> items.
+        /// tied for the last place is kept, so the list can have more than <paramref name="k"/> items. Strings compare ordinally, by UTF-16 code unit, whatever the current culture. For culture order, pass a comparison such as <c>(x, y) =&gt; string.Compare(x, y, StringComparison.CurrentCulture)</c>.
         /// </remarks>
         /// <typeparam name="TKey">The grouping key type of the stream.</typeparam>
         /// <typeparam name="TPayload">The payload type of the stream.</typeparam>

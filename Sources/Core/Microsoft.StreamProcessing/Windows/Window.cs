@@ -83,6 +83,7 @@ namespace Microsoft.StreamProcessing
         /// <summary>
         /// Computes a time-sensitive minimum aggregate using snapshot semantics.
         /// </summary>
+        /// <remarks>Strings compare ordinally, by UTF-16 code unit, whatever the current culture. For culture order, pass a comparison such as <c>(x, y) =&gt; string.Compare(x, y, StringComparison.CurrentCulture)</c>.</remarks>
         public IAggregate<TSource, MinMaxState<TValue>, TValue> Min<TValue>(Expression<Func<TSource, TValue>> selector)
         {
             Invariant.IsNotNull(selector, nameof(selector));
@@ -123,6 +124,7 @@ namespace Microsoft.StreamProcessing
         /// <summary>
         /// Computes a time-sensitive maximum aggregate using snapshot semantics.
         /// </summary>
+        /// <remarks>Strings compare ordinally, by UTF-16 code unit, whatever the current culture. For culture order, pass a comparison such as <c>(x, y) =&gt; string.Compare(x, y, StringComparison.CurrentCulture)</c>.</remarks>
         public IAggregate<TSource, MinMaxState<TValue>, TValue> Max<TValue>(Expression<Func<TSource, TValue>> selector)
         {
             Invariant.IsNotNull(selector, nameof(selector));
@@ -165,7 +167,7 @@ namespace Microsoft.StreamProcessing
         /// </summary>
         /// <remarks>
         /// Events with equal ordering values share a rank, and the next rank skips, as SQL's RANK does. Every event
-        /// tied for the last place is kept, so the list can have more than <paramref name="k"/> items.
+        /// tied for the last place is kept, so the list can have more than <paramref name="k"/> items. Strings compare ordinally, by UTF-16 code unit, whatever the current culture. For culture order, pass a comparison such as <c>(x, y) =&gt; string.Compare(x, y, StringComparison.CurrentCulture)</c>.
         /// </remarks>
         /// <typeparam name="TOrderValue">The type of the ordering value.</typeparam>
         /// <param name="orderer">Selects the value that orders the events. It orders them; it does not group them.</param>
@@ -202,6 +204,23 @@ namespace Microsoft.StreamProcessing
             var orderComparer = comparer.TransformInput(orderer);
             var aggregate = new TopKAggregate<TSource>(k, orderComparer, this.Properties.QueryContainer);
             return aggregate.SkipNulls().ApplyFilter(this.Filter);
+        }
+
+        /// <summary>
+        /// Computes a time-sensitive top-k aggregate using snapshot semantics: the live events with the largest
+        /// ordering values according to <paramref name="comparer"/>, largest first, each with its rank.
+        /// </summary>
+        /// <typeparam name="TOrderValue">The type of the ordering value.</typeparam>
+        /// <param name="orderer">Selects the value that orders the events. It orders them; it does not group them.</param>
+        /// <param name="comparer">The comparison of ordering values.</param>
+        /// <param name="k">The number of places in the list.</param>
+        /// <returns>The aggregate, whose result is the ranked list.</returns>
+        public IAggregate<TSource, SortedMultiSet<TSource>, List<RankedEvent<TSource>>> TopK<TOrderValue>(Expression<Func<TSource, TOrderValue>> orderer, Expression<Comparison<TOrderValue>> comparer, int k)
+        {
+            Invariant.IsNotNull(orderer, nameof(orderer));
+            Invariant.IsNotNull(comparer, nameof(comparer));
+            Invariant.IsPositive(k, nameof(k));
+            return TopK(orderer, new ComparerExpression<TOrderValue>(comparer), k);
         }
 
         /// <summary>
