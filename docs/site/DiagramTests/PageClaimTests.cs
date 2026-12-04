@@ -429,7 +429,8 @@ public sealed class PageClaimTests
         Assert.AreEqual(parameter, e.ParamName);
     }
 
-    // stitch.md's note: "Stitch on its own refuses it too." Fails once columnar Stitch accepts Ev (#164).
+    // stitch.md's note: "`Stitch` throws ... when the payload is a class with fields and the default comparer", on its own
+    // as well as after the Chop. Fails once columnar Stitch accepts Ev (#164).
     [TestMethod]
     public void StitchAloneRefusesEvInColumnarMode()
     {
@@ -2110,5 +2111,218 @@ public sealed class PageClaimTests
             .Aggregate(w => w.Sum(e => ReferenceEquals(e, e) ? 1 : 0), w => w.Count(), (s, c) => s))));
         Assert.AreEqual("row: Start[1,inf)1 End[1,2)1 | columnar: Start[1,inf)1 End[1,2)1", ByMode(() => Operators.Collect(OneEventApart()
             .Aggregate(w => w.Sum(e => e.Value), w => w.Count(), (s, c) => s))));
+    }
+
+    // A comparer for Ev whose expressions only read its members, which columnar code accepts.
+    static readonly EqualityComparerExpression<Ev> EvByMembers = new((x, y) => x.Key == y.Key && x.Value == y.Value, x => x.Value);
+
+    static IStreamable<Empty, Ev> ByMembers(IStreamable<Empty, Ev> s) => s.SetProperty().PayloadEqualityComparer(EvByMembers);
+
+    static string Refuses(string op) =>
+        $"Type of payload, 'TrillDocs.Ev', to {op} does not have a valid equality operator for columnar mode.";
+
+    // Builds a query with row mode not forced, without subscribing, and returns "built" or the message of the
+    // InvalidOperationException that building it threw.
+    static string BuiltInColumnarMode(Func<object> build)
+    {
+        try
+        {
+            Config.ForceRowBasedExecution = false;
+            build();
+            return "built";
+        }
+        catch (InvalidOperationException e)
+        {
+            return e.Message;
+        }
+        finally
+        {
+            Config.ForceRowBasedExecution = true;
+        }
+    }
+
+    // Builds and runs a query with row mode not forced and returns each fallback that RowModeReporter reported, as
+    // "Reason Operator"; empty when every operator ran in columnar mode.
+    static string ColumnarFallbacks(Func<List<EventDto>> run)
+    {
+        var reports = new List<string>();
+        var saved = Config.RowModeReporter;
+        try
+        {
+            Config.ForceRowBasedExecution = false;
+            Config.RowModeReporter = r => { lock (reports) reports.Add($"{r.Reason} {r.Operator.GetType().Name}"); };
+            run();
+            return string.Join("; ", reports);
+        }
+        finally
+        {
+            Config.RowModeReporter = saved;
+            Config.ForceRowBasedExecution = true;
+        }
+    }
+
+    // chop.md and repetitive-hopping-window.md: in columnar mode Chop (Beat) refuses Ev, a class with fields and the
+    // default comparer, while the query is built. With a comparer that only reads members, the query builds and agrees
+    // with row mode, but Beat's columnar code does not compile, so Beat runs in row mode.
+    [TestMethod]
+    [DoNotParallelize]
+    public void ChopRefusesEvAndAMemberComparerAvoidsIt()
+    {
+        StringAssert.StartsWith(BuiltInColumnarMode(() => Operators.Ingress([I(1, 5)]).Chop(0, 2)), Refuses("Beat"));
+        Func<List<EventDto>> chop = () => Operators.Collect(ByMembers(Operators.Ingress([I(1, 5)])).Chop(0, 2));
+        const string chopped = "Interval[1,2)a:1 Interval[2,4)a:1 Interval[4,5)a:1";
+        Assert.AreEqual($"row: {chopped} | columnar: {chopped}", ByMode(chop));
+        Assert.AreEqual("CodeGenerationFailed BeatStreamable`2", ColumnarFallbacks(chop));
+        StringAssert.StartsWith(BuiltInColumnarMode(() => Operators.Ingress([I(1, 5)]).RepetitiveHoppingWindowLifetime(4, 2)), Refuses("Beat"));
+        Func<List<EventDto>> hop = () => Operators.Collect(ByMembers(Operators.Ingress([I(1, 5)])).RepetitiveHoppingWindowLifetime(4, 2));
+        const string hopped = "Interval[2,4)a:1 Interval[4,6)a:1";
+        Assert.AreEqual($"row: {hopped} | columnar: {hopped}", ByMode(hop));
+        Assert.AreEqual("CodeGenerationFailed BeatStreamable`2", ColumnarFallbacks(hop));
+    }
+
+    // stitch.md: Stitch refuses Ev in columnar mode while the query is built. With a comparer that only reads members,
+    // Stitch on its own runs in columnar mode, with no fallback, and both modes join the two pieces. (Ev's default
+    // comparer compares references, and these pieces are two objects, so row mode without the comparer keeps them
+    // apart.) In the page's query, Chop then Stitch, the comparer avoids the refusal, but the Chop's Beat runs in row mode.
+    [TestMethod]
+    [DoNotParallelize]
+    public void StitchRefusesEvAndAMemberComparerAvoidsIt()
+    {
+        Func<List<EventDto>> chopThenStitch = () => Operators.Collect(ByMembers(Operators.Ingress([I(1, 5)])).Chop(0, 3).Stitch());
+        Assert.AreEqual("row: Start[1,inf)a:1 End[1,5)a:1 | columnar: Start[1,inf)a:1 End[1,5)a:1", ByMode(chopThenStitch));
+        Assert.AreEqual("CodeGenerationFailed BeatStreamable`2", ColumnarFallbacks(chopThenStitch));
+        StringAssert.StartsWith(BuiltInColumnarMode(() => Operators.Ingress([I(1, 3), I(3, 5)]).Stitch()), Refuses("Stitch"));
+        Assert.AreEqual("row: Start[1,inf)a:1 Start[3,inf)a:1 End[1,3)a:1 End[3,5)a:1 | columnar: " + "throws InvalidOperationException: " + Refuses("Stitch"),
+            ByMode(() => Operators.Collect(Operators.Ingress([I(1, 3), I(3, 5)]).Stitch())));
+        Func<List<EventDto>> stitch = () => Operators.Collect(ByMembers(Operators.Ingress([I(1, 3), I(3, 5)])).Stitch());
+        Assert.AreEqual("row: Start[1,inf)a:1 End[1,5)a:1 | columnar: Start[1,inf)a:1 End[1,5)a:1", ByMode(stitch));
+        Assert.AreEqual("", ColumnarFallbacks(stitch));
+    }
+
+    // clip-event-duration.md, followed-by-immediate.md and followed-by-immediate-two-streams.md: Clip refuses Ev in
+    // columnar mode while the query is built, unless its left input holds only start edges, when it falls back to row
+    // mode instead (#41). With a comparer that only reads members on the left input, ClipEventDuration runs in columnar
+    // mode, with no fallback, and agrees with row mode. FollowedByImmediate, with the comparer on its input (on both
+    // inputs for two streams), builds and agrees with row mode. With the pages' result selectors, which contain a string
+    // literal, the join inside it runs in row mode (CodeGenerationFailed); with a key in place of the literal, or with
+    // l.Value * 10 + r.Value, the query runs columnar.
+    [TestMethod]
+    [DoNotParallelize]
+    public void ClipRefusesEvAndAMemberComparerAvoidsIt()
+    {
+        StringAssert.StartsWith(BuiltInColumnarMode(() =>
+            Operators.Ingress([I(1, 5)]).ClipEventDuration(Operators.Ingress([I(3, 4, "a", 2)]), l => l.Key, r => r.Key)), Refuses("Clip"));
+        Func<List<EventDto>> clip = () =>
+            Operators.Collect(ByMembers(Operators.Ingress([I(1, 5)])).ClipEventDuration(Operators.Ingress([I(3, 4, "a", 2)]), l => l.Key, r => r.Key));
+        const string clipped = "Start[1,inf)a:1 End[1,3)a:1";
+        Assert.AreEqual($"row: {clipped} | columnar: {clipped}", ByMode(clip));
+        Assert.AreEqual("", ColumnarFallbacks(clip));
+
+        Func<List<EventDto>> startEdges = () => Operators.Collect(Operators.Ingress([I(1, 5)]).AlterEventDuration(StreamEvent.InfinitySyncTime)
+            .ClipEventDuration(Operators.Ingress([I(3, 4, "a", 2)]), l => l.Key, r => r.Key));
+        Assert.AreEqual("built", BuiltInColumnarMode(startEdges));
+        StringAssert.StartsWith(ColumnarFallbacks(startEdges), "NotSupported ClipJoinStreamable`3");
+
+        StringAssert.StartsWith(BuiltInColumnarMode(() => AThenB(Operators.Ingress([Tick(1, "a", 1), Tick(3, "b", 3)]), 4)), Refuses("Clip"));
+        Func<List<EventDto>> one = () => Operators.Collect(AThenB(ByMembers(Operators.Ingress([Tick(1, "a", 1), Tick(3, "b", 3)])), 4));
+        const string matched = "Start[3,inf)b:1,3 End[3,4)b:1,3";
+        Assert.AreEqual($"row: {matched} | columnar: {matched}", ByMode(one));
+        Assert.AreEqual("CodeGenerationFailed EquiJoinStreamable`4; CodeGenerationFailed EquiJoinStreamable`4", ColumnarFallbacks(one));
+        // Control: the page's selector with second.Key in place of the literal "," keeps the same Out and the same boxing
+        // of the two ints, and runs columnar. Read, not traced: the join's code generation checks that the result selector
+        // is a closed expression (EquijoinTransformer.cs 107-110), and that check fails on any constant whose type is not
+        // primitive, as string is not (ExpressionExtensions.cs 188-192). A ToString() form would also run columnar, but it removes the
+        // boxing of the two ints as well, so it would differ from the page's selector in two ways.
+        Func<List<EventDto>> oneNoLiteral = () => Operators.Collect(ByMembers(Operators.Ingress([Tick(1, "a", 1), Tick(3, "b", 3)]))
+            .FollowedByImmediate(e => e.Key == "a", e => e.Key == "b", (first, second) => new Out(second.Key, first.Value + second.Key + second.Value), 4));
+        Assert.AreEqual("row: Start[3,inf)b:1b3 End[3,4)b:1b3 | columnar: Start[3,inf)b:1b3 End[3,4)b:1b3", ByMode(oneNoLiteral));
+        Assert.AreEqual("", ColumnarFallbacks(oneNoLiteral));
+        Func<List<EventDto>> oneInt = () => Operators.Collect(ByMembers(Operators.Ingress([Tick(1, "a", 1), Tick(3, "b", 3)]))
+            .FollowedByImmediate(e => e.Key == "a", e => e.Key == "b", (f, s) => f.Value * 10 + s.Value, 4));
+        Assert.AreEqual("row: Start[3,inf)13 End[3,4)13 | columnar: Start[3,inf)13 End[3,4)13", ByMode(oneInt));
+        Assert.AreEqual("", ColumnarFallbacks(oneInt));
+
+        StringAssert.StartsWith(BuiltInColumnarMode(() =>
+            LeftAThenRightA(Operators.Ingress([Tick(1, "a", 1)]), Operators.Ingress([Tick(3, "a", 3)]), 4)), Refuses("Clip"));
+        Func<List<EventDto>> two = () => Operators.Collect(
+            LeftAThenRightA(ByMembers(Operators.Ingress([Tick(1, "a", 1)])), ByMembers(Operators.Ingress([Tick(3, "a", 3)])), 4));
+        const string paired = "Start[3,inf)a:1+3 End[3,4)a:1+3";
+        Assert.AreEqual($"row: {paired} | columnar: {paired}", ByMode(two));
+        Assert.AreEqual("CodeGenerationFailed EquiJoinStreamable`4; CodeGenerationFailed EquiJoinStreamable`4", ColumnarFallbacks(two));
+        Func<List<EventDto>> twoNoLiteral = () => Operators.Collect(ByMembers(Operators.Ingress([Tick(1, "a", 1)]))
+            .FollowedByImmediate(ByMembers(Operators.Ingress([Tick(3, "a", 3)])), l => l.Key == "a", r => r.Key == "a", (l, r) => new Out(l.Key, l.Value + r.Key + r.Value), 4));
+        Assert.AreEqual("row: Start[3,inf)a:1a3 End[3,4)a:1a3 | columnar: Start[3,inf)a:1a3 End[3,4)a:1a3", ByMode(twoNoLiteral));
+        Assert.AreEqual("", ColumnarFallbacks(twoNoLiteral));
+        Func<List<EventDto>> twoInt = () => Operators.Collect(ByMembers(Operators.Ingress([Tick(1, "a", 1)]))
+            .FollowedByImmediate(ByMembers(Operators.Ingress([Tick(3, "a", 3)])), l => l.Key == "a", r => r.Key == "a", (l, r) => l.Value * 10 + r.Value, 4));
+        Assert.AreEqual("row: Start[3,inf)13 End[3,4)13 | columnar: Start[3,inf)13 End[3,4)13", ByMode(twoInt));
+        Assert.AreEqual("", ColumnarFallbacks(twoInt));
+        // Two streams need the comparer on both: on the left only, the query builds but the join falls back; on the
+        // right only, Clip refuses.
+        Func<List<EventDto>> leftOnlyInt = () => Operators.Collect(ByMembers(Operators.Ingress([Tick(1, "a", 1)]))
+            .FollowedByImmediate(Operators.Ingress([Tick(3, "a", 3)]), l => l.Key == "a", r => r.Key == "a", (l, r) => l.Value * 10 + r.Value, 4));
+        Assert.AreEqual("row: Start[3,inf)13 End[3,4)13 | columnar: Start[3,inf)13 End[3,4)13", ByMode(leftOnlyInt));
+        Assert.AreEqual("NotSupported EquiJoinStreamable`4; NotSupported EquiJoinStreamable`4", ColumnarFallbacks(leftOnlyInt));
+        StringAssert.StartsWith(BuiltInColumnarMode(() => Operators.Ingress([Tick(1, "a", 1)])
+            .FollowedByImmediate(ByMembers(Operators.Ingress([Tick(3, "a", 3)])), l => l.Key == "a", r => r.Key == "a", (l, r) => l.Value * 10 + r.Value, 4)),
+            Refuses("Clip"));
+    }
+
+    // extend-lifetime.md: with a negative amount, ExtendLifetime refuses Ev in columnar mode while the query is built.
+    // With a comparer that only reads members, the query builds and agrees with row mode, but ExtendLifetime's columnar
+    // code does not compile, so it runs in row mode. A positive amount does not refuse.
+    [TestMethod]
+    [DoNotParallelize]
+    public void ExtendLifetimeNegativeRefusesEvAndAMemberComparerAvoidsIt()
+    {
+        StringAssert.StartsWith(BuiltInColumnarMode(() => Operators.Ingress([I(1, 5)]).ExtendLifetime(-1)), Refuses("ExtendLifetime"));
+        Func<List<EventDto>> shorten = () => Operators.Collect(ByMembers(Operators.Ingress([I(1, 5)])).ExtendLifetime(-1));
+        Assert.AreEqual("row: Interval[1,4)a:1 | columnar: Interval[1,4)a:1", ByMode(shorten));
+        Assert.AreEqual("CodeGenerationFailed ExtendLifetimeStreamable`2", ColumnarFallbacks(shorten));
+        Assert.AreEqual("built", BuiltInColumnarMode(() => Operators.Ingress([I(1, 5)]).ExtendLifetime(1)));
+    }
+
+    // group-apply.md, #111: a key selector that compares its class payload with itself. Reading a field agrees.
+    [TestMethod]
+    [DoNotParallelize]
+    public void GroupApplyKeyComparingThePayloadWithItselfByMode()
+    {
+        Assert.AreEqual("row: Start[1,inf)1 End[1,2)1 | columnar: Start[1,inf)0 End[1,2)0", ByMode(() => Operators.Collect(OneEventApart()
+            .GroupApply(e => ReferenceEquals(e, e) ? 1 : 0, g => g.Count(), (k, c) => k.Key))));
+        Assert.AreEqual("row: Start[1,inf)1 End[1,2)1 | columnar: Start[1,inf)1 End[1,2)1", ByMode(() => Operators.Collect(OneEventApart()
+            .GroupApply(e => e.Value, g => g.Count(), (k, c) => k.Key))));
+    }
+
+    // select-many.md, #111: a selector whose count compares its class payload with itself. Reading a field agrees.
+    [TestMethod]
+    [DoNotParallelize]
+    public void SelectManyComparingThePayloadWithItselfByMode()
+    {
+        Assert.AreEqual("row: Interval[1,2)7 Interval[1,2)7 | columnar: Interval[1,2)7", ByMode(() => Operators.Collect(OneEventApart()
+            .SelectMany(e => Enumerable.Repeat(7, ReferenceEquals(e, e) ? 2 : 1)))));
+        Assert.AreEqual("row: Interval[1,2)7 Interval[1,2)7 | columnar: Interval[1,2)7 Interval[1,2)7", ByMode(() => Operators.Collect(OneEventApart()
+            .SelectMany(e => Enumerable.Repeat(7, e.Value == 1 ? 2 : 1)))));
+    }
+
+    // detect.md and define-pattern.md, #111: a step's condition, a step's aggregator and a multi-element step's
+    // accumulator that compare the class payload with itself. Each has a control that reads a field.
+    [TestMethod]
+    [DoNotParallelize]
+    public void DetectComparingThePayloadWithItselfByMode()
+    {
+        Assert.AreEqual("row: Interval[1,11)1 | columnar: ", ByMode(() => Operators.Collect(OneEventApart()
+            .Detect(0, p => p.SingleElement(e => ReferenceEquals(e, e), (e, r) => 1), maxDuration: 10))));
+        Assert.AreEqual("row: Interval[1,11)1 | columnar: Interval[1,11)1", ByMode(() => Operators.Collect(OneEventApart()
+            .Detect(0, p => p.SingleElement(e => e.Value == 1, (e, r) => 1), maxDuration: 10))));
+        Assert.AreEqual("row: Interval[1,11)1 | columnar: Interval[1,11)2", ByMode(() => Operators.Collect(OneEventApart()
+            .Detect(0, p => p.SingleElement(e => true, (e, r) => ReferenceEquals(e, e) ? 1 : 2), maxDuration: 10))));
+        Assert.AreEqual("row: Interval[1,11)1 | columnar: Interval[1,11)1", ByMode(() => Operators.Collect(OneEventApart()
+            .Detect(0, p => p.SingleElement(e => true, (e, r) => e.Value), maxDuration: 10))));
+        Assert.AreEqual("row: Interval[1,11)1 | columnar: Interval[1,11)10", ByMode(() => Operators.Collect(OneEventApart()
+            .Detect(0, 0, p => p.MultiElement((t, r) => 0, (t, e, r, acc) => acc + (ReferenceEquals(e, e) ? 1 : 10), null,
+                (t, acc, r) => true, (t, acc, r) => acc, null), 10))));
+        Assert.AreEqual("row: Interval[1,11)1 | columnar: Interval[1,11)1", ByMode(() => Operators.Collect(OneEventApart()
+            .Detect(0, 0, p => p.MultiElement((t, r) => 0, (t, e, r, acc) => acc + e.Value, null,
+                (t, acc, r) => true, (t, acc, r) => acc, null), 10))));
     }
 }
