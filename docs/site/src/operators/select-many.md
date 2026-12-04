@@ -10,4 +10,6 @@ In the diagram, each event becomes as many events as its value: `a:1` gives one,
 
 An overload takes `(start, payload)`, as [Select (with start time)](select-start-time.md) does. [SelectManyByKey](select-many-by-key.md) also passes the stream's key, as [SelectByKey](select-by-key.md) does.
 
+> **Columnar mode differs on a null payload:** in row mode, a selector that reads a field or property of a null payload, such as `e.Value`, throws `NullReferenceException`. In columnar mode it may instead read a value from that member's column, and return events for the null payload with no error. Check for null in the selector, and return an empty sequence for a null payload: `e == null ? Enumerable.Empty<int>() : Enumerable.Repeat(e.Value, 1)`. A selector that calls a method on a null payload throws in both modes. (#179)
+
 **See also:** [Select](select.md), [Where](where.md), [SelectByKey](select-by-key.md), [SelectManyByKey](select-many-by-key.md)

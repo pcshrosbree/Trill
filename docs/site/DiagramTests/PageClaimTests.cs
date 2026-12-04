@@ -1713,6 +1713,20 @@ public sealed class PageClaimTests
         Assert.AreEqual($"row: {NullThrows} | columnar: {NullThrows}",
             ByMode(() => Operators.Collect(WithANullPayload().Where(e => e.ToString().Length > 0))));
 
+    // select-many.md: the same member read in a SelectMany selector reads the column in columnar mode (#179); a null
+    // check gives the same events in both modes, and a method call throws in both.
+    [TestMethod]
+    [DoNotParallelize]
+    public void SelectManyMemberReadOnANullPayloadByMode()
+    {
+        Assert.AreEqual($"row: {NullThrows} | columnar: Interval[1,2)1 Interval[2,3)0 Interval[3,4)2",
+            ByMode(() => Operators.Collect(WithANullPayload().SelectMany(e => Enumerable.Repeat(e.Value, 1)))));
+        Assert.AreEqual("row: Interval[1,2)1 Interval[3,4)2 | columnar: Interval[1,2)1 Interval[3,4)2",
+            ByMode(() => Operators.Collect(WithANullPayload().SelectMany(e => e == null ? Enumerable.Empty<int>() : Enumerable.Repeat(e.Value, 1)))));
+        Assert.AreEqual($"row: {NullThrows} | columnar: {NullThrows}",
+            ByMode(() => Operators.Collect(WithANullPayload().SelectMany(e => Enumerable.Repeat(e.ToString().Length, 1)))));
+    }
+
     static IStreamable<Empty, T> One<T>(StreamEvent<T> e) => new[] { e }.ToObservable().ToStreamable();
 
     // a:1 over [1,7) and b:2 over [4,9), as start and end edges; each end edge carries its start edge's object.
