@@ -213,6 +213,18 @@ public sealed class Reading
 }
 
 /// <summary>
+/// where.md's note on #156: a generic method and a non-generic overload with the same name. H&lt;int&gt;(0) is 1 and
+/// H(0) is 0, so a predicate that calls H&lt;int&gt; keeps different values if the overload is called instead. Public,
+/// so that columnar code generation can name it.
+/// </summary>
+public static class Overloads
+{
+    public static int H<T>(T x) => x.GetHashCode() + 1;
+
+    public static int H(int x) => x;
+}
+
+/// <summary>
 /// Pages say things beyond their own diagram: what a drag will do, how other
 /// parameters behave, what a substitute does. Each such claim is pinned here,
 /// comparing the complete output events (kind, lifetime, key and label).
@@ -1863,7 +1875,7 @@ public sealed class PageClaimTests
     }
 
     // cache.md: "A punctuation is a row too, so on a stream with punctuations, Cache(limit) can store fewer than limit
-    // events." A punctuation after a:1 ends its batch, so Cache(2) keeps a:1 and no other event.
+    // events (#210)." A punctuation after a:1 ends its batch, so Cache(2) keeps a:1 and no other event.
     [TestMethod]
     [DoNotParallelize]
     public void CacheLimitCountsAPunctuation() =>
@@ -2039,4 +2051,37 @@ public sealed class PageClaimTests
         Assert.AreSame(comparer, input.SetProperty().PayloadEqualityComparer(comparer).Properties.PayloadEqualityComparer);
         Assert.AreEqual(all, Show(Run(s => s.SetProperty().PayloadEqualityComparer(comparer), Left())));
     }
+
+    // select.md, #155: checked arithmetic in a selector. Row mode throws OverflowException; columnar mode drops the
+    // check and the sum wraps.
+    [TestMethod]
+    [DoNotParallelize]
+    public void SelectCheckedArithmeticByMode() =>
+        Assert.AreEqual($"row: {Overflow} | columnar: Interval[1,2)a:-2147483648", ByMode(() => Operators.Collect(Operators.Ingress([I(1, 2, "a", 1)])
+            .Select(e => new Ev { Key = e.Key, Value = checked(e.Value + int.MaxValue) }))));
+
+    // where.md, #155: a checked cast in a predicate. 40000 does not fit a short: row mode throws OverflowException;
+    // columnar mode drops the cast and compares the int.
+    [TestMethod]
+    [DoNotParallelize]
+    public void WhereCheckedCastByMode() =>
+        Assert.AreEqual($"row: {Overflow} | columnar: ", ByMode(() => Operators.Collect(Operators.Ingress([I(1, 2, "a", 5), I(3, 4, "b", 40000)])
+            .Where(e => checked((short)e.Value) == -25536))));
+
+    const string Overflow = "throws OverflowException: Arithmetic operation resulted in an overflow.";
+
+    // where.md, #156: a predicate that calls a generic method with an explicit type argument, when a non-generic
+    // overload has the same name. Row mode calls H<int> and keeps 0; columnar mode calls H(int) and keeps 1.
+    [TestMethod]
+    [DoNotParallelize]
+    public void WhereGenericMethodWithAnOverloadByMode() =>
+        Assert.AreEqual("row: Interval[1,2)a:0 | columnar: Interval[3,4)b:1", ByMode(() => Operators.Collect(Operators.Ingress([I(1, 2, "a", 0), I(3, 4, "b", 1), I(5, 6, "a", 2)])
+            .Where(e => Overloads.H<int>(e.Value) == 1))));
+
+    // select.md, #156: the same call in a selector. Row mode gives H<int>(0) = 1; columnar mode calls H(int) and gives 0.
+    [TestMethod]
+    [DoNotParallelize]
+    public void SelectGenericMethodWithAnOverloadByMode() =>
+        Assert.AreEqual("row: Interval[1,2)a:1 | columnar: Interval[1,2)a:0", ByMode(() => Operators.Collect(Operators.Ingress([I(1, 2, "a", 0)])
+            .Select(e => new Ev { Key = e.Key, Value = Overloads.H<int>(e.Value) }))));
 }

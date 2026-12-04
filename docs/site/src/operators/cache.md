@@ -6,7 +6,7 @@ Runs a query once, stores its events, and replays them to every subscriber.
 
 `Cache()` subscribes to the stream when it is called, and returns only when the stream completes. It returns a `StreamCache`, which is itself a stream: each subscription to it replays the stored events, without running the query again. A stream that does not complete keeps the call waiting.
 
-`Cache(limit)` stops storing once it has `limit` rows of the stream's batches, and drops the rest. A punctuation is a row too, so on a stream with punctuations, `Cache(limit)` can store fewer than `limit` events. The default, 0, stores them all. In the diagram (limit 2), the cache keeps `a:1` and `b:2` and drops `a:3`.
+`Cache(limit)` stops storing once it has `limit` rows of the stream's batches, and drops the rest. A punctuation is a row too, so on a stream with punctuations, `Cache(limit)` can store fewer than `limit` events (#210). The default, 0, stores them all. In the diagram (limit 2), the cache keeps `a:1` and `b:2` and drops `a:3`.
 
 Two more options:
 
