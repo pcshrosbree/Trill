@@ -303,10 +303,10 @@ namespace Microsoft.StreamProcessing
         }
 
         /// <summary>
-        /// Determines if <paramref name="type"/> is just a struct that has nothing
-        /// but public fields, i.e., a true "record". It may have an override for
-        /// ToString, but not overrides for GetHashCode or Equals. It also may not have
-        /// any properties at all.
+        /// Determines if <paramref name="type"/> is just a struct of fields, public or not,
+        /// compared and hashed by each of its instance fields. It may have an override for
+        /// ToString, but not overrides for GetHashCode or Equals. It also may not have any
+        /// public properties at all, and generated code must be able to read each field.
         /// </summary>
         private static bool IsSimpleStruct(TypeInfo type)
             => type.IsValueType
@@ -315,7 +315,18 @@ namespace Microsoft.StreamProcessing
             && type.GetMethod("GetHashCode").DeclaringType == typeof(ValueType)
             && type.GetMethod("Equals").DeclaringType == typeof(ValueType)
             && type.GetProperties().Length == 0
-            && type.GetFields().All(f => f.IsPublic);
+            && type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).All(f => CanReadField(type, f));
+
+        // Generated C# names each field and compares it by its own type's comparer, so the field needs a name C# can
+        // write (not an auto-property's backing field, a captured primary-constructor parameter or a keyword), a type
+        // that can be a generic argument (not a pointer), no fixed-size buffer, which would be read only in part, and,
+        // in a System.Private.CoreLib struct, to be public, since generated code cannot waive CoreLib's access checks.
+        private static bool CanReadField(TypeInfo type, FieldInfo field)
+            => Microsoft.CodeAnalysis.CSharp.SyntaxFacts.IsValidIdentifier(field.Name)
+            && Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(field.Name) == Microsoft.CodeAnalysis.CSharp.SyntaxKind.None
+            && !field.FieldType.IsPointer && !field.FieldType.IsFunctionPointer && !field.FieldType.IsByRef
+            && !field.IsDefined(typeof(System.Runtime.CompilerServices.FixedBufferAttribute))
+            && (field.IsPublic || type.Assembly != typeof(object).Assembly);
 
         private static bool Recursive(TypeInfo type)
         {
@@ -325,7 +336,7 @@ namespace Microsoft.StreamProcessing
 
         private static bool RecursiveHelper(TypeInfo type, HashSet<TypeInfo> hashSet)
         {
-            var fields = type.GetFields(BindingFlags.Public | BindingFlags.Instance);
+            var fields = type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             foreach (var field in fields)
             {
                 var t = field.FieldType.GetTypeInfo();
@@ -394,7 +405,7 @@ namespace Microsoft.StreamProcessing
 
         private static Tuple<Expression<Func<T, T, bool>>, Expression<Func<T, int>>> ExpressionsForTypeByFields(Type t)
         {
-            var fields = t.GetTypeInfo().GetFields(BindingFlags.Public | BindingFlags.Instance);
+            var fields = t.GetTypeInfo().GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
             var left = Expression.Parameter(t, "left");
             var right = Expression.Parameter(t, "right");
             var a = Expression.Parameter(t, "a");
@@ -408,7 +419,7 @@ namespace Microsoft.StreamProcessing
                     // a => 0
                     Expression.Lambda(Expression.Constant(0, typeof(int)), a) as Expression<Func<T, int>>);
             }
-            var clauses = fields.Select(f => MakeEqualityAndHashCodeExpressions(left, right, a, f.FieldType, f.Name));
+            var clauses = fields.Select(f => MakeEqualityAndHashCodeExpressions(f.FieldType, Expression.Field(left, f), Expression.Field(right, f), Expression.Field(a, f)));
             var equalsClauses = clauses.Select(c => c.Item1);
             var equalsLambdaBody = equalsClauses.Aggregate((e1, e2) => Expression.AndAlso(e1, e2));
             var hashCodeClauses = clauses.Select(c => c.Item2);
@@ -419,6 +430,9 @@ namespace Microsoft.StreamProcessing
         }
 
         private static Tuple<Expression, Expression> MakeEqualityAndHashCodeExpressions(ParameterExpression left, ParameterExpression right, ParameterExpression a, Type pType, string pName)
+            => MakeEqualityAndHashCodeExpressions(pType, Expression.PropertyOrField(left, pName), Expression.PropertyOrField(right, pName), Expression.PropertyOrField(a, pName));
+
+        private static Tuple<Expression, Expression> MakeEqualityAndHashCodeExpressions(Type pType, Expression leftMember, Expression rightMember, Expression member)
         {
             var equalityComparerTypeForPropertyType = typeof(EqualityComparerExpression<>).MakeGenericType(pType);
             var equalityComparerDefaultProperty = equalityComparerTypeForPropertyType.GetTypeInfo().GetProperty("Default");
@@ -429,8 +443,8 @@ namespace Microsoft.StreamProcessing
                 .GetMethod("GetEqualsExpr").Invoke(equalityComparerExpressionObject, null);
             var hashCodeExpression = (LambdaExpression)equalityComparerExpressionObjectType.GetTypeInfo()
                 .GetMethod("GetGetHashCodeExpr").Invoke(equalityComparerExpressionObject, null);
-            var inlinedEqualityExpression = equalityComparerExpression.ReplaceParametersInBody(Expression.PropertyOrField(left, pName), Expression.PropertyOrField(right, pName));
-            var inlinedHashCodeExpression = hashCodeExpression.ReplaceParametersInBody(Expression.PropertyOrField(a, pName));
+            var inlinedEqualityExpression = equalityComparerExpression.ReplaceParametersInBody(leftMember, rightMember);
+            var inlinedHashCodeExpression = hashCodeExpression.ReplaceParametersInBody(member);
             return Tuple.Create(inlinedEqualityExpression, inlinedHashCodeExpression);
         }
 
