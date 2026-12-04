@@ -318,6 +318,11 @@ namespace Microsoft.StreamProcessing
         /// <summary>
         /// Change the scheduler used to run Trill using multiple cores.
         /// </summary>
+        /// <remarks>
+        /// Assigning a new scheduler does not stop the one it replaces. Call <see cref="StreamScheduler.Stop"/> on a
+        /// scheduler from <see cref="StreamScheduler.OwnedThreads"/> before replacing it, and before the program exits,
+        /// or its threads keep the process alive.
+        /// </remarks>
         public static StreamScheduler StreamScheduler
         {
             get => streamScheduler;

@@ -2325,4 +2325,39 @@ public sealed class PageClaimTests
             .Detect(0, 0, p => p.MultiElement((t, r) => 0, (t, e, r, acc) => acc + e.Value, null,
                 (t, acc, r) => true, (t, acc, r) => acc, null), 10))));
     }
+
+    // scheduler.md: OwnedThreads(n) starts n foreground threads as soon as it is called, before any query; assigning a
+    // new Config.StreamScheduler does not stop them; Stop() ends them and waits for them. The threads are read through
+    // the scheduler's internal fields.
+    [TestMethod]
+    [DoNotParallelize]
+    public void OwnedThreadsStartsForegroundThreadsThatOnlyStopEnds()
+    {
+        var saved = Config.StreamScheduler;
+        var scheduler = StreamScheduler.OwnedThreads(2);
+        try
+        {
+            var threads = OwnedThreadsOf(scheduler);
+            Assert.AreEqual(2, threads.Count);
+            Assert.IsTrue(threads.All(t => t.IsAlive && !t.IsBackground));
+            Config.StreamScheduler = scheduler;
+            Config.StreamScheduler = StreamScheduler.Null();
+            Assert.IsTrue(threads.All(t => t.IsAlive));
+            scheduler.Stop();
+            Assert.IsTrue(threads.All(t => !t.IsAlive));
+        }
+        finally
+        {
+            scheduler.Stop();
+            Config.StreamScheduler = saved;
+        }
+    }
+
+    static List<System.Threading.Thread> OwnedThreadsOf(StreamScheduler scheduler)
+    {
+        const System.Reflection.BindingFlags Inner = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var owned = typeof(StreamScheduler).GetField("scheduler", Inner).GetValue(scheduler);
+        var units = (System.Collections.IDictionary)owned.GetType().GetField("activeThreads", Inner).GetValue(owned);
+        return units.Values.Cast<object>().Select(u => (System.Threading.Thread)u.GetType().GetField("thread", Inner).GetValue(u)).ToList();
+    }
 }

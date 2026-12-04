@@ -25,6 +25,10 @@ namespace Microsoft.StreamProcessing
         /// <summary>
         /// Trill creates and owns the specified number of threads for scheduling the processing.
         /// </summary>
+        /// <remarks>
+        /// The threads start when this method is called. They are foreground threads, so they keep the process alive
+        /// until <see cref="Stop"/> is called: call it before the program exits.
+        /// </remarks>
         /// <param name="numCores"></param>
         /// <param name="affinitizeThreads"></param>
         /// <returns></returns>
@@ -44,7 +48,8 @@ namespace Microsoft.StreamProcessing
         }
 
         /// <summary>
-        /// Stop the scheduler.
+        /// Stop the scheduler: end its threads and wait for them to finish. A scheduler from
+        /// <see cref="OwnedThreads"/> keeps the process alive until this is called.
         /// </summary>
         public void Stop()
         {
