@@ -6,6 +6,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.Contracts;
+using System.Globalization;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -321,12 +322,50 @@ namespace Microsoft.StreamProcessing
         // write (not an auto-property's backing field, a captured primary-constructor parameter or a keyword), a type
         // that can be a generic argument (not a pointer), no fixed-size buffer, which would be read only in part, and,
         // in a System.Private.CoreLib struct, to be public, since generated code cannot waive CoreLib's access checks.
+        // The name checks use no compiler assembly: row mode, which generates no code, must not need one.
         private static bool CanReadField(TypeInfo type, FieldInfo field)
-            => Microsoft.CodeAnalysis.CSharp.SyntaxFacts.IsValidIdentifier(field.Name)
-            && Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(field.Name) == Microsoft.CodeAnalysis.CSharp.SyntaxKind.None
+            => IsIdentifier(field.Name)
+            && !IsReservedKeyword(field.Name)
             && !field.FieldType.IsPointer && !field.FieldType.IsFunctionPointer && !field.FieldType.IsByRef
             && !field.IsDefined(typeof(System.Runtime.CompilerServices.FixedBufferAttribute))
             && (field.IsPublic || type.Assembly != typeof(object).Assembly);
+
+        // An identifier by the C# grammar (ECMA-334, 6.4.3): a letter or an underscore, then letters, decimal digits,
+        // connectors and combining marks, each by its Unicode category. Each UTF-16 unit is classed alone, as the
+        // compiler classes it. A metadata name carries no @ prefix and no Unicode escape. A format character, which the
+        // grammar allows, is refused: the compiler drops it from the name it reads, so generated code would name a
+        // different field.
+        private static bool IsIdentifier(string name)
+            => !string.IsNullOrEmpty(name)
+            && (name[0] == '_' || IsLetter(name[0]))
+            && name.Skip(1).All(c => IsLetter(c) || CharUnicodeInfo.GetUnicodeCategory(c) is UnicodeCategory.DecimalDigitNumber
+                or UnicodeCategory.ConnectorPunctuation or UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark);
+
+        private static bool IsLetter(char c)
+            => CharUnicodeInfo.GetUnicodeCategory(c) is UnicodeCategory.UppercaseLetter or UnicodeCategory.LowercaseLetter
+                or UnicodeCategory.TitlecaseLetter or UnicodeCategory.ModifierLetter or UnicodeCategory.OtherLetter
+                or UnicodeCategory.LetterNumber;
+
+        // A keyword C# reserves (ECMA-334, 6.4.4), or one of the compiler's keywords that begin with two underscores,
+        // which 6.4.3 reserves for the implementation. A contextual keyword, such as var, may name a field.
+        private static bool IsReservedKeyword(string name)
+            => name is "abstract" or "as" or "base" or "bool" or "break"
+                or "byte" or "case" or "catch" or "char" or "checked"
+                or "class" or "const" or "continue" or "decimal" or "default"
+                or "delegate" or "do" or "double" or "else" or "enum"
+                or "event" or "explicit" or "extern" or "false" or "finally"
+                or "fixed" or "float" or "for" or "foreach" or "goto"
+                or "if" or "implicit" or "in" or "int" or "interface"
+                or "internal" or "is" or "lock" or "long" or "namespace"
+                or "new" or "null" or "object" or "operator" or "out"
+                or "override" or "params" or "private" or "protected" or "public"
+                or "readonly" or "ref" or "return" or "sbyte" or "sealed"
+                or "short" or "sizeof" or "stackalloc" or "static" or "string"
+                or "struct" or "switch" or "this" or "throw" or "true"
+                or "try" or "typeof" or "uint" or "ulong" or "unchecked"
+                or "unsafe" or "ushort" or "using" or "virtual" or "void"
+                or "volatile" or "while"
+                or "__arglist" or "__makeref" or "__reftype" or "__refvalue";
 
         private static bool Recursive(TypeInfo type)
         {
@@ -445,8 +484,22 @@ namespace Microsoft.StreamProcessing
                 .GetMethod("GetGetHashCodeExpr").Invoke(equalityComparerExpressionObject, null);
             var inlinedEqualityExpression = equalityComparerExpression.ReplaceParametersInBody(leftMember, rightMember);
             var inlinedHashCodeExpression = hashCodeExpression.ReplaceParametersInBody(member);
+            if (!pType.GetTypeInfo().IsValueType && equalityComparerExpressionObjectType.GetTypeInfo().IsGenericType
+                && equalityComparerExpressionObjectType.GetGenericTypeDefinition() == typeof(ComparerExpressionForIEquatable<>))
+            {
+                // x.Equals(y) and x.GetHashCode() would throw on a null member: null equals only null and hashes to 0.
+                // The null tests compare references, so they never call the member type's own == operator.
+                var leftIsNull = IsNull(leftMember);
+                var rightIsNull = IsNull(rightMember);
+                inlinedEqualityExpression = Expression.Condition(
+                    leftIsNull, rightIsNull, Expression.Condition(rightIsNull, Expression.Constant(false), inlinedEqualityExpression));
+                inlinedHashCodeExpression = Expression.Condition(IsNull(member), Expression.Constant(0), inlinedHashCodeExpression);
+            }
             return Tuple.Create(inlinedEqualityExpression, inlinedHashCodeExpression);
         }
+
+        private static Expression IsNull(Expression e)
+            => Expression.ReferenceEqual(Expression.Convert(e, typeof(object)), Expression.Constant(null, typeof(object)));
 
         internal static bool IsSimpleDefault(IEqualityComparerExpression<T> input)
             => input == Default && input is PrimitiveEqualityComparerExpression<T>;

@@ -6,11 +6,18 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Formats.Asn1;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reactive.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices.ComTypes;
+using System.Runtime.Loader;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.StreamProcessing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -195,6 +202,138 @@ namespace SimpleTesting
         public override string ToString() => "KeywordField(" + this.@event + ")";
     }
 
+    // Classes compared through their own IEquatable<T>, which throws on a null receiver.
+    public sealed record StructKeyRecord
+    {
+        public int A { get; init; }
+    }
+
+    public sealed class StructKeyEquatable : IEquatable<StructKeyEquatable>
+    {
+        public int A;
+
+        public bool Equals(StructKeyEquatable other) => other != null && other.A == this.A;
+
+        public override bool Equals(object obj) => this.Equals(obj as StructKeyEquatable);
+
+        public override int GetHashCode() => this.A;
+    }
+
+    // Its == and != operators throw: a null test that called them would fail.
+    public sealed class StructKeyThrowingEquality : IEquatable<StructKeyThrowingEquality>
+    {
+        public int A;
+
+        public static bool operator ==(StructKeyThrowingEquality a, StructKeyThrowingEquality b) => throw new InvalidOperationException("== called");
+
+        public static bool operator !=(StructKeyThrowingEquality a, StructKeyThrowingEquality b) => throw new InvalidOperationException("!= called");
+
+        public bool Equals(StructKeyThrowingEquality other) => other is not null && other.A == this.A;
+
+        public override bool Equals(object obj) => this.Equals(obj as StructKeyThrowingEquality);
+
+        public override int GetHashCode() => this.A;
+    }
+
+    // Held only inside the keys below, never as a key itself.
+    public struct StructKeyPublicRecordHolder
+    {
+        public StructKeyRecord R;
+    }
+
+    public struct StructKeyPrivateRecordHolder
+    {
+        private readonly StructKeyRecord r;
+
+        public StructKeyPrivateRecordHolder(StructKeyRecord r) => this.r = r;
+    }
+
+    public struct StructKeyNestedPublicRecord
+    {
+        private readonly StructKeyPublicRecordHolder h;
+
+        public StructKeyNestedPublicRecord(StructKeyRecord r) => this.h = new StructKeyPublicRecordHolder { R = r };
+    }
+
+    public struct StructKeyNestedPrivateRecord
+    {
+        private readonly StructKeyPrivateRecordHolder h;
+
+        public StructKeyNestedPrivateRecord(StructKeyRecord r) => this.h = new StructKeyPrivateRecordHolder(r);
+    }
+
+    public struct StructKeyPrivateEquatable
+    {
+        private readonly StructKeyEquatable c;
+
+        public StructKeyPrivateEquatable(StructKeyEquatable c) => this.c = c;
+    }
+
+    public struct StructKeyPublicEquatable
+    {
+        public StructKeyEquatable C;
+    }
+
+    public struct StructKeyPrivateThrowingEquality
+    {
+        private readonly StructKeyThrowingEquality c;
+
+        public StructKeyPrivateThrowingEquality(StructKeyThrowingEquality c) => this.c = c;
+    }
+
+    // A public struct with two private int fields named a and a followed by U+200D ZERO WIDTH JOINER, a format
+    // character, and a constructor that sets them. C# cannot write that name, so the struct is emitted, saved next to
+    // this assembly and loaded from there, where generated code can reference it. The C# compiler drops a format
+    // character from a name it reads, so code generated from the field names would read a twice.
+    internal static class StructKeyFormatName
+    {
+        private static readonly Lazy<ConstructorInfo> Constructor = new Lazy<ConstructorInfo>(Emit);
+
+        // Which rows fall under which key, as StructKeyHelpers.Groups; row V's key is (V % 2, V), so every key differs.
+        internal static string Groups()
+        {
+            var ctor = Constructor.Value;
+            var e = Expression.Parameter(typeof(StructKeyEvent), "e");
+            var v = Expression.Field(e, nameof(StructKeyEvent.V));
+            var key = Expression.Lambda(
+                typeof(Func<,>).MakeGenericType(typeof(StructKeyEvent), ctor.DeclaringType),
+                Expression.New(ctor, Expression.Modulo(v, Expression.Constant(2)), v),
+                e);
+            var groups = typeof(StructKeyHelpers).GetMethod(nameof(StructKeyHelpers.Groups), BindingFlags.NonPublic | BindingFlags.Static).MakeGenericMethod(ctor.DeclaringType);
+            try
+            {
+                return (string)groups.Invoke(null, new object[] { key });
+            }
+            catch (TargetInvocationException ex)
+            {
+                ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
+                throw;
+            }
+        }
+
+        private static ConstructorInfo Emit()
+        {
+            var assembly = new PersistedAssemblyBuilder(new AssemblyName("StructKeyFormatName"), typeof(object).Assembly);
+            var type = assembly.DefineDynamicModule("StructKeyFormatName").DefineType(
+                "StructKeyFormatName", TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.SequentialLayout, typeof(ValueType));
+            var first = type.DefineField("a", typeof(int), FieldAttributes.Private);
+            var second = type.DefineField("a" + (char)0x200D, typeof(int), FieldAttributes.Private);
+            var ctor = type.DefineConstructor(MethodAttributes.Public, CallingConventions.Standard, new[] { typeof(int), typeof(int) });
+            var il = ctor.GetILGenerator();
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldarg_1);
+            il.Emit(OpCodes.Stfld, first);
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldarg_2);
+            il.Emit(OpCodes.Stfld, second);
+            il.Emit(OpCodes.Ret);
+            type.CreateType();
+            var path = Path.Combine(Path.GetDirectoryName(typeof(StructKeyFormatName).Assembly.Location), "StructKeyFormatName.dll");
+            assembly.Save(path);
+            return Assembly.LoadFrom(path).GetType("StructKeyFormatName").GetConstructor(new[] { typeof(int), typeof(int) });
+        }
+    }
+
     internal static class StructKeyHelpers
     {
         private static readonly AsnWriter.Scope[] Scopes = NestedScopes();
@@ -279,7 +418,8 @@ namespace SimpleTesting
 
     // A struct key with no public property and no equality of its own is compared and hashed by every instance field,
     // public or not (fork issue #153), in each mode. Every key below is distinct for each of the 20 rows, except the
-    // class-field case, whose keys are equal within a parity, and the empty struct.
+    // class-field case, whose keys are equal within a parity, and the empty struct and the null-member cases, whose
+    // keys are all equal.
     public abstract class StructKeyPrivateFieldTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
     {
         internal StructKeyPrivateFieldTestsBase(bool columnar, bool strict)
@@ -438,6 +578,50 @@ namespace SimpleTesting
 
         [TestMethod, TestCategory("Gated")]
         public void JoinOnKeywordField() => Assert.AreEqual(StructKeyHelpers.EachWithItself(), StructKeyHelpers.Pairs(e => new StructKeyKeywordField(e.V)));
+
+        // Every key's only member is a null class compared through its IEquatable<T>, so all keys are equal: a public
+        // or private field of a struct held in a private field, a private and a public field, an anonymous type's
+        // member, and a class whose == throws, which the null test must not call.
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByNullPublicFieldOfNestedStruct() => Assert.AreEqual(StructKeyHelpers.AllTogether(), StructKeyHelpers.Groups(e => new StructKeyNestedPublicRecord(null)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void JoinOnNullPublicFieldOfNestedStruct() => Assert.AreEqual(StructKeyHelpers.EveryPair(), StructKeyHelpers.Pairs(e => new StructKeyNestedPublicRecord(null)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByNullPrivateFieldOfNestedStruct() => Assert.AreEqual(StructKeyHelpers.AllTogether(), StructKeyHelpers.Groups(e => new StructKeyNestedPrivateRecord(null)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void JoinOnNullPrivateFieldOfNestedStruct() => Assert.AreEqual(StructKeyHelpers.EveryPair(), StructKeyHelpers.Pairs(e => new StructKeyNestedPrivateRecord(null)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByNullPrivateEquatableField() => Assert.AreEqual(StructKeyHelpers.AllTogether(), StructKeyHelpers.Groups(e => new StructKeyPrivateEquatable(null)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void JoinOnNullPrivateEquatableField() => Assert.AreEqual(StructKeyHelpers.EveryPair(), StructKeyHelpers.Pairs(e => new StructKeyPrivateEquatable(null)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByNullPublicEquatableField() => Assert.AreEqual(StructKeyHelpers.AllTogether(), StructKeyHelpers.Groups(e => new StructKeyPublicEquatable { C = null }));
+
+        [TestMethod, TestCategory("Gated")]
+        public void JoinOnNullPublicEquatableField() => Assert.AreEqual(StructKeyHelpers.EveryPair(), StructKeyHelpers.Pairs(e => new StructKeyPublicEquatable { C = null }));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByAnonymousTypeOfNullRecord() => Assert.AreEqual(StructKeyHelpers.AllTogether(), StructKeyHelpers.Groups(e => new { R = e.V < 0 ? new StructKeyRecord() : null }));
+
+        [TestMethod, TestCategory("Gated")]
+        public void JoinOnAnonymousTypeOfNullRecord() => Assert.AreEqual(StructKeyHelpers.EveryPair(), StructKeyHelpers.Pairs(e => new { R = e.V < 0 ? new StructKeyRecord() : null }));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByNullFieldWithThrowingEquality() => Assert.AreEqual(StructKeyHelpers.AllTogether(), StructKeyHelpers.Groups(e => new StructKeyPrivateThrowingEquality(null)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void JoinOnNullFieldWithThrowingEquality() => Assert.AreEqual(StructKeyHelpers.EveryPair(), StructKeyHelpers.Pairs(e => new StructKeyPrivateThrowingEquality(null)));
+
+        // Keys whose fields a and a + U+200D differ only in the second. Without the check, generated code reads a twice:
+        // columnar and strict mode then throw IndexOutOfRangeException in OnPunctuation, while row mode is right.
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByFieldsNamedApartByFormatCharacter() => Assert.AreEqual(StructKeyHelpers.EachAlone(), StructKeyFormatName.Groups());
 
         // Held in a private field, that struct's assembly is not among generated code's references, so columnar mode
         // falls back to row mode and strict columnar mode refuses the query.
@@ -615,6 +799,256 @@ namespace SimpleTesting
             var a = default(InlineArray2<int>);
             a[1] = 1;
             Assert.ThrowsException<NotSupportedException>(() => EqualityComparerExpression<InlineArray2<int>>.DefaultEqualsFunction(a, default));
+        }
+
+        // A null member compared through IEquatable<T> equals only null and hashes to 0, and a non-null one is compared
+        // and hashed by its own Equals and GetHashCode: equals(null, null), equals(null, x), equals(x, null),
+        // equals(x, an equal x), equals(x, an unequal y), then the hashes of the null key and of x's key.
+        [TestMethod, TestCategory("Gated")]
+        public void NullPrivateFieldComparesAsNull()
+            => Assert.AreEqual("True False False True False 0 1", NullAnswers(c => new StructKeyPrivateEquatable(c == 0 ? null : new StructKeyEquatable { A = c })));
+
+        // The key's hash is its one member's: the record's own hash.
+        [TestMethod, TestCategory("Gated")]
+        public void NullFieldOfNestedStructComparesAsNull()
+            => Assert.AreEqual(
+                "True False False True False 0 " + new StructKeyRecord { A = 1 }.GetHashCode(),
+                NullAnswers(c => new StructKeyNestedPrivateRecord(c == 0 ? null : new StructKeyRecord { A = c })));
+
+        // The generated C# tests the member for null as a reference, never by the member type's own ==.
+        [TestMethod, TestCategory("Gated")]
+        public void NullTestIsAReferenceTestInCSharp()
+            => StringAssert.Contains(
+                EqualityComparerExpression<StructKeyPrivateThrowingEquality>.Default.GetEqualsExpr().ExpressionToCSharp(),
+                "((((System.Object)left.c) == null) ? (((System.Object)right.c) == null) : ((((System.Object)right.c) == null) ? false : left.c.Equals(right.c)))");
+
+        // KEY(0) holds null; KEY(N) holds a member with value N.
+        private static string NullAnswers<TKey>(Func<int, TKey> key)
+        {
+            var equals = EqualityComparerExpression<TKey>.DefaultEqualsFunction;
+            var hash = EqualityComparerExpression<TKey>.DefaultGetHashCodeFunction;
+            return equals(key(0), key(0)) + " " + equals(key(0), key(1)) + " " + equals(key(1), key(0)) + " " + equals(key(1), key(1))
+                + " " + equals(key(1), key(2)) + " " + hash(key(0)) + " " + hash(key(1));
+        }
+    }
+
+    // Loads Trill and this test assembly afresh and refuses every Microsoft.CodeAnalysis assembly, as the docs site's
+    // browser host does: it ships Trill without the compiler, which row mode never needs.
+    internal sealed class StructKeyNoCompilerContext : AssemblyLoadContext
+    {
+        private readonly string folder;
+
+        public StructKeyNoCompilerContext(string folder)
+            : base("StructKeyNoCompiler", isCollectible: true) => this.folder = folder;
+
+        // Every call in the context, through reflection; an exception thrown inside comes back unwrapped.
+        public static string Run(string method)
+        {
+            var context = new StructKeyNoCompilerContext(Path.GetDirectoryName(typeof(StructKeyNoCompilerContext).Assembly.Location));
+            try
+            {
+                var entry = context.LoadFromAssemblyName(typeof(StructKeyNoCompilerEntry).Assembly.GetName()).GetType(typeof(StructKeyNoCompilerEntry).FullName);
+                Assert.AreNotSame(typeof(StructKeyNoCompilerEntry), entry);
+                return (string)entry.GetMethod(method).Invoke(null, null);
+            }
+            catch (TargetInvocationException e)
+            {
+                ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+                throw;
+            }
+            finally
+            {
+                context.Unload();
+            }
+        }
+
+        protected override Assembly Load(AssemblyName assemblyName)
+        {
+            if (assemblyName.Name.StartsWith("Microsoft.CodeAnalysis", StringComparison.Ordinal))
+                throw new FileNotFoundException("Refused by the test: " + assemblyName.FullName, assemblyName.Name);
+            if (assemblyName.Name == typeof(Config).Assembly.GetName().Name || assemblyName.Name == typeof(StructKeyNoCompilerEntry).Assembly.GetName().Name)
+                return this.LoadFromAssemblyPath(Path.Combine(this.folder, assemblyName.Name + ".dll"));
+            return null;
+        }
+    }
+
+    // Run only inside StructKeyNoCompilerContext, where Trill and these types are their own copies.
+    public static class StructKeyNoCompilerEntry
+    {
+        // Equality of a key with itself and with another key, then the two keys' hashes.
+        public static string ComparePublicFields() => Compare(new StructKeyPublic { A = 1 }, new StructKeyPublic { A = 2 });
+
+        public static string ComparePrivateField() => Compare(new StructKeyPrivOnly(1), new StructKeyPrivOnly(2));
+
+        public static string GroupByPrivateFieldInRowMode()
+        {
+            Config.ForceRowBasedExecution = true;
+            return StructKeyHelpers.Groups(e => new StructKeyPrivOnly(e.V));
+        }
+
+        // Shows that code in the context cannot reach the compiler.
+        public static string UseCompiler() => Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetText(Microsoft.CodeAnalysis.CSharp.SyntaxKind.EventKeyword);
+
+        private static string Compare<T>(T a, T b)
+        {
+            var equals = EqualityComparerExpression<T>.DefaultEqualsFunction;
+            var hash = EqualityComparerExpression<T>.DefaultGetHashCodeFunction;
+            return equals(a, a) + " " + equals(a, b) + " " + hash(a) + " " + hash(b);
+        }
+    }
+
+    // Choosing the default comparer of a struct key, and a row-mode query on it, need no compiler assembly.
+    [TestClass]
+    public class StructKeyNoCompilerTests
+    {
+        // The controls: the context loads its own Trill, and refuses the compiler when asked for it and when code inside
+        // it calls the compiler.
+        [TestMethod, TestCategory("Gated")]
+        public void ContextRefusesCompiler()
+        {
+            var context = new StructKeyNoCompilerContext(Path.GetDirectoryName(typeof(StructKeyNoCompilerContext).Assembly.Location));
+            try
+            {
+                Assert.AreNotSame(typeof(Config).Assembly, context.LoadFromAssemblyName(typeof(Config).Assembly.GetName()));
+                StringAssert.Contains(Refusal(() => context.LoadFromAssemblyName(new AssemblyName("Microsoft.CodeAnalysis.CSharp"))), "Microsoft.CodeAnalysis.CSharp");
+            }
+            finally
+            {
+                context.Unload();
+            }
+        }
+
+        [TestMethod, TestCategory("Gated")]
+        public void CodeInContextCannotReachCompiler()
+            => StringAssert.Contains(Refusal(() => StructKeyNoCompilerContext.Run(nameof(StructKeyNoCompilerEntry.UseCompiler))), "Microsoft.CodeAnalysis.CSharp");
+
+        [TestMethod, TestCategory("Gated")]
+        public void ComparerOfPublicFieldsNeedsNoCompiler()
+            => Assert.AreEqual("True False 1 2", StructKeyNoCompilerContext.Run(nameof(StructKeyNoCompilerEntry.ComparePublicFields)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void ComparerOfPrivateFieldNeedsNoCompiler()
+            => Assert.AreEqual("True False 1 2", StructKeyNoCompilerContext.Run(nameof(StructKeyNoCompilerEntry.ComparePrivateField)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void RowModeGroupByPrivateFieldNeedsNoCompiler()
+            => Assert.AreEqual(StructKeyHelpers.EachAlone(), StructKeyNoCompilerContext.Run(nameof(StructKeyNoCompilerEntry.GroupByPrivateFieldInRowMode)));
+
+        // The message of the load failure the call raises.
+        private static string Refusal(Func<object> call)
+        {
+            try
+            {
+                call();
+            }
+            catch (IOException e) when (e is FileNotFoundException || e is FileLoadException)
+            {
+                return e.Message;
+            }
+
+            Assert.Fail("no load failure");
+            return null;
+        }
+    }
+
+    // The default comparer reads a struct by its fields only if generated C# can name each field: the name check must
+    // answer as the compiler's own SyntaxFacts do, for every keyword the compiler knows, for generated names, and for
+    // each UTF-16 character first and later, except that it refuses the 43 format characters, which the compiler drops.
+    [TestClass]
+    public class StructKeyFieldNameTests
+    {
+        private static readonly ModuleBuilder Structs = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("StructKeyFieldNames"), AssemblyBuilderAccess.Run).DefineDynamicModule("StructKeyFieldNames");
+
+        private static int structCount;
+
+        [TestMethod, TestCategory("Gated")]
+        public void KeywordNamesAsCompiler()
+            => AssertReadAsCompiler(Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetReservedKeywordKinds()
+                .Concat(Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetContextualKeywordKinds())
+                .Select(k => Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetText(k)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GeneratedNamesAsCompiler()
+            => AssertReadAsCompiler(new[]
+            {
+                typeof(StructKeyPrivAutoProp).GetFields(BindingFlags.NonPublic | BindingFlags.Instance).Single().Name,
+                typeof(StructKeyPrimaryCtor).GetFields(BindingFlags.NonPublic | BindingFlags.Instance).Single().Name,
+                "<P>k__BackingField", "<id>P", "<>1__state", "CS$<>8__locals1", "@event", "event", "Event", "EVENT",
+            });
+
+        // Letters of several scripts and categories (Ll, Lm, Lo, Nl), and the other part characters (Mn, Mc, Nd, Pc, Cf),
+        // each first and later; fullwidth letters that spell a keyword; a supplementary letter; the compiler's own
+        // double-underscore keywords and other names with two underscores; and characters no identifier may hold. The
+        // two names with a format character after the first are refused, where the compiler accepts them.
+        [TestMethod, TestCategory("Gated")]
+        public void OtherNamesAsCompiler()
+            => AssertReadAsCompiler(2, new[]
+            {
+                "a", "_", "__", "_1", "1a", "a1", "\u00E9t\u00E9", "\u0434\u0430", "\u03B1\u03B2", "\u4E2D\u6587", "\u02B0a", "a\u02B0",
+                "\u216B", "a\u216B", "a\u0301", "\u0301a", "a\u0903", "\u0903a", "a\u0660", "\u0660a", "a\u203F", "\u203Fa", "a\u00AD",
+                "\u00ADa", "a\u200D", "\u200Da", "\uFF49\uFF46", "\U00010400", "a\U00010400", "a__b", "__arglist", "__makeref", "__reftype",
+                "__refvalue", "__other", "a-b", "a b", "a.b", "a$", "a`1", "a\u00A0", "a\u2028",
+            });
+
+        // Every UTF-16 character, alone and after a letter, through the identifier check itself. It answers as the
+        // compiler does except for a format character after the first: the compiler accepts it, then drops it from the
+        // name, so the check refuses it. Those 43 characters, and only they, differ.
+        [TestMethod, TestCategory("Gated")]
+        public void EveryCharacterAsCompiler()
+        {
+            var check = typeof(EqualityComparerExpression<int>).GetMethod("IsIdentifier", BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.IsNotNull(check, "no identifier check");
+            var formatLater = Enumerable.Range(0, 0x10000).Where(c => CharUnicodeInfo.GetUnicodeCategory((char)c) == UnicodeCategory.Format)
+                .Select(c => c.ToString("X4") + " later").ToList();
+            Assert.AreEqual(43, formatLater.Count);
+            var differ = new List<string>();
+            foreach (var name in new[] { string.Empty }.Concat(Enumerable.Range(0, 0x10000).SelectMany(c => new[] { ((char)c).ToString(), "a" + (char)c })))
+            {
+                if ((bool)check.Invoke(null, new object[] { name }) != Microsoft.CodeAnalysis.CSharp.SyntaxFacts.IsValidIdentifier(name))
+                    differ.Add(name.Length == 0 ? "empty" : ((int)name[name.Length - 1]).ToString("X4") + (name.Length == 2 ? " later" : " first"));
+            }
+
+            var unexpected = differ.Except(formatLater).ToList();
+            var missing = formatLater.Except(differ).ToList();
+            Assert.AreEqual(0, unexpected.Count, "differ beyond the format characters: " + string.Join(", ", unexpected.Take(20)));
+            Assert.AreEqual(0, missing.Count, "format characters accepted: " + string.Join(", ", missing.Take(20)));
+        }
+
+        private static bool CompilerCanName(string name)
+            => Microsoft.CodeAnalysis.CSharp.SyntaxFacts.IsValidIdentifier(name) && Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(name) == Microsoft.CodeAnalysis.CSharp.SyntaxKind.None;
+
+        private static bool HoldsFormatCharacter(string name) => name.Any(c => CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.Format);
+
+        private static void AssertReadAsCompiler(IEnumerable<string> names) => AssertReadAsCompiler(0, names);
+
+        // For each name, a new struct whose only field, private, has that name: the comparer reads it by its field
+        // exactly when the compiler can name the field and the name holds no format character. FORMATREFUSALS is how many
+        // names the compiler accepts but the check refuses for a format character.
+        private static void AssertReadAsCompiler(int formatRefusals, IEnumerable<string> names)
+        {
+            var differ = new List<string>();
+            var refused = 0;
+            var count = 0;
+            foreach (var name in names)
+            {
+                var type = Structs.DefineType("StructKeyNamed" + Interlocked.Increment(ref structCount), TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.SequentialLayout, typeof(ValueType));
+                type.DefineField(name, typeof(int), FieldAttributes.Private);
+                var comparer = typeof(EqualityComparerExpression<>).MakeGenericType(type.CreateType()).GetProperty("Default").GetValue(null);
+                var byFields = comparer.GetType().GetGenericTypeDefinition() == typeof(EqualityComparerExpression<>);
+                var read = CompilerCanName(name);
+                if (read && HoldsFormatCharacter(name))
+                {
+                    refused++;
+                    read = false;
+                }
+
+                if (byFields != read) differ.Add(name + (byFields ? " read" : " not read"));
+                count++;
+            }
+
+            Assert.IsTrue(count > 0);
+            Assert.AreEqual(0, differ.Count, string.Join(", ", differ));
+            Assert.AreEqual(formatRefusals, refused);
         }
     }
 }
