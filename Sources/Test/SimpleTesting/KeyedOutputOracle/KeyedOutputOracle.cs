@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -19,7 +20,9 @@ namespace SimpleTesting
     //   punctuation's is its partition's and a low watermark's is 0; on a stream with no partitions a
     //   punctuation's is 0; a control row of any other kind is reported;
     // - punctuations: on a partitioned stream, each partition gets one per input punctuation, at the time the
-    //   lifetime shape gives it (tumbling moves 15 to 20 and 25 to 30).
+    //   lifetime shape gives it (tumbling moves 15 to 20 and 25 to 30);
+    // - row mode: the reports Config.RowModeReporter gets while the cell runs, by operator type and reason, are
+    //   exactly the ones the cell expects (OracleReports).
     //
     // The one canonical form: an end edge and the open start edge of the same group, start time and payload become
     // the interval they stand for, and an open start edge ends at infinity. Nothing else is merged, so a split
@@ -516,6 +519,73 @@ namespace SimpleTesting
             if (problems.Count == 0) return;
             var kinds = problems.GroupBy(p => p.Substring(0, p.IndexOf(']') + 1)).Select(g => g.Key + " x" + g.Count());
             Assert.Fail(cell + ": " + string.Join(", ", kinds) + ": " + string.Join(" | ", problems.Take(8)));
+        }
+    }
+
+    // The row-mode reports made while a cell runs. The test classes capture them around each cell; the cell compares
+    // them with the reports it expects, as multisets of (operator type, reason), never by message text. A shuffle
+    // that picks a row pipe at Subscribe reports there while the stream's properties still say columnar, so the
+    // output's IsColumnar alone does not show it.
+    public static class OracleReports
+    {
+        public static readonly (Type Operator, RowModeReason Reason)[] None = { };
+
+        // Known limit, not wanted behaviour (#234): a partitioned ingress from an observable runs in rows in every
+        // mode, so in a columnar mode a cell over it reports that ingress. AlterEventDuration fuses into the ingress,
+        // and the fused ingress reports too.
+        public static readonly (Type Operator, RowModeReason Reason)[] PartitionedIngress =
+        {
+            (typeof(PartitionedStreamEventIngressStreamable<int, OracleEvent>), RowModeReason.PartitionedStream),
+        };
+
+        public static readonly (Type Operator, RowModeReason Reason)[] PartitionedIngressFused =
+        {
+            (typeof(PartitionedStreamEventIngressStreamable<int, OracleEvent>), RowModeReason.PartitionedStream),
+            (typeof(PartitionedStreamEventIngressStreamableFused<int, OracleEvent, OracleEvent>), RowModeReason.PartitionedStream),
+        };
+
+        private static ConcurrentQueue<RowModeReport> captured;
+
+        // Sets the hook until the result is disposed, then puts back the hook it replaced.
+        public static IDisposable Capture()
+        {
+            var saved = Config.RowModeReporter;
+            var queue = new ConcurrentQueue<RowModeReport>();
+            captured = queue;
+            Config.RowModeReporter = queue.Enqueue;
+            return new Restore(saved);
+        }
+
+        // No reports are made under ForceRowBasedExecution, so a cell in row mode expects none.
+        public static void Check(IEnumerable<(Type Operator, RowModeReason Reason)> expected, List<string> problems)
+        {
+            if (captured == null) throw new InvalidOperationException("no row-mode report capture is active");
+            var got = captured.Select(r => (r.Operator.GetType(), r.Reason)).ToList();
+            var want = expected.ToList();
+            foreach (var k in got.Union(want))
+            {
+                int g = got.Count(x => x.Equals(k)), w = want.Count(x => x.Equals(k));
+                if (g != w) problems.Add("[row mode] " + Name(k.Item1) + " (" + k.Item2 + ") reported " + g + " times, expected " + w);
+            }
+        }
+
+        private static string Name(Type t)
+        {
+            if (!t.IsGenericType) return t.Name;
+            return t.Name.Substring(0, t.Name.IndexOf('`')) + "<" + string.Join(",", t.GetGenericArguments().Select(Name)) + ">";
+        }
+
+        private sealed class Restore : IDisposable
+        {
+            private readonly Action<RowModeReport> saved;
+
+            public Restore(Action<RowModeReport> saved) => this.saved = saved;
+
+            public void Dispose()
+            {
+                Config.RowModeReporter = this.saved;
+                captured = null;
+            }
         }
     }
 

@@ -79,6 +79,7 @@ namespace SimpleTesting
                 OracleCheck.Hashes("output", query, rows, null, problems);
             }
 
+            OracleReports.Check(OracleReports.None, problems);
             OracleCheck.Pass(cell, problems);
         }
 
@@ -107,14 +108,16 @@ namespace SimpleTesting
                 OracleCheck.Hashes("output", query, rows, null, problems);
             }
 
+            OracleReports.Check(OracleReports.None, problems);
             OracleCheck.Pass(cell, problems);
         }
 
         // The five partitioned snapshot shapes: a partitioned stream, a lifetime shape, then GroupApply's Count per
         // key in each partition. Rows compare by (partition, key); each partition must get its own punctuations.
         // Partitioned ingress from an observable runs in rows in every mode (RowModeReason.PartitionedStream), so
-        // the output's mode is not checked here.
-        public static void PartitionedSnapshot<TKey>(string cell, string shape, OracleKey<TKey> key)
+        // the output's mode is not checked here, and in a columnar mode the cell expects that ingress's reports
+        // (a known limit, #234; see OracleReports).
+        public static void PartitionedSnapshot<TKey>(string cell, bool columnar, string shape, OracleKey<TKey> key)
         {
             var input = OracleInputs.PartitionedStream();
             IStreamable<PartitionKey<int>, OracleEvent> shaped;
@@ -145,6 +148,8 @@ namespace SimpleTesting
                 OracleCheck.Hashes("output", query, rows, OracleInputs.PartitionPunctuations(shape), problems);
             }
 
+            bool fused = shape == "duration10" || shape == "infinite";
+            OracleReports.Check(!columnar ? OracleReports.None : fused ? OracleReports.PartitionedIngressFused : OracleReports.PartitionedIngress, problems);
             OracleCheck.Pass(cell, problems);
         }
 
@@ -195,12 +200,14 @@ namespace SimpleTesting
                 OracleCheck.Hashes("merged", merged, mergedRows, null, problems);
             }
 
+            OracleReports.Check(OracleReports.None, problems);
             OracleCheck.Pass(cell, problems);
         }
 
         // As Sharded, on the partitioned stream: ReDistribute, then GroupApply's Count per key in each partition.
-        // The rows are compared over all shards together; each shard must get each partition punctuation once.
-        public static void ShardedPartitioned<TKey>(string cell, OracleKey<TKey> key)
+        // The rows are compared over all shards together; each shard must get each partition punctuation once. In a
+        // columnar mode the cell expects the partitioned ingress's report (a known limit, #234; see OracleReports).
+        public static void ShardedPartitioned<TKey>(string cell, bool columnar, OracleKey<TKey> key)
         {
             var expected = OracleModel.Snapshot(OracleInputs.Partitioned.Select(e => ((e.Partition, key.Of(e.Payload)), e.Start, e.End, 1L)));
             string Show((int Partition, TKey Key) g) => "p" + g.Partition + "/" + key.Show(g.Key);
@@ -231,6 +238,7 @@ namespace SimpleTesting
                 OracleCheck.SameRows("all shards", expected, all, Show, problems);
             }
 
+            OracleReports.Check(columnar ? OracleReports.PartitionedIngress : OracleReports.None, problems);
             OracleCheck.Pass(cell, problems);
         }
 
@@ -246,6 +254,7 @@ namespace SimpleTesting
                 OracleCheck.Hashes("output", query, rows, null, problems);
             }
 
+            OracleReports.Check(OracleReports.None, problems);
             OracleCheck.Pass(cell, problems);
         }
 
@@ -268,17 +277,16 @@ namespace SimpleTesting
         }
     }
 
-    // Each cell is one operator, one key type, one mode. A cell that would hit a known open fork defect is switched
-    // off here, with its issue, and reports as inconclusive; the fix for that issue removes its rows. The run
-    // parameter KeyedOutputOracleRunExcluded=1 runs them anyway. A row with no cell names a defect no cell here
-    // can reach yet.
+    // Each cell is one operator, one key type, one mode: row, strict columnar, or columnar with fallback to rows
+    // allowed. Each cell captures the row-mode reports made while it runs. A cell that would hit a known open fork
+    // defect is switched off here, with its issue, and reports as inconclusive; the fix for that issue removes its
+    // rows. The run parameter KeyedOutputOracleRunExcluded=1 runs them anyway. A row with no cell names a defect no
+    // cell here can reach yet.
     public abstract class KeyedOutputOracleTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
     {
         internal static readonly (string Cell, int Issue, string Reason)[] Exclusions =
         {
             ("ShardedPartitionedInt", 154, "after ReDistribute, a partition punctuation carries the default partition key"),
-            ("GroupAggregateCountStructWithPrivateField", 153, "the default comparer ignores a struct's private field, so two keys merge"),
-            ("JoinStructWithPrivateField", 153, "the default comparer ignores a struct's private field, so two keys join"),
             ("GroupAggregateCountRecordClassOrNull", 206, "the default comparer throws on a null key whose class implements IEquatable<T>"),
             (null, 147, "not written: hashes that differ between processes need a second process"),
             (null, 149, "not written: the generated Shuffle runs only with reduce arity above 1, and every selector here is total"),
@@ -293,8 +301,8 @@ namespace SimpleTesting
 
         private readonly bool columnar;
 
-        internal KeyedOutputOracleTestsBase(bool columnar)
-            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(columnar))
+        internal KeyedOutputOracleTestsBase(bool columnar, bool strict)
+            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict))
             => this.columnar = columnar;
 
         public TestContext TestContext { get; set; }
@@ -426,109 +434,109 @@ namespace SimpleTesting
         public void JoinRecordClass() => this.Cell(c => OracleCells.Join(c, this.columnar, OracleKeys.RecordClass));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotNoWindowInt() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "none", OracleKeys.Int));
+        public void SnapshotNoWindowInt() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "none", OracleKeys.Int));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotNoWindowLong() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "none", OracleKeys.Long));
+        public void SnapshotNoWindowLong() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "none", OracleKeys.Long));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotNoWindowString() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "none", OracleKeys.String));
+        public void SnapshotNoWindowString() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "none", OracleKeys.String));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotNoWindowStruct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "none", OracleKeys.Struct));
+        public void SnapshotNoWindowStruct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "none", OracleKeys.Struct));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotNoWindowTuple() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "none", OracleKeys.Tuple));
+        public void SnapshotNoWindowTuple() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "none", OracleKeys.Tuple));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotNoWindowRecordStruct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "none", OracleKeys.RecordStruct));
+        public void SnapshotNoWindowRecordStruct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "none", OracleKeys.RecordStruct));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotNoWindowRecordClass() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "none", OracleKeys.RecordClass));
+        public void SnapshotNoWindowRecordClass() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "none", OracleKeys.RecordClass));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotDuration10Int() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "duration10", OracleKeys.Int));
+        public void SnapshotDuration10Int() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "duration10", OracleKeys.Int));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotDuration10Long() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "duration10", OracleKeys.Long));
+        public void SnapshotDuration10Long() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "duration10", OracleKeys.Long));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotDuration10String() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "duration10", OracleKeys.String));
+        public void SnapshotDuration10String() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "duration10", OracleKeys.String));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotDuration10Struct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "duration10", OracleKeys.Struct));
+        public void SnapshotDuration10Struct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "duration10", OracleKeys.Struct));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotDuration10Tuple() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "duration10", OracleKeys.Tuple));
+        public void SnapshotDuration10Tuple() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "duration10", OracleKeys.Tuple));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotDuration10RecordStruct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "duration10", OracleKeys.RecordStruct));
+        public void SnapshotDuration10RecordStruct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "duration10", OracleKeys.RecordStruct));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotDuration10RecordClass() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "duration10", OracleKeys.RecordClass));
+        public void SnapshotDuration10RecordClass() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "duration10", OracleKeys.RecordClass));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotHoppingInt() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "hopping10by5", OracleKeys.Int));
+        public void SnapshotHoppingInt() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "hopping10by5", OracleKeys.Int));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotHoppingLong() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "hopping10by5", OracleKeys.Long));
+        public void SnapshotHoppingLong() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "hopping10by5", OracleKeys.Long));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotHoppingString() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "hopping10by5", OracleKeys.String));
+        public void SnapshotHoppingString() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "hopping10by5", OracleKeys.String));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotHoppingStruct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "hopping10by5", OracleKeys.Struct));
+        public void SnapshotHoppingStruct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "hopping10by5", OracleKeys.Struct));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotHoppingTuple() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "hopping10by5", OracleKeys.Tuple));
+        public void SnapshotHoppingTuple() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "hopping10by5", OracleKeys.Tuple));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotHoppingRecordStruct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "hopping10by5", OracleKeys.RecordStruct));
+        public void SnapshotHoppingRecordStruct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "hopping10by5", OracleKeys.RecordStruct));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotHoppingRecordClass() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "hopping10by5", OracleKeys.RecordClass));
+        public void SnapshotHoppingRecordClass() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "hopping10by5", OracleKeys.RecordClass));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotTumblingInt() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "tumbling10", OracleKeys.Int));
+        public void SnapshotTumblingInt() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "tumbling10", OracleKeys.Int));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotTumblingLong() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "tumbling10", OracleKeys.Long));
+        public void SnapshotTumblingLong() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "tumbling10", OracleKeys.Long));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotTumblingString() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "tumbling10", OracleKeys.String));
+        public void SnapshotTumblingString() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "tumbling10", OracleKeys.String));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotTumblingStruct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "tumbling10", OracleKeys.Struct));
+        public void SnapshotTumblingStruct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "tumbling10", OracleKeys.Struct));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotTumblingTuple() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "tumbling10", OracleKeys.Tuple));
+        public void SnapshotTumblingTuple() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "tumbling10", OracleKeys.Tuple));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotTumblingRecordStruct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "tumbling10", OracleKeys.RecordStruct));
+        public void SnapshotTumblingRecordStruct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "tumbling10", OracleKeys.RecordStruct));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotTumblingRecordClass() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "tumbling10", OracleKeys.RecordClass));
+        public void SnapshotTumblingRecordClass() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "tumbling10", OracleKeys.RecordClass));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotInfiniteInt() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "infinite", OracleKeys.Int));
+        public void SnapshotInfiniteInt() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "infinite", OracleKeys.Int));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotInfiniteLong() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "infinite", OracleKeys.Long));
+        public void SnapshotInfiniteLong() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "infinite", OracleKeys.Long));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotInfiniteString() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "infinite", OracleKeys.String));
+        public void SnapshotInfiniteString() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "infinite", OracleKeys.String));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotInfiniteStruct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "infinite", OracleKeys.Struct));
+        public void SnapshotInfiniteStruct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "infinite", OracleKeys.Struct));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotInfiniteTuple() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "infinite", OracleKeys.Tuple));
+        public void SnapshotInfiniteTuple() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "infinite", OracleKeys.Tuple));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotInfiniteRecordStruct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "infinite", OracleKeys.RecordStruct));
+        public void SnapshotInfiniteRecordStruct() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "infinite", OracleKeys.RecordStruct));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void SnapshotInfiniteRecordClass() => this.Cell(c => OracleCells.PartitionedSnapshot(c, "infinite", OracleKeys.RecordClass));
+        public void SnapshotInfiniteRecordClass() => this.Cell(c => OracleCells.PartitionedSnapshot(c, this.columnar, "infinite", OracleKeys.RecordClass));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
         public void ShardedInt() => this.Cell(c => OracleCells.Sharded(c, this.columnar, OracleKeys.Int));
@@ -552,7 +560,7 @@ namespace SimpleTesting
         public void ShardedRecordClass() => this.Cell(c => OracleCells.Sharded(c, this.columnar, OracleKeys.RecordClass));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
-        public void ShardedPartitionedInt() => this.Cell(c => OracleCells.ShardedPartitioned(c, OracleKeys.Int));
+        public void ShardedPartitionedInt() => this.Cell(c => OracleCells.ShardedPartitioned(c, this.columnar, OracleKeys.Int));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
         public void GroupAggregateCountStructWithPrivateField() => this.Cell(c => OracleCells.GroupAggregateCount(c, this.columnar, PrivateFieldKey));
@@ -572,7 +580,10 @@ namespace SimpleTesting
                 Assert.Inconclusive(cell + ": excluded, #" + exclusion.Issue + ": " + exclusion.Reason);
             }
 
-            run(cell);
+            using (OracleReports.Capture())
+            {
+                run(cell);
+            }
         }
 
         private bool RunExcluded()
@@ -583,13 +594,20 @@ namespace SimpleTesting
     [TestClass]
     public class KeyedOutputOracleTestsRow : KeyedOutputOracleTestsBase
     {
-        public KeyedOutputOracleTestsRow() : base(false) { }
+        public KeyedOutputOracleTestsRow() : base(false, false) { }
     }
 
     [TestClass]
     public class KeyedOutputOracleTestsColumnarStrict : KeyedOutputOracleTestsBase
     {
-        public KeyedOutputOracleTestsColumnarStrict() : base(true) { }
+        public KeyedOutputOracleTestsColumnarStrict() : base(true, true) { }
+    }
+
+    // Columnar, with fallback to rows allowed: the same cells, which expect the same reports as in strict mode.
+    [TestClass]
+    public class KeyedOutputOracleTestsColumnarFallback : KeyedOutputOracleTestsBase
+    {
+        public KeyedOutputOracleTestsColumnarFallback() : base(true, false) { }
     }
 
     // The input fixtures themselves, checked without Trill: every key appears, has overlapping events, and joins
