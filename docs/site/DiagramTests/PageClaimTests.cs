@@ -1900,10 +1900,10 @@ public sealed class PageClaimTests
                 .Cache(coalesceEndEdges: true))));
     }
 
-    // The properties Cache(inferProperties: true) reports, in both modes.
-    static string CachedDuration(Func<IStreamable<Empty, Ev>> input) => ByMode(() =>
+    // The properties Cache(limit, inferProperties: true) reports, in both modes.
+    static string CachedDuration<T>(Func<IStreamable<Empty, T>> input, ulong limit = 0) => ByMode(() =>
     {
-        var p = input().Cache(inferProperties: true).Properties;
+        var p = input().Cache(limit, inferProperties: true).Properties;
         return [new EventDto("Interval", 0, 1, null, $"{p.IsConstantDuration} {p.ConstantDurationLength?.ToString() ?? "null"}")];
     }).Replace("Interval[0,1)", "");
 
@@ -1911,20 +1911,43 @@ public sealed class PageClaimTests
         new[] { StreamEvent.CreateInterval(1, 2, new Ev { Key = "a", Value = 1 }), StreamEvent.CreateInterval(2, 3, new Ev { Key = "b", Value = 2 }) }
             .ToObservable().ToStreamable(onCompletedPolicy: policy);
 
-    // cache.md's inferProperties faults: a missed constant duration and a duration of 0 for an empty cache (#204), and
-    // NullReferenceException for an empty stream or one of start edges (#207). When either is fixed, update the page.
+    // cache.md: "If every stored event is an interval and all have the same length, the cache reports that constant
+    // duration, and if every stored event is a start edge, the duration is StreamEvent.InfinitySyncTime. Otherwise, as
+    // when the cache holds an end edge, intervals of different lengths or no events, the cache keeps the properties of
+    // the stream it stores. When Cache(limit) cuts a batch, the rows it keeps from that batch lose the flag that marks a
+    // row as not an event, such as a punctuation or a row an earlier operator dropped (#232). The cache can then infer
+    // differently from Cache(): a kept punctuation, for example, counts as an end edge, and the cache keeps the
+    // properties of the stream it stores." The edges case is two events of length 1 written as start and end edges.
+    // The cut case is one batch of one-tick intervals with a punctuation at 3, as the Union passes it on: Cache(3)
+    // keeps the punctuation row and infers nothing, and Cache() infers 1.
+    // OnCompletedPolicy.None flushes nothing, so its caches are empty: one input claims no constant duration, the other
+    // claims 1 through AlterEventDuration(1).
     [TestMethod]
     [DoNotParallelize]
-    public void CacheInferPropertiesFaults()
+    public void CacheInferProperties()
     {
-        Assert.AreEqual("row: False null | columnar: False null", CachedDuration(() => OneTickEvents(OnCompletedPolicy.EndOfStream)));
-        Assert.AreEqual("row: False null | columnar: False null", CachedDuration(() => OneTickEvents(OnCompletedPolicy.Flush)));
-        // OnCompletedPolicy.None flushes nothing, so this cache has no events.
-        Assert.AreEqual("row: True 0 | columnar: True 0", CachedDuration(() => OneTickEvents(OnCompletedPolicy.None)));
-        const string throws = $"row: {NullThrows} | columnar: {NullThrows}";
-        Assert.AreEqual(throws, CachedDuration(() => Array.Empty<StreamEvent<Ev>>().ToObservable().ToStreamable()));
-        Assert.AreEqual(throws, CachedDuration(() =>
-            new[] { StreamEvent.CreateStart(1, new Ev { Key = "a", Value = 1 }) }.ToObservable().ToStreamable()));
+        Assert.AreEqual("row: True 1 | columnar: True 1", CachedDuration(() => OneTickEvents(OnCompletedPolicy.EndOfStream)));
+        Assert.AreEqual("row: True 1 | columnar: True 1", CachedDuration(() => OneTickEvents(OnCompletedPolicy.Flush)));
+        var infinite = $"True {StreamEvent.InfinitySyncTime}";
+        Assert.AreEqual($"row: {infinite} | columnar: {infinite}", CachedDuration(() =>
+            new[] { StreamEvent.CreateStart(1, new Ev { Key = "a", Value = 1 }), StreamEvent.CreateStart(2, new Ev { Key = "b", Value = 2 }) }
+                .ToObservable().ToStreamable()));
+        Assert.AreEqual("row: False null | columnar: False null", CachedDuration(() =>
+            new[] { StreamEvent.CreateInterval(1, 2, new Ev { Key = "a", Value = 1 }), StreamEvent.CreateInterval(2, 4, new Ev { Key = "b", Value = 2 }) }
+                .ToObservable().ToStreamable()));
+        Assert.AreEqual("row: False null | columnar: False null", CachedDuration(() =>
+            new[] { StreamEvent.CreateStart(1, new Ev { Key = "a", Value = 1 }), StreamEvent.CreateEnd(2, 1, new Ev { Key = "a", Value = 1 }),
+                    StreamEvent.CreateStart(3, new Ev { Key = "b", Value = 2 }), StreamEvent.CreateEnd(4, 3, new Ev { Key = "b", Value = 2 }) }
+                .ToObservable().ToStreamable()));
+        Func<IStreamable<Empty, int>> punctuated = () => new[] { StreamEvent.CreateInterval(1, 2, 1), StreamEvent.CreateInterval(2, 3, 2),
+                StreamEvent.CreatePunctuation<int>(3), StreamEvent.CreateInterval(3, 4, 3), StreamEvent.CreateInterval(4, 5, 4),
+                StreamEvent.CreateInterval(5, 6, 5), StreamEvent.CreateInterval(6, 7, 6) }
+            .ToObservable().ToStreamable(flushPolicy: FlushPolicy.None).Union(Array.Empty<StreamEvent<int>>().ToObservable().ToStreamable());
+        Assert.AreEqual("row: False null | columnar: False null", CachedDuration(punctuated, 3));
+        Assert.AreEqual("row: True 1 | columnar: True 1", CachedDuration(punctuated));
+        Assert.AreEqual("row: False null | columnar: False null", CachedDuration(() => Array.Empty<StreamEvent<Ev>>().ToObservable().ToStreamable()));
+        Assert.AreEqual("row: False null | columnar: False null", CachedDuration(() => OneTickEvents(OnCompletedPolicy.None)));
+        Assert.AreEqual("row: True 1 | columnar: True 1", CachedDuration(() => OneTickEvents(OnCompletedPolicy.None).AlterEventDuration(1)));
     }
 
     // publish.md: "A subscriber added after Connect() receives only the events still to come, so if the stream has end

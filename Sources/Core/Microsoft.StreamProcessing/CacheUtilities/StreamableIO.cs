@@ -125,20 +125,23 @@ namespace Microsoft.StreamProcessing
             {
                 var t = messages[i];
                 if (!noIntervals && !constantDuration) return; // no point continuing
+                if (t.Kind != MessageKind.DataBatch) continue; // a flush message has no batch
 
-                // Need to find first duration.
-                if (first && t.Message.Count > 0)
-                {
-                    // BUG? Can we depend on the first stream event *not* being an end edge?
-                    duration = t.Message.vother.col[0] == StreamEvent.InfinitySyncTime
-                        ? StreamEvent.InfinitySyncTime
-                        : t.Message.vother.col[0] - t.Message.vsync.col[0];
-                    first = false;
-                }
+                var bv = t.Message.bitvector.col;
                 for (int r = 0; r < t.Message.Count; r++)
                 {
+                    if ((bv[r >> 6] & (1L << (r & 0x3f))) != 0) continue; // punctuations, low watermarks, filtered rows
+
                     var start = t.Message.vsync.col[r];
                     var end = t.Message.vother.col[r];
+
+                    // Need to find first duration.
+                    if (first)
+                    {
+                        // BUG? Can we depend on the first stream event *not* being an end edge?
+                        duration = end == StreamEvent.InfinitySyncTime ? StreamEvent.InfinitySyncTime : end - start;
+                        first = false;
+                    }
                     var isStartEdge = end == StreamEvent.InfinitySyncTime;
                     var isInterval = !isStartEdge && start < end;
                     var isEndEdge = !isStartEdge && end < start;
@@ -153,6 +156,7 @@ namespace Microsoft.StreamProcessing
                     }
                 }
             }
+            if (first) constantDuration = false; // no data row: claim nothing, and the cache keeps the input's properties
             return;
         }
     }
