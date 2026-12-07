@@ -10,6 +10,7 @@ using System.Globalization;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
+using Microsoft.StreamProcessing.Internal;
 
 namespace Microsoft.StreamProcessing
 {
@@ -189,6 +190,14 @@ namespace Microsoft.StreamProcessing
                                 }
                             }
                         }
+                    }
+
+                    var tupleExpressions = ExpressionsForTuple(typeof(T));
+                    if (tupleExpressions != null)
+                    {
+                        comparer = new EqualityComparerExpression<T>(tupleExpressions.Item1, tupleExpressions.Item2);
+                        EqualityComparerExpressionCache.Add(comparer);
+                        return comparer;
                     }
 
                     if (type.ImplementsIEquatable())
@@ -466,6 +475,65 @@ namespace Microsoft.StreamProcessing
             var equalsLambda = Expression.Lambda(equalsLambdaBody, left, right) as Expression<Func<T, T, bool>>;
             var hashCodeLambda = Expression.Lambda(hashCodeLambdaBody, a) as Expression<Func<T, int>>;
             return Tuple.Create(equalsLambda, hashCodeLambda);
+        }
+
+        /// <summary>
+        /// For a ValueTuple or System.Tuple of 1 to 8 members, or a Nullable of such a ValueTuple, expressions that compare
+        /// member by member, each member by its own type's default, and combine the member hashes in order; Rest is the
+        /// eighth member. A null System.Tuple, and a Nullable without a value, equal only themselves and hash to 0.
+        /// Otherwise, or when a member's default cannot be built, null.
+        /// </summary>
+        private static Tuple<Expression<Func<T, T, bool>>, Expression<Func<T, int>>> ExpressionsForTuple(Type t)
+        {
+            var inner = Nullable.GetUnderlyingType(t);
+            if (!TupleTypes.IsTuple(inner ?? t)) return null;
+            var left = Expression.Parameter(t, "left");
+            var right = Expression.Parameter(t, "right");
+            var a = Expression.Parameter(t, "a");
+            Expression equals;
+            Expression hash;
+            try
+            {
+                if (inner != null)
+                {
+                    var members = TupleMemberExpressions(Expression.Property(left, "Value"), Expression.Property(right, "Value"), Expression.Property(a, "Value"));
+                    var rightHasValue = Expression.Property(right, "HasValue");
+                    equals = Expression.Condition(Expression.Property(left, "HasValue"), Expression.AndAlso(rightHasValue, members.Item1), Expression.Not(rightHasValue));
+                    hash = Expression.Condition(Expression.Property(a, "HasValue"), members.Item2, Expression.Constant(0));
+                }
+                else
+                {
+                    var members = TupleMemberExpressions(left, right, a);
+                    equals = members.Item1;
+                    hash = members.Item2;
+                    if (!t.GetTypeInfo().IsValueType)
+                    {
+                        equals = Expression.Condition(IsNull(left), IsNull(right), Expression.AndAlso(Expression.Not(IsNull(right)), equals));
+                        hash = Expression.Condition(IsNull(a), Expression.Constant(0), hash);
+                    }
+                }
+            }
+            catch (TargetInvocationException)
+            {
+                // A member's default could not be built: the tuple keeps .NET's comparer, as its ordering does.
+                return null;
+            }
+
+            // Generated code calls the compiled functions, which are compiled once per tuple type, not once per use.
+            TupleEqualitySource<T>.EqualsExpression = Expression.Lambda<Func<T, T, bool>>(equals, left, right);
+            TupleEqualitySource<T>.HashExpression = Expression.Lambda<Func<T, int>>(hash, a);
+            var functions = typeof(TupleEquality<T>).GetTypeInfo();
+            return Tuple.Create(
+                Expression.Lambda<Func<T, T, bool>>(Expression.Call(functions.GetMethod(nameof(TupleEquality<T>.AreEqual)), left, right), left, right),
+                Expression.Lambda<Func<T, int>>(Expression.Call(functions.GetMethod(nameof(TupleEquality<T>.GetHash)), a), a));
+        }
+
+        private static Tuple<Expression, Expression> TupleMemberExpressions(Expression left, Expression right, Expression a)
+        {
+            var types = left.Type.GetTypeInfo().GetGenericArguments();
+            var clauses = types.Select((type, i) => MakeEqualityAndHashCodeExpressions(
+                type, Expression.PropertyOrField(left, TupleTypes.Members[i]), Expression.PropertyOrField(right, TupleTypes.Members[i]), Expression.PropertyOrField(a, TupleTypes.Members[i]))).ToList();
+            return Tuple.Create(clauses.Select(c => c.Item1).Aggregate(Expression.AndAlso), HashMix.CombineMemberHashes(clauses.Select(c => c.Item2).ToList()));
         }
 
         private static Tuple<Expression, Expression> MakeEqualityAndHashCodeExpressions(ParameterExpression left, ParameterExpression right, ParameterExpression a, Type pType, string pName)
