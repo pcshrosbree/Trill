@@ -58,30 +58,52 @@ namespace Microsoft.StreamProcessing
                         // But we need to wait to see all of the remaining punctuations?
                         if (limitSpecified)
                         {
-                            if (limit > 0)
+                            // The limit counts data events only. A row an earlier operator dropped uses no place and
+                            // is not copied from a cut batch. Punctuations and low watermarks are always stored, before
+                            // and after the cut.
+                            var batch = t.Message;
+                            var bv = batch.bitvector.col;
+                            ulong count = 0;
+                            for (int i = 0; i < batch.Count; i++)
                             {
-                                ulong count = (ulong)t.Message.Count;
-                                if (count <= limit)
-                                {
-                                    // whole batch fits
-                                    limit -= count;
-                                    elements.Add(t);
-                                }
-                                else
-                                {
-                                    memoryPool.Get(out StreamMessage<TKey, TPayload> newMessage);
-                                    newMessage.Allocate();
-
-                                    for (ulong i = 0; i < limit; i++)
-                                    {
-                                        newMessage.Add(t.Message.vsync.col[i], t.Message.vother.col[i], t.Message.key.col[i], t.Message[(int)i]);
-                                    }
-                                    elements.Add(new QueuedMessage<StreamMessage<TKey, TPayload>> { Kind = MessageKind.DataBatch, Message = newMessage });
-                                    limit = 0;
-                                    t.Message.Free();
-                                }
+                                if ((bv[i >> 6] & (1L << (i & 0x3f))) == 0) count++;
                             }
-                            else t.Message.Free();
+
+                            if (limit > 0 && count <= limit)
+                            {
+                                // all of the batch's data events fit
+                                limit -= count;
+                                elements.Add(t);
+                            }
+                            else
+                            {
+                                // Copy each kept row as it is: Add would recompute the hash and leave the bit clear.
+                                memoryPool.Get(out StreamMessage<TKey, TPayload> newMessage);
+                                newMessage.Allocate();
+                                for (int i = 0; i < batch.Count; i++)
+                                {
+                                    var bit = bv[i >> 6] & (1L << (i & 0x3f));
+                                    if (bit == 0)
+                                    {
+                                        if (limit == 0) continue;
+                                        limit--;
+                                    }
+                                    else if (batch.vother.col[i] != StreamEvent.PunctuationOtherTime && batch.vother.col[i] != PartitionedStreamEvent.LowWatermarkOtherTime) continue;
+
+                                    var c = newMessage.Count;
+                                    newMessage.vsync.col[c] = batch.vsync.col[i];
+                                    newMessage.vother.col[c] = batch.vother.col[i];
+                                    newMessage.key.col[c] = batch.key.col[i];
+                                    newMessage.hash.col[c] = batch.hash.col[i];
+                                    newMessage[c] = batch[i];
+                                    if (bit != 0) newMessage.bitvector.col[c >> 6] |= 1L << (c & 0x3f);
+                                    newMessage.Count++;
+                                }
+
+                                batch.Free();
+                                if (newMessage.Count > 0) elements.Add(new QueuedMessage<StreamMessage<TKey, TPayload>> { Kind = MessageKind.DataBatch, Message = newMessage });
+                                else newMessage.Free();
+                            }
                         }
                         else elements.Add(t);
                     }

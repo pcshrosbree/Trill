@@ -1906,15 +1906,21 @@ public sealed class PageClaimTests
         }).Replace("Interval[0,1)", ""));
     }
 
-    // cache.md: "A punctuation is a row too, so on a stream with punctuations, Cache(limit) can store fewer than limit
-    // events (#210)." A punctuation after a:1 ends its batch, so Cache(2) keeps a:1 and no other event.
+    // cache.md: "A punctuation does not count toward the limit." A punctuation after a:1 ends its batch, and Cache(2)
+    // still keeps a:1 and b:2. Also "A limit at or above the number of events stores the same as `Cache()`": Cache(3)
+    // and Cache(5) on the diagram's three events.
     [TestMethod]
     [DoNotParallelize]
-    public void CacheLimitCountsAPunctuation() =>
-        Assert.AreEqual("row: Interval[1,2)a:1 | columnar: Interval[1,2)a:1", ByMode(() => Operators.Collect(
+    public void CacheLimitCountsOnlyEvents()
+    {
+        Assert.AreEqual("row: Interval[1,2)a:1 Interval[3,4)b:2 | columnar: Interval[1,2)a:1 Interval[3,4)b:2", ByMode(() => Operators.Collect(
             new[] { StreamEvent.CreateInterval(1, 2, new Ev { Key = "a", Value = 1 }), StreamEvent.CreatePunctuation<Ev>(2),
                     StreamEvent.CreateInterval(3, 4, new Ev { Key = "b", Value = 2 }), StreamEvent.CreateInterval(5, 6, new Ev { Key = "a", Value = 3 }) }
                 .ToObservable().ToStreamable().Cache(2))));
+        const string all = "Interval[1,5)a:1 Interval[3,9)b:2 Interval[6,8)a:3";
+        foreach (var limit in new ulong[] { 0, 3, 5 })
+            Assert.AreEqual($"row: {all} | columnar: {all}", ByMode(() => Operators.Collect(Operators.Ingress(Left()).Cache(limit))), $"Cache({limit})");
+    }
 
     // cache.md: "coalesceEndEdges: true turns each start edge and its end edge into one interval event", and its note:
     // in columnar mode it throws for Ev, a class with default equality (#164); a field-based payload comparer avoids it.
@@ -1945,12 +1951,9 @@ public sealed class PageClaimTests
     // cache.md: "If every stored event is an interval and all have the same length, the cache reports that constant
     // duration, and if every stored event is a start edge, the duration is StreamEvent.InfinitySyncTime. Otherwise, as
     // when the cache holds an end edge, intervals of different lengths or no events, the cache keeps the properties of
-    // the stream it stores. When Cache(limit) cuts a batch, the rows it keeps from that batch lose the flag that marks a
-    // row as not an event, such as a punctuation or a row an earlier operator dropped (#232). The cache can then infer
-    // differently from Cache(): a kept punctuation, for example, counts as an end edge, and the cache keeps the
-    // properties of the stream it stores." The edges case is two events of length 1 written as start and end edges.
-    // The cut case is one batch of one-tick intervals with a punctuation at 3, as the Union passes it on: Cache(3)
-    // keeps the punctuation row and infers nothing, and Cache() infers 1.
+    // the stream it stores." The edges case is two events of length 1 written as start and end edges. The cut case is
+    // one batch of one-tick intervals with a punctuation at 3, as the Union passes it on: Cache(3) stores the punctuation
+    // as a punctuation (cache.md: "Everything else is stored as it arrives"), so it infers 1, as Cache() does.
     // OnCompletedPolicy.None flushes nothing, so its caches are empty: one input claims no constant duration, the other
     // claims 1 through AlterEventDuration(1).
     [TestMethod]
@@ -1974,7 +1977,7 @@ public sealed class PageClaimTests
                 StreamEvent.CreatePunctuation<int>(3), StreamEvent.CreateInterval(3, 4, 3), StreamEvent.CreateInterval(4, 5, 4),
                 StreamEvent.CreateInterval(5, 6, 5), StreamEvent.CreateInterval(6, 7, 6) }
             .ToObservable().ToStreamable(flushPolicy: FlushPolicy.None).Union(Array.Empty<StreamEvent<int>>().ToObservable().ToStreamable());
-        Assert.AreEqual("row: False null | columnar: False null", CachedDuration(punctuated, 3));
+        Assert.AreEqual("row: True 1 | columnar: True 1", CachedDuration(punctuated, 3));
         Assert.AreEqual("row: True 1 | columnar: True 1", CachedDuration(punctuated));
         Assert.AreEqual("row: False null | columnar: False null", CachedDuration(() => Array.Empty<StreamEvent<Ev>>().ToObservable().ToStreamable()));
         Assert.AreEqual("row: False null | columnar: False null", CachedDuration(() => OneTickEvents(OnCompletedPolicy.None)));
