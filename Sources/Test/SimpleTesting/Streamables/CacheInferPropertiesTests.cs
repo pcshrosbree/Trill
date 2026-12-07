@@ -75,6 +75,22 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void DifferentLengthsHaveNoConstantDuration() => Check(false, null, DifferentLengths);
 
+        // Isolates the bit skip: the cache's one batch holds a punctuation, and no flush message follows it.
+        [TestMethod, TestCategory("Gated")]
+        public void PunctuationInAFullBatchWithNoFlush()
+        {
+            using (new ConfigModifier().DataBatchSize(4).Modify())
+                Check(true, 1, () => FullBatch(StreamEvent.CreatePunctuation<int>(3)));
+        }
+
+        // Its control: the same batch with an interval in place of the punctuation.
+        [TestMethod, TestCategory("Gated")]
+        public void IntervalsInAFullBatchWithNoFlush()
+        {
+            using (new ConfigModifier().DataBatchSize(4).Modify())
+                Check(true, 1, () => FullBatch(StreamEvent.CreateInterval(3, 4, 4)));
+        }
+
         [TestMethod, TestCategory("Gated")]
         public void AlterEventDurationWithoutCache()
         {
@@ -113,6 +129,11 @@ namespace SimpleTesting
                 .ToObservable().ToStreamable()
                 .Union(Array.Empty<StreamEvent<int>>().ToObservable().ToStreamable())
                 .Where(v => v != 99);
+
+        // Only a full batch leaves the ingress: FlushPolicy.None and OnCompletedPolicy.None send no flush message.
+        private static IStreamable<Empty, int> FullBatch(StreamEvent<int> third)
+            => new[] { StreamEvent.CreateInterval(1, 2, 1), StreamEvent.CreateInterval(2, 3, 2), third, StreamEvent.CreateInterval(4, 5, 3) }
+                .ToObservable().ToStreamable(flushPolicy: FlushPolicy.None, onCompletedPolicy: OnCompletedPolicy.None);
 
         private static IStreamable<Empty, int> DifferentLengths()
             => new[] { StreamEvent.CreateInterval(1, 2, 1), StreamEvent.CreateInterval(2, 4, 2), StreamEvent.CreateInterval(4, 5, 3) }
