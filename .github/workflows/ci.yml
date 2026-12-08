@@ -22,11 +22,14 @@ env:
 
 jobs:
   build-test:
-    name: build and test (${{ matrix.os }})
+    # The .NET 10 names are branch protection's required checks, so only the .NET 11 names say the version.
+    name: build and test (${{ matrix.os }}${{ matrix.dotnet == '11' && ', .NET 11' || '' }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
+        # 11: the latest .NET 11 release SDK, and the net10.0 target run on the .NET 11 runtime.
+        dotnet: ['10', '11']
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -36,15 +39,29 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         id: setup
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '${{ matrix.dotnet }}.0.x'
+      - name: Run the net10.0 target on the .NET 11 runtime
+        # Set in the .NET 11 cells only: a .NET 10 cell must not set DOTNET_ROLL_FORWARD at all.
+        if: matrix.dotnet == '11'
+        shell: bash
+        run: echo "DOTNET_ROLL_FORWARD=LatestMajor" >> "$GITHUB_ENV"
       - name: Pin the installed SDK
         run: dotnet new globaljson --sdk-version ${{ steps.setup.outputs.dotnet-version }} --roll-forward disable --force
       - name: Show SDK and runtimes
         run: dotnet --info
       - name: Build library
         run: dotnet build Sources/Core/Microsoft.StreamProcessing/Microsoft.StreamProcessing.csproj -c Release
+      - name: Check the tests run on .NET ${{ matrix.dotnet }}
+        shell: bash
+        env:
+          TRILL_CI_EXPECTED_RUNTIME_MAJOR: ${{ matrix.dotnet }}
+          TRILL_CI_RUNTIME_REPORT: ${{ runner.temp }}/test-runtime.txt
+        run: |
+          if [ -n "${DOTNET_ROLL_FORWARD+set}" ]; then echo "DOTNET_ROLL_FORWARD is set: '$DOTNET_ROLL_FORWARD'"; else echo "DOTNET_ROLL_FORWARD is not set"; fi
+          dotnet test Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory=CiRuntimeCheck"
+          cat "$TRILL_CI_RUNTIME_REPORT"
       - name: Test
-        run: dotnet test Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory!=SchedulerChildProcess"
+        run: dotnet test Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory!=SchedulerChildProcess&TestCategory!=CiRuntimeCheck"
 
   scheduler-tests:
     name: scheduler tests (${{ matrix.os }})
@@ -72,16 +89,15 @@ jobs:
       - name: Test
         run: dotnet test Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory=SchedulerChildProcess"
 
-  dotnet11-preview:
-    name: build and test (.NET 11 preview SDK)
-    # Move to the next major's preview channel when .NET 11 is released.
+  scheduler-tests-dotnet11:
+    name: scheduler tests (ubuntu-latest, .NET 11)
+    # Weekly and on dispatch: the scheduler tests on the latest .NET 11 release SDK and runtime.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      # Run the net10.0 tests on the newest runtime, the .NET 11 preview, not on a 10.0 runtime.
+      # Run the net10.0 tests, and the child processes they start, on the .NET 11 runtime.
       DOTNET_ROLL_FORWARD: LatestMajor
-      DOTNET_ROLL_FORWARD_TO_PRERELEASE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,12 +106,20 @@ jobs:
         id: setup
         with:
           dotnet-version: '11.0.x'
-          dotnet-quality: preview
       - name: Pin the installed SDK
         run: dotnet new globaljson --sdk-version ${{ steps.setup.outputs.dotnet-version }} --roll-forward disable --force
       - name: Show SDK and runtimes
         run: dotnet --info
       - name: Build library
         run: dotnet build Sources/Core/Microsoft.StreamProcessing/Microsoft.StreamProcessing.csproj -c Release
+      - name: Check the tests run on .NET 11
+        shell: bash
+        env:
+          TRILL_CI_EXPECTED_RUNTIME_MAJOR: '11'
+          TRILL_CI_RUNTIME_REPORT: ${{ runner.temp }}/test-runtime.txt
+        run: |
+          if [ -n "${DOTNET_ROLL_FORWARD+set}" ]; then echo "DOTNET_ROLL_FORWARD is set: '$DOTNET_ROLL_FORWARD'"; else echo "DOTNET_ROLL_FORWARD is not set"; fi
+          dotnet test Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory=CiRuntimeCheck"
+          cat "$TRILL_CI_RUNTIME_REPORT"
       - name: Test
-        run: dotnet test Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release
+        run: dotnet test Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory=SchedulerChildProcess"
