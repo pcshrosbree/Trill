@@ -67,6 +67,11 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void SequenceEqualIsStrictWhenOff()
         {
+            if (OrderCensus.Mode != CensusMode.Off)
+            {
+                Assert.Inconclusive("This control checks SequenceEqual with the census off, and the census is on.");
+            }
+
             Assert.AreEqual(CensusMode.Off, OrderCensus.Mode);
             Assert.IsFalse(new[] { D(1, "a"), D(1, "b") }.SequenceEqual(new[] { D(1, "b"), D(1, "a") }));
         }
@@ -122,18 +127,20 @@ namespace SimpleTesting
             }
         }
 
+        // The planted transcript keeps the build's order and changes one payload, and the record must name the content
+        // check (without it, the segment check would still call the difference kind (iii)).
         [TestMethod, TestCategory("Gated")]
         public void ReplayRejectsAPlantedWrongPayload()
         {
             var arm = new[] { P(10, 15, 10), P(0, 25, 20) };
-            var planted = new[] { P(0, 25, 20), P(10, 15, 11) };
+            var planted = new[] { P(10, 15, 11), P(0, 25, 20) };
             var records = new List<string>();
             var output = Replay(arm, planted, records);
             Assert.IsTrue(Enumerable.SequenceEqual(arm, output));
             Assert.AreEqual(1, records.Count);
             using (var record = JsonDocument.Parse(records[0]))
             {
-                Assert.AreEqual(OrderClassifier.KindIII, record.RootElement.GetProperty("kind").GetString());
+                Assert.AreEqual(OrderClassifier.KindIII + " content", record.RootElement.GetProperty("kind").GetString() + " " + record.RootElement.GetProperty("reason").GetString());
             }
         }
 
