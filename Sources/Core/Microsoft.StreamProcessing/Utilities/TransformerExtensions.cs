@@ -77,7 +77,7 @@ namespace Microsoft.StreamProcessing
 
         // Default equality calls the method in object.Equals(object)'s virtual slot; a method that hides it does not count,
         // and a generic Equals<T>(object) is another method.
-        private static bool OverridesObjectEquals(Type type)
+        internal static bool OverridesObjectEquals(Type type)
         {
             for (var t = type; t.BaseType != null; t = t.BaseType)
             {

@@ -113,7 +113,7 @@ namespace Microsoft.StreamProcessing
     /// <typeparam name="T">The type for which the equality comparers are defined.</typeparam>
     public class EqualityComparerExpression<T> : IEqualityComparerExpression<T>
     {
-        // The most types the walk for a member that can hold its tuple visits before it stops and answers yes.
+        // The most types the walk for a member that can hold its tuple or class visits before it stops and answers yes.
         private const int CanHoldTypeLimit = 256;
 
         private static readonly object sentinel = new object();
@@ -264,6 +264,14 @@ namespace Microsoft.StreamProcessing
                     {
                         var tup = ExpressionsForTypeByFields(type);
                         comparer = new EqualityComparerExpression<T>(tup.Item1, tup.Item2);
+                        EqualityComparerExpressionCache.Add(comparer);
+                        return comparer;
+                    }
+
+                    var classExpressions = ExpressionsForClassByMembers(type);
+                    if (classExpressions != null)
+                    {
+                        comparer = new EqualityComparerExpression<T>(classExpressions.Item1, classExpressions.Item2);
                         EqualityComparerExpressionCache.Add(comparer);
                         return comparer;
                     }
@@ -545,11 +553,51 @@ namespace Microsoft.StreamProcessing
             return Tuple.Create(clauses.Select(c => c.Item1).Aggregate(Expression.AndAlso), HashMix.CombineMemberHashes(clauses.Select(c => c.Item2).ToList()));
         }
 
+        /// <summary>
+        /// For a class that columnar mode can hold in columns, with at least one column member, no override of
+        /// Equals(object) and no column member that can hold the class again, expressions that compare column member by
+        /// column member, each member by its own type's default, and combine the member hashes in the ordinal order of the
+        /// member names. Null, and a null member of a reference type, equals only null and hashes to 0. Otherwise, or when
+        /// a member's default cannot be built, null.
+        /// </summary>
+        private static Tuple<Expression<Func<T, T, bool>>, Expression<Func<T, int>>> ExpressionsForClassByMembers(TypeInfo type)
+        {
+            var t = type.AsType();
+            if (!type.IsClass || Extensions.OverridesObjectEquals(t) || !t.CanRepresentAsColumnar()) return null;
+            var members = ColumnarRepresentation.ColumnMembers(t).OrderBy(m => m.Name, StringComparer.Ordinal).ToList();
+            if (members.Count == 0 || members.Any(m => IsPointerLike(ColumnMemberType(m)) || CanHold(ColumnMemberType(m), t, new HashSet<Type>()))) return null;
+            var left = Expression.Parameter(t, "left");
+            var right = Expression.Parameter(t, "right");
+            var a = Expression.Parameter(t, "a");
+            List<Tuple<Expression, Expression>> clauses;
+            try
+            {
+                clauses = members.Select(m => MakeEqualityAndHashCodeExpressions(
+                    ColumnMemberType(m), Expression.MakeMemberAccess(left, m), Expression.MakeMemberAccess(right, m), Expression.MakeMemberAccess(a, m), guardNull: true)).ToList();
+            }
+            catch (TargetInvocationException)
+            {
+                return null;
+            }
+
+            var equals = Expression.OrElse(
+                Expression.ReferenceEqual(left, right),
+                Expression.AndAlso(Expression.AndAlso(Expression.Not(IsNull(left)), Expression.Not(IsNull(right))), clauses.Select(c => c.Item1).Aggregate(Expression.AndAlso)));
+            var hash = Expression.Condition(IsNull(a), Expression.Constant(0), HashMix.CombineMemberHashes(clauses.Select(c => c.Item2).ToList()));
+            return Tuple.Create(Expression.Lambda<Func<T, T, bool>>(equals, left, right), Expression.Lambda<Func<T, int>>(hash, a));
+        }
+
+        private static Type ColumnMemberType(MemberInfo m) => m is FieldInfo f ? f.FieldType : ((PropertyInfo)m).PropertyType;
+
+        // A pointer or function pointer cannot be a generic argument, so it has no default comparer to build.
+        private static bool IsPointerLike(Type x) => x.IsPointer || x.IsFunctionPointer;
+
         // Whether a value of type X can hold a TARGET: X is TARGET, or TARGET is reached from X through instance fields
         // (public or not, base classes' included), generic arguments and element types. A System.Private.CoreLib type can
         // name a user type only through its generic arguments, so only those are followed there. A field can name an
         // ever larger generic type (class Grow<T> { public Grow<T[]> Next; }), which the walk would follow without end:
-        // past CanHoldTypeLimit types the answer is yes, so that the tuple keeps .NET's comparer.
+        // past CanHoldTypeLimit types the answer is yes, so that the tuple keeps .NET's comparer and the class keeps
+        // comparing references.
         private static bool CanHold(Type x, Type target, HashSet<Type> seen)
         {
             if (x == target) return true;
@@ -572,6 +620,8 @@ namespace Microsoft.StreamProcessing
         // With guardNull, a reference-type member gets the null guard below whatever its comparer, not only when it is
         // compared through IEquatable<T>. A tuple asks for it: a member's default may read the member's own members (an
         // anonymous type's properties, say), and .NET's tuple comparer, which tuples used before, handled a null member.
+        // A class compared by its members asks for it too: a member's own comparer may read the member, and the class
+        // compared references before, which never read a member.
         private static Tuple<Expression, Expression> MakeEqualityAndHashCodeExpressions(Type pType, Expression leftMember, Expression rightMember, Expression member, bool guardNull = false)
         {
             var equalityComparerTypeForPropertyType = typeof(EqualityComparerExpression<>).MakeGenericType(pType);

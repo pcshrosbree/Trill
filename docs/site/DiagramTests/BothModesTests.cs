@@ -36,7 +36,8 @@ public sealed class BothModesTests
     /// </summary>
     static readonly Dictionary<string, string> KnownRowModeFallbacks = new()
     {
-        // Ev uses reference equality, which columnar code cannot compile; the pages say so.
+        // Ev's default comparer compares its members but tests the payload for null, which columnar code cannot
+        // compile; the pages say so.
         ["join"] = NoEquijoinComparer,
         ["left-outer-join"] = NoAntisemijoinComparer + "; " + NoEquijoinComparer,
         ["where-not-exists"] = NoAntisemijoinComparer,

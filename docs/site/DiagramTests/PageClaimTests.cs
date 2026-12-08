@@ -1788,21 +1788,18 @@ public sealed class PageClaimTests
 
     static EquatableEv MakeEquatableEv(string key, int value) => new() { Key = key, Value = value };
 
-    // join.md: on start and end edges of a class payload with default equality, columnar mode throws rather than
-    // give wrong rows (#196); a payload type whose Equals compares values gives row mode's rows.
+    // join.md: on start and end edges, Ev, a class with no Equals of its own, compares by its members, so columnar mode
+    // gives row mode's rows (#196), as a payload type whose Equals compares values does.
     [TestMethod]
     [DoNotParallelize]
     public void JoinOnEdgesByPayloadEquality()
     {
         const string rows = "Start[1,inf)7 Start[4,inf)7 End[1,7)7 End[4,9)7";
         IStreamable<Empty, int> Query<T>(Func<string, int, T> make) => Edges(make).Join(One(StreamEvent.CreateInterval(0, 20, 7)), (l, r) => r);
-        Assert.AreEqual($"row: {rows} | columnar: {LostMatch("Join")}", ByMode(() => Operators.Collect(Query(MakeEv))));
+        Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeEv))));
         Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeValueEv))));
         Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeEquatableEv))));
     }
-
-    static string LostMatch(string op) =>
-        $"throws InvalidOperationException: {op} cannot tell whether an end edge of payload type 'TrillDocs.Ev' ended a start edge with the same start time and key, and its output depends on it.";
 
     // left-outer-join.md: the same, through the Join and the WhereNotExists that LeftOuterJoin is made of.
     [TestMethod]
@@ -1812,7 +1809,7 @@ public sealed class PageClaimTests
         const string rows = "Start[1,inf)-1 Start[4,inf)-1 End[4,5)-1 End[1,5)-1 Start[5,inf)7 Start[5,inf)7 End[5,7)7 End[5,9)7";
         IStreamable<Empty, int> Query<T>(Func<string, int, T> make) =>
             Edges(make).LeftOuterJoin(One(StreamEvent.CreateInterval(5, 20, 7)), l => 0, r => 0, l => -1, (l, r) => r);
-        Assert.AreEqual($"row: {rows} | columnar: {LostMatch("WhereNotExists")}", ByMode(() => Operators.Collect(Query(MakeEv))));
+        Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeEv))));
         Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeValueEv))));
         Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeEquatableEv))));
     }
@@ -1824,15 +1821,15 @@ public sealed class PageClaimTests
     {
         const string rows = "Start[1,inf)a:1 Start[4,inf)b:2 End[4,5)b:2 End[1,5)a:1 Start[6,inf)b:2 Start[6,inf)a:1 End[6,7)a:1 End[6,9)b:2";
         IStreamable<Empty, T> Query<T>(Func<string, int, T> make) => Edges(make).WhereNotExists(One(StreamEvent.CreatePoint(5, 0)));
-        Assert.AreEqual($"row: {rows} | columnar: {LostMatch("WhereNotExists")}", ByMode(() => Operators.Collect(Query(MakeEv))));
+        Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeEv))));
         Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeValueEv))));
         Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeEquatableEv))));
     }
 
-    // clip-event-duration.md: after a Join that falls back to row mode, on start and end edges of a class payload with
-    // default equality, columnar mode throws rather than clip an event late (#197); a payload type whose Equals
-    // compares values gives row mode's rows. Here the Join falls back because columnar code cannot return the left
-    // payload (#133); its own comparer reads the fields.
+    // clip-event-duration.md: after a Join that falls back to row mode, on start and end edges of Ev, which compares by
+    // its members, columnar mode gives row mode's rows (#197), as a payload type whose Equals compares values does.
+    // Here the Join falls back because columnar code cannot return the left payload (#133); its own comparer reads the
+    // fields.
     [TestMethod]
     [DoNotParallelize]
     public void ClipAfterAFallbackOnEdgesByPayloadEquality()
@@ -1842,7 +1839,7 @@ public sealed class PageClaimTests
                 .Join(One(StreamEvent.CreateInterval(0, 20, 7)), (l, r) => l)
                 .ClipEventDuration(One(StreamEvent.CreatePoint(8, 0)));
         const string rows = "Start[1,inf)a:1 Start[4,inf)b:2 End[1,7)a:1 End[4,8)b:2";
-        Assert.AreEqual($"row: {rows} | columnar: {LostMatch("ClipEventDuration")}",
+        Assert.AreEqual($"row: {rows} | columnar: {rows}",
             ByMode(() => Operators.Collect(Query(MakeEv, (x, y) => x.Key == y.Key && x.Value == y.Value, x => x.Value))));
         Assert.AreEqual($"row: {rows} | columnar: {rows}",
             ByMode(() => Operators.Collect(Query(MakeValueEv, (x, y) => x.Key == y.Key && x.Value == y.Value, x => x.Value))));
@@ -2289,8 +2286,8 @@ public sealed class PageClaimTests
 
     // stitch.md: Stitch refuses Ev in columnar mode while the query is built. With a comparer that only reads members,
     // Stitch on its own runs in columnar mode, with no fallback, and both modes join the two pieces. (Ev's default
-    // comparer compares references, and these pieces are two objects, so row mode without the comparer keeps them
-    // apart.) In the page's query, Chop then Stitch, the comparer avoids the refusal, but the Chop's Beat runs in row mode.
+    // comparer compares its members, so row mode without the comparer joins them too.) In the page's query, Chop then
+    // Stitch, the comparer avoids the refusal, but the Chop's Beat runs in row mode.
     [TestMethod]
     [DoNotParallelize]
     public void StitchRefusesEvAndAMemberComparerAvoidsIt()
@@ -2299,7 +2296,7 @@ public sealed class PageClaimTests
         Assert.AreEqual("row: Start[1,inf)a:1 End[1,5)a:1 | columnar: Start[1,inf)a:1 End[1,5)a:1", ByMode(chopThenStitch));
         Assert.AreEqual("CodeGenerationFailed BeatStreamable`2", ColumnarFallbacks(chopThenStitch));
         StringAssert.StartsWith(BuiltInColumnarMode(() => Operators.Ingress([I(1, 3), I(3, 5)]).Stitch()), Refuses("Stitch"));
-        Assert.AreEqual("row: Start[1,inf)a:1 Start[3,inf)a:1 End[1,3)a:1 End[3,5)a:1 | columnar: " + "throws InvalidOperationException: " + Refuses("Stitch"),
+        Assert.AreEqual("row: Start[1,inf)a:1 End[1,5)a:1 | columnar: " + "throws InvalidOperationException: " + Refuses("Stitch"),
             ByMode(() => Operators.Collect(Operators.Ingress([I(1, 3), I(3, 5)]).Stitch())));
         Func<List<EventDto>> stitch = () => Operators.Collect(ByMembers(Operators.Ingress([I(1, 3), I(3, 5)])).Stitch());
         Assert.AreEqual("row: Start[1,inf)a:1 End[1,5)a:1 | columnar: Start[1,inf)a:1 End[1,5)a:1", ByMode(stitch));

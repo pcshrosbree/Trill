@@ -35,7 +35,7 @@ namespace SimpleTesting
         public StructKeyHolder H;
     }
 
-    // A class with no Equals of its own: its default comparer compares references.
+    // A class with no Equals of its own: its default comparer compares its members.
     public sealed class StructKeyHolder
     {
         public int Value;
@@ -418,8 +418,8 @@ namespace SimpleTesting
 
     // A struct key with no public property and no equality of its own is compared and hashed by every instance field,
     // public or not (fork issue #153), in each mode. Every key below is distinct for each of the 20 rows, except the
-    // class-field case, whose keys are equal within a parity, and the empty struct and the null-member cases, whose
-    // keys are all equal.
+    // class-field case (whose class compares its members), the empty struct and the null-member cases, whose keys are
+    // all equal.
     public abstract class StructKeyPrivateFieldTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
     {
         internal StructKeyPrivateFieldTestsBase(bool columnar, bool strict)
@@ -520,12 +520,12 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void JoinOnFrameworkStruct() => Assert.AreEqual(StructKeyHelpers.EachWithItself(), StructKeyHelpers.Pairs(e => StructKeyHelpers.Scope(e.V)));
 
-        // A private field of a class with no Equals compares references: the rows of one parity hold one holder.
+        // A private field holding a class with no Equals compares the class by its members: the two holders are equal.
         [TestMethod, TestCategory("Gated")]
-        public void GroupByPrivateFieldOfClass() => Assert.AreEqual(StructKeyHelpers.ByParity(), StructKeyHelpers.HeldGroups(e => new StructKeyClassPriv(e.H)));
+        public void GroupByPrivateFieldOfClass() => Assert.AreEqual(StructKeyHelpers.AllTogether(), StructKeyHelpers.HeldGroups(e => new StructKeyClassPriv(e.H)));
 
         [TestMethod, TestCategory("Gated")]
-        public void JoinOnPrivateFieldOfClass() => Assert.AreEqual(StructKeyHelpers.WithinParity(), StructKeyHelpers.HeldPairs(e => new StructKeyClassPriv(e.H)));
+        public void JoinOnPrivateFieldOfClass() => Assert.AreEqual(StructKeyHelpers.EveryPair(), StructKeyHelpers.HeldPairs(e => new StructKeyClassPriv(e.H)));
 
         // Structs whose only field is compiler-generated keep .NET's comparer: generated code cannot name the field.
         [TestMethod, TestCategory("Gated")]

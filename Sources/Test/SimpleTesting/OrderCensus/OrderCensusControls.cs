@@ -167,11 +167,12 @@ namespace SimpleTesting
         public void ReplayRefusesABaseKeyNotInTheBuild()
             => ReplayUnclassified(new[] { P(1, 1, 1) }, new[] { P(2, 1, 1) }, "key-text-not-in-the-build");
 
-        // Two keys that print alike but are two partitions to the engine (a class with no Equals of its own).
+        // Two keys that print alike but are two partitions to the engine (a class that compares references: its field is
+        // read-only, so the engine does not compare it by its members).
         [TestMethod, TestCategory("Gated")]
         public void ReplayRefusesAKeyTextInTwoPartitions()
         {
-            var arm = new[] { PartitionedStreamEvent.CreatePoint(new RefKey { V = 1 }, 1, 1), PartitionedStreamEvent.CreatePoint(new RefKey { V = 1 }, 2, 2) };
+            var arm = new[] { PartitionedStreamEvent.CreatePoint(new RefKey(1), 1, 1), PartitionedStreamEvent.CreatePoint(new RefKey(1), 2, 2) };
             ReplayUnclassified(arm, arm, "key-text-in-two-partitions");
         }
 
@@ -225,7 +226,9 @@ namespace SimpleTesting
 
         public sealed class RefKey
         {
-            public int V;
+            public readonly int V;
+
+            public RefKey(int v) => this.V = v;
         }
 
         // Equal by value through IEquatable only: object.Equals tells two instances apart, the engine does not.

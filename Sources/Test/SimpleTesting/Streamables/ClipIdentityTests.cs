@@ -32,9 +32,6 @@ namespace SimpleTesting
         // Row mode's rows for a Join on the edges a1 over [1,7) and b2 over [4,9) that passes them on, clipped at 8.
         internal const string ClippedEdges = "1+:a1, 4+:b2, end 1-7:a1, end 4-8:b2";
 
-        // The same with the end edges given new objects: no end edge ends its start edge, so both are clipped at 8.
-        internal const string ClippedNewEndObjects = "1+:a1, 4+:b2, end 1-8:a1, end 4-8:b2";
-
         // A comparer that reads the fields, so that a Join matches the edges itself.
         internal static readonly IEqualityComparerExpression<JoinPayload> Fields
             = new EqualityComparerExpression<JoinPayload>((x, y) => x.Name == y.Name && x.Value == y.Value, x => x.Value);
@@ -46,7 +43,7 @@ namespace SimpleTesting
             return new[] { StreamEvent.CreateStart(1, a), StreamEvent.CreateStart(4, b), StreamEvent.CreateEnd(7, 1, a), StreamEvent.CreateEnd(9, 4, b) };
         }
 
-        // Each end edge carries a new object with its start edge's fields: malformed input.
+        // Each end edge carries a new object with its start edge's fields, which is equal to it.
         internal static StreamEvent<JoinPayload>[] NewEndObjects()
             => new[]
             {
@@ -148,38 +145,33 @@ namespace SimpleTesting
         }
     }
 
-    // ClipEventDuration on class payloads whose default comparer compares references (#197). Clip matches each left end
-    // edge to its start edge with that comparer. Rows converted from columnar batches carry a new object for each edge,
-    // so such an end edge missed its start edge, and Clip kept the event until the next right event, with no error.
-    // When an end edge that is not null misses, Clip now throws as the query leaves its time (or both inputs complete)
-    // if a start edge that is not null and has its start time and key is still stored; and a Join passes on that its
-    // inputs' rows were converted. Row mode is the oracle: where nothing throws, every mode gives its rows. A query
-    // that throws stops in the middle of a batch, so these tests do not check the memory pools.
+    // ClipEventDuration on class payloads with no Equals of their own (#197). Clip matches each left end edge to its
+    // start edge with the payload comparer. Rows converted from columnar batches carry a new object for each edge. When
+    // such a class compared references, a converted end edge missed its start edge, and Clip threw. It now compares its
+    // members, so a converted end edge finds its start edge, and every mode gives row mode's rows; strict columnar mode
+    // still refuses a Join whose comparer columnar code cannot use. Clip's check stays for a class that compares
+    // references (ClassByMembersSelfReferencePayloadTests.ClipOnConvertedEdgesOfAClassHoldingItself).
     public abstract class ClipIdentityTestsBase : TestWithConfigSettingsWithoutMemoryLeakDetection
     {
         // Trill hashes a long key to its low 32 bits, so 0 and this key have the same hash code.
         private const long SameHashKey = 0x100000000L;
 
-        private readonly bool columnar;
         private readonly bool strict;
 
         internal ClipIdentityTestsBase(bool columnar, bool strict)
             : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict))
-        {
-            this.columnar = columnar;
-            this.strict = strict;
-        }
+            => this.strict = strict;
 
         // The issue's query. The Join's selector cannot be generated, so in columnar mode the Join converts both inputs
-        // to rows and passes on the left payloads; Clip misses a1's end edge at 7.
+        // to rows and passes on the left payloads; Clip matches a1's end edge at 7 by its members.
         [TestMethod, TestCategory("Gated")]
         public void ClipAfterAJoinThatFallsBack()
-            => Throws(ClipIdentityHelpers.ClippedEdges, () => Joined().ClipEventDuration(ClipIdentityHelpers.PointAt(8)), ClipIdentityStrictRefusal.CodeGeneration);
+            => GivesPlain(ClipIdentityHelpers.ClippedEdges, () => Joined().ClipEventDuration(ClipIdentityHelpers.PointAt(8)), ClipIdentityStrictRefusal.CodeGeneration);
 
-        // The same with no right row, so nothing clips a1 later: Clip throws at the end edge itself.
+        // The same with no right row, so nothing clips a1 later.
         [TestMethod, TestCategory("Gated")]
         public void ClipAfterAJoinThatFallsBackWithNoRightRow()
-            => Throws("1+:a1, 4+:b2, end 1-7:a1, end 4-9:b2", () => Joined().ClipEventDuration(new StreamEvent<int>[0].ToObservable().ToStreamable()), ClipIdentityStrictRefusal.CodeGeneration);
+            => GivesPlain("1+:a1, 4+:b2, end 1-7:a1, end 4-9:b2", () => Joined().ClipEventDuration(new StreamEvent<int>[0].ToObservable().ToStreamable()), ClipIdentityStrictRefusal.CodeGeneration);
 
         // The Join on its own gives row mode's rows: its field comparer matches the edges.
         [TestMethod, TestCategory("Gated")]
@@ -211,11 +203,11 @@ namespace SimpleTesting
                 JoinClassPayloadHelpers.PlainText,
                 ClipIdentityStrictRefusal.CodeGeneration);
 
-        // The Join's default comparer cannot be used by columnar code, so the Join converts its inputs; it starts no
-        // right row after the edges, so it does not throw itself, and Clip misses a1's end edge.
+        // The Join's default comparer cannot be used by columnar code, so the Join converts its inputs, and Clip matches
+        // the converted end edges by their members.
         [TestMethod, TestCategory("Gated")]
         public void ClipAfterAJoinWithTheDefaultComparer()
-            => Throws(
+            => GivesPlain(
                 ClipIdentityHelpers.ClippedEdges,
                 () => JoinClassPayloadHelpers.Edges(JoinClassPayloadHelpers.Plain).Join(JoinClassPayloadHelpers.Ingress(false, StreamEvent.CreateStart(0, 7)), (l, r) => l)
                     .ClipEventDuration(ClipIdentityHelpers.PointAt(8)),
@@ -225,18 +217,18 @@ namespace SimpleTesting
         // mode, and passes on the left payloads.
         [TestMethod, TestCategory("Gated")]
         public void ClipAfterAJoinWhenOnlyTheLeftInputIsColumnar()
-            => Throws(ClipIdentityHelpers.ClippedEdges, () => LeftWithFields().Join(JoinClassPayloadTestsBase.RowOnlySeven(), (l, r) => l).ClipEventDuration(ClipIdentityHelpers.PointAt(8)));
+            => GivesPlain(ClipIdentityHelpers.ClippedEdges, () => LeftWithFields().Join(JoinClassPayloadTestsBase.RowOnlySeven(), (l, r) => l).ClipEventDuration(ClipIdentityHelpers.PointAt(8)));
 
         // Only the right input is columnar, and the selector passes on the right payloads.
         [TestMethod, TestCategory("Gated")]
         public void ClipAfterAJoinThatPassesOnItsRightPayloads()
-            => Throws(ClipIdentityHelpers.ClippedEdges, () => JoinClassPayloadTestsBase.RowOnlySeven().Join(LeftWithFields(), (l, r) => r).ClipEventDuration(ClipIdentityHelpers.PointAt(8)));
+            => GivesPlain(ClipIdentityHelpers.ClippedEdges, () => JoinClassPayloadTestsBase.RowOnlySeven().Join(LeftWithFields(), (l, r) => r).ClipEventDuration(ClipIdentityHelpers.PointAt(8)));
 
         // A second Join, both of whose inputs are rows, passes on that the first one's left rows were converted. Its right
-        // start edge never ends, so the second Join joins nothing after the end edges and does not throw itself.
+        // start edge never ends, so the second Join joins nothing after the end edges.
         [TestMethod, TestCategory("Gated")]
         public void ClipAfterTwoJoins()
-            => Throws(
+            => GivesPlain(
                 ClipIdentityHelpers.ClippedEdges,
                 () => LeftWithFields().Join(JoinClassPayloadTestsBase.RowOnlySeven(), (l, r) => l).Join(ClipIdentityHelpers.RowOnlyStartAtZero(), (l, r) => l)
                     .ClipEventDuration(ClipIdentityHelpers.PointAt(8)));
@@ -254,22 +246,21 @@ namespace SimpleTesting
         public void ClipAfterAJoinThatBuildsPayloadsBeforeTheEndEdges()
             => Gives("1+:a8, 4+:b9, end 1-5:a8, end 4-5:b9", () => BuildsPayloads().ClipEventDuration(ClipIdentityHelpers.PointAt(5)), JoinClassPayloadHelpers.PlainText);
 
-        // The same clipped at 8. The Join builds a new object for each end edge too, so in row mode a1's end edge does not
-        // end its start edge, and Clip keeps a1 until 8. The columnar modes cannot tell that from a lost match and throw.
+        // The same clipped at 8. The Join builds a new object for each end edge too, equal to its start edge's, so a1's
+        // end edge ends its start edge at 7 in every mode.
         [TestMethod, TestCategory("Gated")]
         public void ClipAfterAJoinThatBuildsPayloads()
-            => Throws("1+:a8, 4+:b9, end 1-8:a8, end 4-8:b9", () => BuildsPayloads().ClipEventDuration(ClipIdentityHelpers.PointAt(8)));
+            => GivesPlain("1+:a8, 4+:b9, end 1-7:a8, end 4-8:b9", () => BuildsPayloads().ClipEventDuration(ClipIdentityHelpers.PointAt(8)));
 
         // Clip on converted rows with no Join.
         [TestMethod, TestCategory("Gated")]
         public void ClipOnConvertedEdges()
-            => Throws(ClipIdentityHelpers.ClippedEdges, () => ClipIdentityHelpers.Converted(ClipIdentityHelpers.EdgeEvents()).ClipEventDuration(ClipIdentityHelpers.PointAt(8)));
+            => GivesPlain(ClipIdentityHelpers.ClippedEdges, () => ClipIdentityHelpers.Converted(ClipIdentityHelpers.EdgeEvents()).ClipEventDuration(ClipIdentityHelpers.PointAt(8)));
 
-        // Malformed input: in row mode no end edge ends its start edge. Converted rows cannot tell that from a lost match,
-        // so the columnar modes throw.
+        // Each end edge carries a new object equal to its start edge's, so it ends its start edge in every mode.
         [TestMethod, TestCategory("Gated")]
         public void ClipOnEdgesWithNewEndObjects()
-            => Throws(ClipIdentityHelpers.ClippedNewEndObjects, () => ClipIdentityHelpers.Converted(ClipIdentityHelpers.NewEndObjects()).ClipEventDuration(ClipIdentityHelpers.PointAt(8)));
+            => GivesPlain(ClipIdentityHelpers.ClippedEdges, () => ClipIdentityHelpers.Converted(ClipIdentityHelpers.NewEndObjects()).ClipEventDuration(ClipIdentityHelpers.PointAt(8)));
 
         // Null stays null on converted rows: a null end edge did not end a1, and b2's end edge did not end a null start
         // edge. Two null edges match.
@@ -310,8 +301,7 @@ namespace SimpleTesting
                 JoinClassPayloadHelpers.PlainText);
 
         // a1 ends at 7, the right point's time. Its end edge reaches Clip before the point, and Clip takes the left row
-        // first at the same time: in the columnar modes it misses a1's start edge, and the point then ends a1 at 7, as
-        // row mode's end edge does. Every mode gives these rows.
+        // first at the same time. Every mode gives these rows.
         [TestMethod, TestCategory("Gated")]
         public void ClipOnAnEdgeEndedAtTheRightPointsTimeEndEdgeFirst() => SameTime(endEdgeFirst: true);
 
@@ -324,7 +314,7 @@ namespace SimpleTesting
         public void ClipOnAnEdgeWhenBothInputsEndAtItsEndEdge()
         {
             var a = JoinClassPayloadHelpers.Plain("a", 1);
-            Throws(
+            GivesPlain(
                 "1+:a1, end 1-7:a1",
                 () => JoinClassPayloadHelpers.IngressThatStops(StreamEvent.CreateStart(1, a), StreamEvent.CreateEnd(7, 1, a)).ColumnToRow()
                     .ClipEventDuration(JoinClassPayloadHelpers.IngressThatStops(StreamEvent.CreatePunctuation<int>(7))));
@@ -341,7 +331,10 @@ namespace SimpleTesting
         }
 
         // An end edge that matches no start edge, with no stored start edge it may have ended: Clip records nothing for
-        // it. The rows do not show that, so the test reads the pipe's list once the end edge is processed.
+        // it. The rows do not show that, so the test reads the pipe's list once the end edge is processed. JoinPayload
+        // compares its members, so Clip records no miss for it in any case;
+        // ClassByMembersSelfReferencePayloadTests.ClipRecordsNoMissWithoutAStartEdgeOfAClassHoldingItself checks the
+        // case where the check applies.
         [TestMethod, TestCategory("Gated")]
         public void ClipRecordsNoMissWithoutAStartEdge()
         {
@@ -402,19 +395,9 @@ namespace SimpleTesting
             Assert.AreEqual("1+:a1, end 1-7:a1", string.Join(", ", given.OrderBy(e => e.IsEnd ? e.EndTime : e.StartTime).Select(e => JoinClassPayloadHelpers.Row(e, JoinClassPayloadHelpers.PlainText))));
         }
 
-        // Row mode gives these rows. The columnar modes throw the exception for lost payload identity while the query
-        // runs, after rows that row mode gives too.
-        private void Throws(string rowModeRows, Func<IStreamable<Empty, JoinPayload>> build, ClipIdentityStrictRefusal refusal = ClipIdentityStrictRefusal.None)
-        {
-            if (Refused(build, refusal)) return;
-            if (!this.columnar)
-            {
-                Assert.AreEqual(rowModeRows, JoinClassPayloadHelpers.Rows(build()));
-                return;
-            }
-
-            JoinPartitionedHelpers.Throws(rowModeRows, "ClipEventDuration", build(), JoinClassPayloadHelpers.PlainText);
-        }
+        // Every mode gives row mode's rows of JoinPayload.
+        private void GivesPlain(string rowModeRows, Func<IStreamable<Empty, JoinPayload>> build, ClipIdentityStrictRefusal refusal = ClipIdentityStrictRefusal.None)
+            => Gives(rowModeRows, build, JoinClassPayloadHelpers.PlainText, refusal);
 
         // Every mode gives these rows.
         private void Gives<T>(string expected, Func<IStreamable<Empty, T>> build, Func<T, string> text, ClipIdentityStrictRefusal refusal = ClipIdentityStrictRefusal.None)
@@ -467,26 +450,25 @@ namespace SimpleTesting
         // Trill hashes a long key to its low 32 bits, so 0 and this key have the same hash code.
         private const long SameHashKey = 0x100000000L;
 
-        private readonly bool columnar;
-
         internal ClipIdentityPartitionedTestsBase(bool columnar, bool strict)
             : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict))
-            => this.columnar = columnar;
+        {
+        }
 
         [TestMethod, TestCategory("Gated")]
-        public void ClipOnEdges() => Throws(ClipIdentityHelpers.ClippedEdges, Partitioned(ClipIdentityHelpers.EdgeEvents()).ClipEventDuration(PointAt(8)));
+        public void ClipOnEdges() => GivesPlain(ClipIdentityHelpers.ClippedEdges, Partitioned(ClipIdentityHelpers.EdgeEvents()).ClipEventDuration(PointAt(8)));
 
         // A Join with a field comparer passes on its left payloads.
         [TestMethod, TestCategory("Gated")]
         public void ClipAfterAJoin()
-            => Throws(
+            => GivesPlain(
                 ClipIdentityHelpers.ClippedEdges,
                 Partitioned(ClipIdentityHelpers.EdgeEvents()).SetProperty().PayloadEqualityComparer(ClipIdentityHelpers.Fields)
                     .Join(Partitioned(StreamEvent.CreateInterval(0, 20, 7)), (l, r) => l).ClipEventDuration(PointAt(8)));
 
-        // Malformed input: in row mode no end edge ends its start edge; the columnar modes throw.
+        // Each end edge carries a new object equal to its start edge's, so it ends its start edge in every mode.
         [TestMethod, TestCategory("Gated")]
-        public void ClipOnEdgesWithNewEndObjects() => Throws(ClipIdentityHelpers.ClippedNewEndObjects, Partitioned(ClipIdentityHelpers.NewEndObjects()).ClipEventDuration(PointAt(8)));
+        public void ClipOnEdgesWithNewEndObjects() => GivesPlain(ClipIdentityHelpers.ClippedEdges, Partitioned(ClipIdentityHelpers.NewEndObjects()).ClipEventDuration(PointAt(8)));
 
         [TestMethod, TestCategory("Gated")]
         public void ClipOnAStartEdgeAndANullEndEdge()
@@ -516,7 +498,7 @@ namespace SimpleTesting
                 Partitioned(ClipIdentityHelpers.LongEdge()).Union(ClipIdentityHelpers.Kept(ClipIdentityHelpers.ShortEdge()).Partition(p => 1)).ClipEventDuration(PointAt(8)),
                 JoinClassPayloadHelpers.PlainText);
 
-        // a1's end edge is at the right point's time, and Clip takes it first; the point then ends a1 at 7.
+        // a1's end edge is at the right point's time, so a1 ends at 7.
         [TestMethod, TestCategory("Gated")]
         public void ClipOnAnEdgeEndedAtTheRightPointsTime()
         {
@@ -529,7 +511,7 @@ namespace SimpleTesting
         public void ClipOnAnEdgeWhenBothInputsEndAtItsEndEdge()
         {
             var a = JoinClassPayloadHelpers.Plain("a", 1);
-            Throws("1+:a1, end 1-7:a1", JoinClassPayloadHelpers.IngressThatStops(StreamEvent.CreateStart(1, a), StreamEvent.CreateEnd(7, 1, a)).Partition(e => 1)
+            GivesPlain("1+:a1, end 1-7:a1", JoinClassPayloadHelpers.IngressThatStops(StreamEvent.CreateStart(1, a), StreamEvent.CreateEnd(7, 1, a)).Partition(e => 1)
                 .ClipEventDuration(JoinClassPayloadHelpers.IngressThatStops(StreamEvent.CreatePunctuation<int>(7)).Partition(e => 1)));
         }
 
@@ -541,7 +523,9 @@ namespace SimpleTesting
             JoinPartitionedHelpers.Gives("5+:a1, end 5-8:a1", Partitioned(new StreamEvent<JoinPayload>(5, 5, a), StreamEvent.CreateStart(5, a)).ClipEventDuration(PointAt(8)), JoinClassPayloadHelpers.PlainText);
         }
 
-        // An end edge with no stored start edge it may have ended: the partition's list stays empty.
+        // An end edge with no stored start edge it may have ended: the partition's list stays empty. As above, JoinPayload
+        // records no miss in any case; PartitionedClipRecordsNoMissWithoutAStartEdgeOfAClassHoldingItself checks the case
+        // where the check applies.
         [TestMethod, TestCategory("Gated")]
         public void ClipRecordsNoMissWithoutAStartEdge()
         {
@@ -565,11 +549,8 @@ namespace SimpleTesting
 
         private static IStreamable<PartitionKey<int>, int> PointAt(long time) => Partitioned(StreamEvent.CreatePoint(time, 0));
 
-        private void Throws(string rowModeRows, IStreamable<PartitionKey<int>, JoinPayload> query)
-        {
-            if (this.columnar) JoinPartitionedHelpers.Throws(rowModeRows, "ClipEventDuration", query, JoinClassPayloadHelpers.PlainText);
-            else JoinPartitionedHelpers.Gives(rowModeRows, query, JoinClassPayloadHelpers.PlainText);
-        }
+        // Every mode gives row mode's rows of JoinPayload.
+        private static void GivesPlain(string rowModeRows, IStreamable<PartitionKey<int>, JoinPayload> query) => JoinPartitionedHelpers.Gives(rowModeRows, query, JoinClassPayloadHelpers.PlainText);
     }
 
     [TestClass]

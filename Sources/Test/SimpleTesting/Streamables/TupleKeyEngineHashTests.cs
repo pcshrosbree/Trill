@@ -112,10 +112,15 @@ namespace SimpleTesting
         public void PrivateFieldStructMemberEqualsAsDotNet()
             => AssertAnswers("True False", ValueTuple.Create(1, new StructKeyPrivOnly(1)), ValueTuple.Create(1, new StructKeyPrivOnly(1)), ValueTuple.Create(1, new StructKeyPrivOnly(1)), ValueTuple.Create(1, new StructKeyPrivOnly(2)));
 
-        // Two distinct holders whose members are equal: a class with no Equals compares references.
+        // Two distinct holders whose members are equal: a class with no Equals compares its members, so the tuples are
+        // equal, where .NET's tuple equality says they differ.
         [TestMethod, TestCategory("Gated")]
-        public void ClassMemberWithoutEqualsComparesReferences()
-            => AssertAnswers("True False", ValueTuple.Create(1, Holder1), ValueTuple.Create(1, Holder1), ValueTuple.Create(1, Holder1), ValueTuple.Create(1, Holder2));
+        public void ClassMemberWithoutEqualsComparesMembers()
+        {
+            var equals = EqualityComparerExpression<ValueTuple<int, StructKeyHolder>>.DefaultEqualsFunction;
+            Assert.AreEqual("True True", equals(ValueTuple.Create(1, Holder1), ValueTuple.Create(1, Holder1)) + " " + equals(ValueTuple.Create(1, Holder1), ValueTuple.Create(1, Holder2)));
+            Assert.IsFalse(EqualityComparer<ValueTuple<int, StructKeyHolder>>.Default.Equals(ValueTuple.Create(1, Holder1), ValueTuple.Create(1, Holder2)), ".NET's answer");
+        }
 
         [TestMethod, TestCategory("Gated")]
         public void NullSystemTupleEqualsOnlyNull() => AssertAnswers("True False", NullTuple, NullTuple, NullTuple, Tuple.Create(1, 2));

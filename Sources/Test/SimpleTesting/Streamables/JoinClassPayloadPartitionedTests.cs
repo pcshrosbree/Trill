@@ -37,115 +37,70 @@ namespace SimpleTesting
         internal static void Gives<T>(string expected, IStreamable<PartitionKey<int>, T> query, Func<T, string> text)
             => Assert.AreEqual(expected, string.Join(", ", query.ToStreamEventObservable().ToEnumerable().Where(e => e.IsData)
                 .OrderBy(e => e.IsEnd ? e.EndTime : e.StartTime).ThenBy(e => Row(e, text), StringComparer.Ordinal).Select(e => Row(e, text))));
-
-        // The query throws the exception for lost payload identity while it runs, and every row it gave before is one
-        // of row mode's rows.
-        internal static void Throws<T>(string rowModeRows, string operatorName, IStreamable<PartitionKey<int>, T> query, Func<T, string> text)
-            => Throws(rowModeRows, operatorName, given => query.ToStreamEventObservable().Where(e => e.IsData).Do(e => given.Add(Row(e, text))).ToEnumerable().Count());
-
-        // The same for a stream with no key.
-        internal static void Throws<T>(string rowModeRows, string operatorName, IStreamable<Empty, T> query, Func<T, string> text)
-            => Throws(rowModeRows, operatorName, given => query.ToStreamEventObservable().Where(e => e.IsData).Do(e => given.Add(JoinClassPayloadHelpers.Row(e, text))).ToEnumerable().Count());
-
-        private static void Throws(string rowModeRows, string operatorName, Action<List<string>> run)
-        {
-            var given = new List<string>();
-            Exception thrown = null;
-            try
-            {
-                run(given);
-            }
-            catch (Exception e)
-            {
-                thrown = e;
-                while (thrown is AggregateException && thrown.InnerException != null)
-                {
-                    thrown = thrown.InnerException;
-                }
-            }
-
-            Assert.IsInstanceOfType(thrown, typeof(InvalidOperationException), "the query gave no InvalidOperationException; it gave rows [" + string.Join(", ", given) + "] or threw " + thrown?.GetType().Name);
-            StringAssert.StartsWith(thrown.Message, operatorName + " cannot tell whether an end edge of payload type 'SimpleTesting.JoinPayload' ended a start edge with the same start time and key");
-            var expected = rowModeRows.Length == 0 ? new List<string>() : rowModeRows.Split(", ").ToList();
-            foreach (var row in given)
-            {
-                Assert.IsTrue(expected.Remove(row), "before the exception the query gave a row that row mode does not: " + row + " (all rows before it: " + string.Join(", ", given) + ")");
-            }
-        }
     }
 
-    // Join and WhereNotExists on partitioned streams of a class payload whose default comparer compares references.
-    // Partition() gives rows: in columnar mode it converts its input's batches, with a new object for each payload, and
-    // passes the rows on, so an end edge does not find its start edge in the operator after it. As for streams that
-    // are not partitioned (JoinClassPayloadEdgeTests), the operator throws when its rows would depend on whether such a
-    // start edge ended, and gives row mode's rows when they do not. Strict columnar mode runs these queries too.
+    // Join and WhereNotExists on partitioned streams of a class payload with no Equals of its own. Partition() gives
+    // rows: in columnar mode it converts its input's batches, with a new object for each payload, and passes the rows
+    // on. The class compares its members, so an end edge finds its start edge in the operator after it, and, as for
+    // streams that are not partitioned (JoinClassPayloadEdgeTests), every mode gives row mode's rows. Strict columnar
+    // mode runs these queries too.
     public abstract class JoinClassPayloadPartitionedTestsBase : TestWithConfigSettingsWithoutMemoryLeakDetection
     {
         // Where one stream holds both inputs, the other input's value v is a payload whose Value is OtherTag + v.
         private const int OtherTag = 100;
 
-        private readonly bool columnar;
         private readonly JoinPartitionedForm form;
 
         internal JoinClassPayloadPartitionedTestsBase(bool columnar, bool strict, JoinPartitionedForm form)
             : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict))
-        {
-            this.columnar = columnar;
-            this.form = form;
-        }
+            => this.form = form;
 
-        // The other input's interval ends at 20 and joins the stored start edges.
+        // Each end edge ends its start edge, so no start edge is stored when the other input's interval ends at 20.
         [TestMethod, TestCategory("Gated")]
-        public void JoinOnEdges() => JoinThrows(JoinClassPayloadHelpers.JoinedEdges, Edges(), Seven());
+        public void JoinOnEdges() => JoinGives(JoinClassPayloadHelpers.JoinedEdges, Edges(), Seven());
 
         [TestMethod, TestCategory("Gated")]
-        public void JoinOnEdgesOnTheRight() => JoinThrows(JoinClassPayloadHelpers.JoinedEdges, Edges(), Seven(), edgesOnTheRight: true);
+        public void JoinOnEdgesOnTheRight() => JoinGives(JoinClassPayloadHelpers.JoinedEdges, Edges(), Seven(), edgesOnTheRight: true);
 
-        // The other ways a row of the other input joins the stored start edges after their end edges: its start edge,
-        // its interval's start and its end edge.
+        // After the end edges no start edge is stored, so a later row of the other input joins nothing, whether it is
+        // a start edge, an interval or an end edge.
         [TestMethod, TestCategory("Gated")]
-        public void JoinOnEdgesThenAStartEdge() => JoinThrows(string.Empty, Edges(), new[] { StreamEvent.CreateStart(10, 7) });
-
-        [TestMethod, TestCategory("Gated")]
-        public void JoinOnEdgesOnTheRightThenAStartEdge() => JoinThrows(string.Empty, Edges(), new[] { StreamEvent.CreateStart(10, 7) }, edgesOnTheRight: true);
+        public void JoinOnEdgesThenAStartEdge() => JoinGives(string.Empty, Edges(), new[] { StreamEvent.CreateStart(10, 7) });
 
         [TestMethod, TestCategory("Gated")]
-        public void JoinOnEdgesThenAnInterval() => JoinThrows(string.Empty, EdgesThenPunctuation(), IntervalAtTen());
+        public void JoinOnEdgesOnTheRightThenAStartEdge() => JoinGives(string.Empty, Edges(), new[] { StreamEvent.CreateStart(10, 7) }, edgesOnTheRight: true);
 
         [TestMethod, TestCategory("Gated")]
-        public void JoinOnEdgesOnTheRightThenAnInterval() => JoinThrows(string.Empty, EdgesThenPunctuation(), IntervalAtTen(), edgesOnTheRight: true);
+        public void JoinOnEdgesThenAnInterval() => JoinGives(string.Empty, EdgesThenPunctuation(), IntervalAtTen());
 
         [TestMethod, TestCategory("Gated")]
-        public void JoinOnEdgesDuringAnEdge() => JoinThrows(JoinClassPayloadHelpers.JoinedEdges, Edges(), new[] { StreamEvent.CreateStart(0, 7), StreamEvent.CreateEnd(12, 0, 7) });
+        public void JoinOnEdgesOnTheRightThenAnInterval() => JoinGives(string.Empty, EdgesThenPunctuation(), IntervalAtTen(), edgesOnTheRight: true);
+
+        [TestMethod, TestCategory("Gated")]
+        public void JoinOnEdgesDuringAnEdge() => JoinGives(JoinClassPayloadHelpers.JoinedEdges, Edges(), new[] { StreamEvent.CreateStart(0, 7), StreamEvent.CreateEnd(12, 0, 7) });
 
         [TestMethod, TestCategory("Gated")]
         public void JoinOnEdgesOnTheRightDuringAnEdge()
-            => JoinThrows(JoinClassPayloadHelpers.JoinedEdges, Edges(), new[] { StreamEvent.CreateStart(0, 7), StreamEvent.CreateEnd(12, 0, 7) }, edgesOnTheRight: true);
+            => JoinGives(JoinClassPayloadHelpers.JoinedEdges, Edges(), new[] { StreamEvent.CreateStart(0, 7), StreamEvent.CreateEnd(12, 0, 7) }, edgesOnTheRight: true);
 
-        // The other input's start edge is at a1's end edge's time; it joins a1's stored start edge after the end edge
-        // missed it. Row mode gives no rows.
+        // The other input's start edge is at a1's end edge's time, which ends a1 first: no rows.
         [TestMethod, TestCategory("Gated")]
-        public void JoinOnAnEdgeEndedAsAnEdgeStarts() => JoinThrows(string.Empty, OneEdge(), new[] { StreamEvent.CreateStart(7, 7) });
-
-        [TestMethod, TestCategory("Gated")]
-        public void JoinOnAnEdgeOnTheRightEndedAsAnEdgeStarts() => JoinThrows(string.Empty, OneEdge(), new[] { StreamEvent.CreateStart(7, 7) }, edgesOnTheRight: true);
-
-        // Malformed input: each end edge carries a new object, so in row mode it ends no start edge and nothing
-        // throws. Converted rows cannot tell that from an end edge that carried its start edge's object, so columnar
-        // mode throws here too.
-        [TestMethod, TestCategory("Gated")]
-        public void JoinOnEdgesWithNewEndObjects() => JoinThrows(JoinClassPayloadHelpers.JoinedEdges + ", end 1-20:7, end 4-20:7", NewEndObjects(true), Seven());
+        public void JoinOnAnEdgeEndedAsAnEdgeStarts() => JoinGives(string.Empty, OneEdge(), new[] { StreamEvent.CreateStart(7, 7) });
 
         [TestMethod, TestCategory("Gated")]
-        public void JoinOnEdgesOnTheRightWithNewEndObjects()
-            => JoinThrows(JoinClassPayloadHelpers.JoinedEdges + ", end 1-20:7, end 4-20:7", NewEndObjects(true), Seven(), edgesOnTheRight: true);
+        public void JoinOnAnEdgeOnTheRightEndedAsAnEdgeStarts() => JoinGives(string.Empty, OneEdge(), new[] { StreamEvent.CreateStart(7, 7) }, edgesOnTheRight: true);
+
+        // Each end edge carries a new object equal to its start edge's, so it ends its start edge in every mode.
+        [TestMethod, TestCategory("Gated")]
+        public void JoinOnEdgesWithNewEndObjects() => JoinGives(JoinClassPayloadHelpers.JoinedEdges, NewEndObjects(true), Seven());
 
         [TestMethod, TestCategory("Gated")]
-        public void WhereNotExistsOnAnEdgeWithANewEndObject() => WhereNotExistsThrows("1+:a1, end 1-5:a1, 6+:a1", NewEndObjects(false), new[] { StreamEvent.CreatePoint(5, 0) });
+        public void JoinOnEdgesOnTheRightWithNewEndObjects() => JoinGives(JoinClassPayloadHelpers.JoinedEdges, NewEndObjects(true), Seven(), edgesOnTheRight: true);
 
-        // In the rest of the Join tests the rows do not depend on whether an end edge ended a stored start edge, and
-        // every mode gives row mode's rows. Here a1 stays open and the end edge from 4 to 9 has no start edge; a1's
-        // start time is not 4.
+        [TestMethod, TestCategory("Gated")]
+        public void WhereNotExistsOnAnEdgeWithANewEndObject() => WhereNotExistsGives("1+:a1, end 1-5:a1, 6+:a1, end 6-7:a1", NewEndObjects(false), new[] { StreamEvent.CreatePoint(5, 0) });
+
+        // Here a1 stays open and the end edge from 4 to 9 has no start edge; a1's start time is not 4.
         [TestMethod, TestCategory("Gated")]
         public void JoinOnAnOpenStartEdgeAndAnEndEdgeWithoutAStart() => JoinGives("1+:7, end 4-9:7, end 1-20:7", OpenStartAndEndWithoutStart(4), Seven());
 
@@ -160,27 +115,27 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void JoinOnANullStartEdgeAndAnEndEdgeOfAnObject() => JoinGives("1+:7, end 1-7:7, end 1-20:7", NullStartAndEndOfAnObject(), Seven());
 
-        // The other input's interval ends at a1's end edge's time, before the end edge misses a1's start edge, and
-        // nothing joins it afterwards.
+        // The other input's interval ends at a1's end edge's time, before the end edge is read, and nothing joins the end
+        // edge afterwards.
         [TestMethod, TestCategory("Gated")]
         public void JoinOnAnEdgeEndedAsTheIntervalEnds() => JoinGives("1+:7, end 1-7:7", OneEdge(), new[] { StreamEvent.CreateInterval(0, 7, 7) });
 
         // a1 and b2 are shown again at 6, after the other input's point, so each needs its end edge.
         [TestMethod, TestCategory("Gated")]
-        public void WhereNotExistsOnEdges() => WhereNotExistsThrows(JoinClassPayloadHelpers.UnmatchedEdges, Edges(), new[] { StreamEvent.CreatePoint(5, 0) });
+        public void WhereNotExistsOnEdges() => WhereNotExistsGives(JoinClassPayloadHelpers.UnmatchedEdges, Edges(), new[] { StreamEvent.CreatePoint(5, 0) });
 
         // a1 and b2 are hidden until the other input's interval ends at 12; then they would be shown.
         [TestMethod, TestCategory("Gated")]
-        public void WhereNotExistsOnEdgesUnderAnIntervalThatEnds() => WhereNotExistsThrows(string.Empty, Edges(), new[] { StreamEvent.CreateInterval(0, 12, 0) });
+        public void WhereNotExistsOnEdgesUnderAnIntervalThatEnds() => WhereNotExistsGives(string.Empty, Edges(), new[] { StreamEvent.CreateInterval(0, 12, 0) });
 
-        // a1 is shown when its end edge misses it; the other input's start edge at 9 would end it from 1 to 9.
+        // a1's end edge ends it at 7, before the other input's start edge at 9.
         [TestMethod, TestCategory("Gated")]
-        public void WhereNotExistsOnAnEdgeThenAStartEdge() => WhereNotExistsThrows("1+:a1, end 1-7:a1", OneEdge(), new[] { StreamEvent.CreateStart(9, 0) });
+        public void WhereNotExistsOnAnEdgeThenAStartEdge() => WhereNotExistsGives("1+:a1, end 1-7:a1", OneEdge(), new[] { StreamEvent.CreateStart(9, 0) });
 
         // Both inputs end at a1's end edge's time without moving time forward.
         [TestMethod, TestCategory("Gated")]
         public void WhereNotExistsOnAnEdgeWhenBothInputsEndAtItsEndEdge()
-            => WhereNotExistsThrows("1+:a1, end 1-7:a1", OneEdge(), new[] { StreamEvent.CreatePunctuation<int>(7) }, stops: true);
+            => WhereNotExistsGives("1+:a1, end 1-7:a1", OneEdge(), new[] { StreamEvent.CreatePunctuation<int>(7) }, stops: true);
 
         // The other input's start edge at a1's end edge's time hides a1 and so gives its end edge: nothing throws.
         [TestMethod, TestCategory("Gated")]
@@ -216,20 +171,8 @@ namespace SimpleTesting
         protected static StreamEvent<JoinPayload>[] OpenStartAndEndWithoutStart(long endEdgeStart)
             => new[] { StreamEvent.CreateStart(1, JoinClassPayloadHelpers.Plain("a", 1)), StreamEvent.CreateEnd(9, endEdgeStart, JoinClassPayloadHelpers.Plain("b", 2)) };
 
-        protected void JoinThrows(string expected, StreamEvent<JoinPayload>[] edges, StreamEvent<int>[] other, bool edgesOnTheRight = false)
-        {
-            if (this.columnar) JoinPartitionedHelpers.Throws(expected, "Join", Join(edges, other, edgesOnTheRight, null, null), JoinClassPayloadHelpers.IntText);
-            else JoinGives(expected, edges, other, edgesOnTheRight);
-        }
-
         protected void JoinGives(string expected, StreamEvent<JoinPayload>[] edges, StreamEvent<int>[] other, bool edgesOnTheRight = false, Expression<Func<JoinPayload, long>> edgeKey = null, Expression<Func<int, long>> otherKey = null)
             => JoinPartitionedHelpers.Gives(expected, Join(edges, other, edgesOnTheRight, edgeKey, otherKey), JoinClassPayloadHelpers.IntText);
-
-        protected void WhereNotExistsThrows(string expected, StreamEvent<JoinPayload>[] edges, StreamEvent<int>[] other, bool stops = false)
-        {
-            if (this.columnar) JoinPartitionedHelpers.Throws(expected, "WhereNotExists", WhereNotExists(edges, other, stops, null, null), JoinClassPayloadHelpers.PlainText);
-            else WhereNotExistsGives(expected, edges, other, stops);
-        }
 
         protected void WhereNotExistsGives(string expected, StreamEvent<JoinPayload>[] edges, StreamEvent<int>[] other, bool stops = false, Expression<Func<JoinPayload, long>> edgeKey = null, Expression<Func<int, long>> otherKey = null)
             => JoinPartitionedHelpers.Gives(expected, WhereNotExists(edges, other, stops, edgeKey, otherKey), JoinClassPayloadHelpers.PlainText);
@@ -425,25 +368,25 @@ namespace SimpleTesting
             => this.columnar = columnar;
 
         [TestMethod, TestCategory("Gated")]
-        public void JoinOnEdges() => Throws(JoinClassPayloadHelpers.JoinedEdges, "Join", Edges().Join(RowOnlySeven(), (l, r) => r.Value), JoinClassPayloadHelpers.IntText);
+        public void JoinOnEdges() => Gives(JoinClassPayloadHelpers.JoinedEdges, Edges().Join(RowOnlySeven(), (l, r) => r.Value), JoinClassPayloadHelpers.IntText);
 
         [TestMethod, TestCategory("Gated")]
-        public void JoinOnEdgesOnTheRight() => Throws(JoinClassPayloadHelpers.JoinedEdges, "Join", RowOnlySeven().Join(Edges(), (l, r) => l.Value), JoinClassPayloadHelpers.IntText);
+        public void JoinOnEdgesOnTheRight() => Gives(JoinClassPayloadHelpers.JoinedEdges, RowOnlySeven().Join(Edges(), (l, r) => l.Value), JoinClassPayloadHelpers.IntText);
 
         [TestMethod, TestCategory("Gated")]
-        public void KeyedJoinOnEdges() => Throws(JoinClassPayloadHelpers.JoinedEdges, "Join", Edges().Join(RowOnlySeven(), l => 0, r => 0, (l, r) => r.Value), JoinClassPayloadHelpers.IntText);
+        public void KeyedJoinOnEdges() => Gives(JoinClassPayloadHelpers.JoinedEdges, Edges().Join(RowOnlySeven(), l => 0, r => 0, (l, r) => r.Value), JoinClassPayloadHelpers.IntText);
 
         [TestMethod, TestCategory("Gated")]
-        public void WhereNotExistsOnEdges() => Throws(JoinClassPayloadHelpers.UnmatchedEdges, "WhereNotExists", Edges().WhereNotExists(RowOnlyPointAtFive()), JoinClassPayloadHelpers.PlainText);
+        public void WhereNotExistsOnEdges() => Gives(JoinClassPayloadHelpers.UnmatchedEdges, Edges().WhereNotExists(RowOnlyPointAtFive()), JoinClassPayloadHelpers.PlainText);
 
         [TestMethod, TestCategory("Gated")]
         public void KeyedWhereNotExistsOnEdges()
-            => Throws(JoinClassPayloadHelpers.UnmatchedEdges, "WhereNotExists", Edges().WhereNotExists(RowOnlyPointAtFive(), l => 0, r => 0), JoinClassPayloadHelpers.PlainText);
+            => Gives(JoinClassPayloadHelpers.UnmatchedEdges, Edges().WhereNotExists(RowOnlyPointAtFive(), l => 0, r => 0), JoinClassPayloadHelpers.PlainText);
 
         // Inside GroupApply, with nothing on the right: each edge needs its end edge.
         [TestMethod, TestCategory("Gated")]
         public void GroupedWhereNotExistsOnEdges()
-            => Throws("1+:a1, 4+:b2, end 1-7:a1, end 4-9:b2", "WhereNotExists", Edges().GroupApply(p => 0, g => g.WhereNotExists(g.Where(p => false)), (k, v) => v), JoinClassPayloadHelpers.PlainText);
+            => Gives("1+:a1, 4+:b2, end 1-7:a1, end 4-9:b2", Edges().GroupApply(p => 0, g => g.WhereNotExists(g.Where(p => false)), (k, v) => v), JoinClassPayloadHelpers.PlainText);
 
         // A Union passes on the rows of both inputs: here an empty columnar stream and the rows that Partition()
         // converted.
@@ -453,13 +396,12 @@ namespace SimpleTesting
             var a = JoinClassPayloadHelpers.Plain("a", 1);
             var b = JoinClassPayloadHelpers.Plain("b", 2);
             var converted = new[] { StreamEvent.CreateStart(1, a), StreamEvent.CreateStart(4, b), StreamEvent.CreateEnd(7, 1, a), StreamEvent.CreateEnd(9, 4, b) }.ToObservable().ToStreamable().Partition(p => 1);
-            Throws(JoinClassPayloadHelpers.JoinedEdges, "Join", Array<JoinPayload>().Union(converted).Join(RowOnlySeven(), (l, r) => r.Value), JoinClassPayloadHelpers.IntText);
+            Gives(JoinClassPayloadHelpers.JoinedEdges, Array<JoinPayload>().Union(converted).Join(RowOnlySeven(), (l, r) => r.Value), JoinClassPayloadHelpers.IntText);
         }
 
         // As JoinClassPayloadEdgeTests' tests of these names, in partition 1. Two start edges with the same start time:
-        // a1 on rows that Partition() converted from columns, b2 on rows that carry the objects given. a1's end edge
-        // misses and marks both. b2's then finds its own start edge, and the other input's start edge at 7 hides a1
-        // and so gives a1's end edge. Every edge has its end edge: nothing throws.
+        // a1 on rows that Partition() converted from columns, b2 on rows that carry the objects given. Each end edge
+        // finds its own start edge, and the other input's start edge at 7 hides nothing that is still shown.
         [TestMethod, TestCategory("Gated")]
         public void WhereNotExistsOnAConvertedAndAKeptEdgeEndedAsAnEdgeStarts() => MixedGives("1+:a1, 1+:b2, end 1-7:a1, end 1-7:b2", false, 7);
 
@@ -467,21 +409,19 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void WhereNotExistsOnAKeptAndAConvertedEdgeEndedAsAnEdgeStarts() => MixedGives("1+:a1, 1+:b2, end 1-7:a1, end 1-7:b2", true, 7);
 
-        // The other input's start edge at 0 hides both for good: a1's end edge marks hidden edges, and b2's finds a
-        // hidden one.
+        // The other input's start edge at 0 hides both for good.
         [TestMethod, TestCategory("Gated")]
         public void WhereNotExistsOnAConvertedAndAKeptEdgeUnderAStartEdgeThatStaysOpen() => MixedGives(string.Empty, false, 0);
 
-        // The other input's start edge comes later, at 9: b2 has its end edge, but a1 is still shown when the query
-        // leaves 7.
+        // The other input's start edge comes later, at 9: each edge has its end edge at 7.
         [TestMethod, TestCategory("Gated")]
         public void WhereNotExistsOnAConvertedAndAKeptEdgeThenAStartEdge()
-            => Throws("1+:a1, 1+:b2, end 1-7:a1, end 1-7:b2", "WhereNotExists", ConvertedEdge().Union(KeptEdge()).WhereNotExists(StartAt(9)), JoinClassPayloadHelpers.PlainText);
+            => Gives("1+:a1, 1+:b2, end 1-7:a1, end 1-7:b2", ConvertedEdge().Union(KeptEdge()).WhereNotExists(StartAt(9)), JoinClassPayloadHelpers.PlainText);
 
         // The same without b2: the Union still passes on that a1's rows were converted.
         [TestMethod, TestCategory("Gated")]
         public void WhereNotExistsOnAConvertedEdgeAndNoKeptEdgeThenAStartEdge()
-            => Throws("1+:a1, end 1-7:a1", "WhereNotExists", ConvertedEdge().Union(KeptEdge(false)).WhereNotExists(StartAt(9)), JoinClassPayloadHelpers.PlainText);
+            => Gives("1+:a1, end 1-7:a1", ConvertedEdge().Union(KeptEdge(false)).WhereNotExists(StartAt(9)), JoinClassPayloadHelpers.PlainText);
 
         private static IStreamable<PartitionKey<int>, T> Array<T>(params PartitionedStreamEvent<int, T>[] events)
             => new[] { new ArraySegment<PartitionedStreamEvent<int, T>>(events) }.ToObservable().ToStreamable();
@@ -549,42 +489,36 @@ namespace SimpleTesting
             }
         }
 
-        private void Throws<T>(string expected, string operatorName, IStreamable<PartitionKey<int>, T> query, Func<T, string> text)
-        {
-            if (this.columnar) JoinPartitionedHelpers.Throws(expected, operatorName, query, text);
-            else JoinPartitionedHelpers.Gives(expected, query, text);
-        }
+        // Every mode gives row mode's rows.
+        private void Gives<T>(string expected, IStreamable<PartitionKey<int>, T> query, Func<T, string> text) => JoinPartitionedHelpers.Gives(expected, query, text);
     }
 
     // The same through the public sharded classes. ShardedStreamable takes any streams: here one that Partition()
     // gives, whose rows it converted from columns in columnar mode. ReKey puts a first-level grouping over the shard;
-    // Unshuffle is a ReKey to no key, after which the shard's stream can be partitioned again. The grouping and that
-    // second Partition() must pass on that the rows were converted, so that the operator after them throws.
+    // Unshuffle is a ReKey to no key, after which the shard's stream can be partitioned again. Every mode gives row
+    // mode's rows.
     public abstract class JoinClassPayloadPartitionedShardedTestsBase : TestWithConfigSettingsWithoutMemoryLeakDetection
     {
-        private readonly bool columnar;
-
         internal JoinClassPayloadPartitionedShardedTestsBase(bool columnar, bool strict)
             : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict))
-            => this.columnar = columnar;
+        {
+        }
 
         // A Join over a re-keyed shard is not tested here: the shard still carries the partitioned stream's low
         // watermark row, which a Join that is not partitioned reads as an end edge of no fixed key.
         [TestMethod, TestCategory("Gated")]
         public void WhereNotExistsOnEdgesOfAReKeyedShard()
-            => Throws(
-                JoinClassPayloadHelpers.UnmatchedEdges,
-                "WhereNotExists",
-                One(Shard(Edges()).ReKey(p => 0).Query(Shard(PointAtFive()).ReKey(v => 0), (l, r) => l.WhereNotExists(r)).Unshuffle()),
+            => Gives(
+                JoinClassPayloadHelpers.UnmatchedEdges, One(Shard(Edges()).ReKey(p => 0).Query(Shard(PointAtFive()).ReKey(v => 0), (l, r) => l.WhereNotExists(r)).Unshuffle()),
                 JoinClassPayloadHelpers.PlainText);
 
         [TestMethod, TestCategory("Gated")]
         public void JoinOnEdgesOfAShardPartitionedAgain()
-            => Throws(JoinClassPayloadHelpers.JoinedEdges, "Join", One(Shard(Edges()).Unshuffle()).Partition(p => 1).Join(Seven(), (l, r) => r), JoinClassPayloadHelpers.IntText);
+            => Gives(JoinClassPayloadHelpers.JoinedEdges, One(Shard(Edges()).Unshuffle()).Partition(p => 1).Join(Seven(), (l, r) => r), JoinClassPayloadHelpers.IntText);
 
         [TestMethod, TestCategory("Gated")]
         public void WhereNotExistsOnEdgesOfAShardPartitionedAgain()
-            => Throws(JoinClassPayloadHelpers.UnmatchedEdges, "WhereNotExists", One(Shard(Edges()).Unshuffle()).Partition(p => 1).WhereNotExists(PointAtFive()), JoinClassPayloadHelpers.PlainText);
+            => Gives(JoinClassPayloadHelpers.UnmatchedEdges, One(Shard(Edges()).Unshuffle()).Partition(p => 1).WhereNotExists(PointAtFive()), JoinClassPayloadHelpers.PlainText);
 
         // a1 over [1,7) and b2 over [4,9) as start and end edges, each end edge with its start edge's object, on the
         // rows that Partition() gives.
@@ -604,17 +538,10 @@ namespace SimpleTesting
         // The stream of a sharded streamable's one shard.
         private static IStreamable<TKey, T> One<TKey, T>(IShardedStreamable<TKey, T> sharded) => ((ShardedStreamable<TKey, T>)sharded).Streamables[0];
 
-        private void Throws<T>(string expected, string operatorName, IStreamable<PartitionKey<int>, T> query, Func<T, string> text)
-        {
-            if (this.columnar) JoinPartitionedHelpers.Throws(expected, operatorName, query, text);
-            else JoinPartitionedHelpers.Gives(expected, query, text);
-        }
+        // Every mode gives row mode's rows.
+        private static void Gives<T>(string expected, IStreamable<PartitionKey<int>, T> query, Func<T, string> text) => JoinPartitionedHelpers.Gives(expected, query, text);
 
-        private void Throws<T>(string expected, string operatorName, IStreamable<Empty, T> query, Func<T, string> text)
-        {
-            if (this.columnar) JoinPartitionedHelpers.Throws(expected, operatorName, query, text);
-            else Assert.AreEqual(expected, JoinClassPayloadHelpers.Rows(query, text));
-        }
+        private static void Gives<T>(string expected, IStreamable<Empty, T> query, Func<T, string> text) => Assert.AreEqual(expected, JoinClassPayloadHelpers.Rows(query, text));
     }
 
     [TestClass]
