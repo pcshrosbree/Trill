@@ -509,32 +509,62 @@ namespace SimpleTesting
     }
 
     // Grouping on a tuple key whose anonymous-type member is null for every row: the keys are equal within each parity.
-    // An anonymous key cannot be named by generated code, so the columnar class falls back to row mode (a
-    // CodeGenerationFailed report), and the reports are not checked here.
+    // An anonymous key cannot be named by generated code, so in the columnar class the grouping falls back to row mode:
+    // one CodeGenerationFailed report, from GroupNestedStreamable. The row class reports nothing. The strict columnar
+    // class may not fall back: the query throws at Subscribe, where GroupAggregate builds its operators, and reports
+    // nothing.
     public abstract class TupleKeyNullAnonymousTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
     {
-        internal TupleKeyNullAnonymousTestsBase(bool columnar)
-            : base(new ConfigModifier().ForceRowBasedExecution(!columnar)) { }
+        private readonly bool columnar;
+        private readonly bool strict;
+
+        internal TupleKeyNullAnonymousTestsBase(bool columnar, bool strict)
+            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict))
+        {
+            this.columnar = columnar;
+            this.strict = strict;
+        }
 
         [TestMethod, TestCategory("Gated")]
         public void GroupByValueTupleWithNullAnonymous()
-            => Assert.AreEqual(StructKeyHelpers.ByParity(), StructKeyHelpers.Groups(e => ValueTuple.Create(e.V < 0 ? new { A = e.V } : null, e.V % 2)));
+            => this.Check(() => StructKeyHelpers.Groups(e => ValueTuple.Create(e.V < 0 ? new { A = e.V } : null, e.V % 2)));
 
         [TestMethod, TestCategory("Gated")]
         public void GroupBySystemTupleWithNullAnonymous()
-            => Assert.AreEqual(StructKeyHelpers.ByParity(), StructKeyHelpers.Groups(e => Tuple.Create(e.V < 0 ? new { A = e.V } : null, e.V % 2)));
+            => this.Check(() => StructKeyHelpers.Groups(e => Tuple.Create(e.V < 0 ? new { A = e.V } : null, e.V % 2)));
+
+        private static string Refused(Func<string> query)
+        {
+            var error = Assert.ThrowsException<InvalidOperationException>(query);
+            StringAssert.StartsWith(error.Message, "Code Generation failed when it wasn't supposed to! Operator: Group.");
+            return null;
+        }
+
+        private void Check(Func<string> query)
+        {
+            string rows = null;
+            var reports = StructKeyHelpers.Fallbacks(() => rows = this.strict ? Refused(query) : query());
+            if (!this.strict) Assert.AreEqual(StructKeyHelpers.ByParity(), rows);
+            Assert.AreEqual(this.columnar && !this.strict ? "GroupNestedStreamable`3 CodeGenerationFailed" : string.Empty, string.Join("; ", reports.Select(r => r.Operator.GetType().Name + " " + r.Reason)));
+        }
     }
 
     [TestClass]
     public class TupleKeyNullAnonymousTestsRow : TupleKeyNullAnonymousTestsBase
     {
-        public TupleKeyNullAnonymousTestsRow() : base(false) { }
+        public TupleKeyNullAnonymousTestsRow() : base(false, false) { }
     }
 
     [TestClass]
     public class TupleKeyNullAnonymousTestsColumnar : TupleKeyNullAnonymousTestsBase
     {
-        public TupleKeyNullAnonymousTestsColumnar() : base(true) { }
+        public TupleKeyNullAnonymousTestsColumnar() : base(true, false) { }
+    }
+
+    [TestClass]
+    public class TupleKeyNullAnonymousTestsColumnarStrict : TupleKeyNullAnonymousTestsBase
+    {
+        public TupleKeyNullAnonymousTestsColumnarStrict() : base(true, true) { }
     }
 
     // A struct that holds itself through a System.Tuple: the member of Tuple<TupleKeyNode> leads back to the tuple.

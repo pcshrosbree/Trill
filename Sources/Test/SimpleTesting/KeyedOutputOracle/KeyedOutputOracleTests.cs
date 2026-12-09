@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using Microsoft.StreamProcessing;
@@ -204,6 +205,50 @@ namespace SimpleTesting
             OracleCheck.Pass(cell, problems);
         }
 
+        // As Sharded on the tuple key, whose hash must not depend on the process (#147): every shard gets the same
+        // groups with the same hashes in another process, which runs the same query in the same mode. The other process
+        // prints its settings and its shards' modes, then a tab, then its shards.
+        public static void ShardedTupleInAnotherProcess(string cell, bool columnar)
+        {
+            var problems = new List<string>();
+            try
+            {
+                var (shards, here, groups) = ShardHashes(OracleKeys.Tuple);
+                foreach (var shard in shards) Mode(shard, columnar, problems);
+                int expected = OracleInputs.Left.Select(e => OracleKeys.Tuple.Of(e.Payload)).Distinct().Count();
+                if (groups != expected) problems.Add("[groups] the shards hold " + groups + " distinct keys, expected " + expected);
+                var settings = Settings(shards);
+                var there = KeyedOutputOracleChild.Start();
+                var parts = there.StartsWith("exit 0: ", StringComparison.Ordinal) ? there.Substring(8).Split('\t') : Array.Empty<string>();
+                if (parts.Length != 2) problems.Add("[process] here: " + here + " | the other process: " + there);
+                if (parts.Length == 2 && parts[0] != settings) problems.Add("[child mode] here: " + settings + " | the other process: " + parts[0]);
+                if (parts.Length == 2 && parts[1] != here) problems.Add("[process] here: " + here + " | the other process: " + parts[1]);
+            }
+            catch (OracleQueryException e)
+            {
+                problems.Add("[threw] shards: " + e.Message);
+            }
+
+            OracleReports.Check(OracleReports.None, problems);
+            OracleCheck.Pass(cell, problems);
+        }
+
+        // The shards; each shard's data rows as "shard N: KEY=HASH ...", distinct and in order; the number of keys.
+        internal static (IStreamable<TKey, ulong>[] Shards, string Line, int Groups) ShardHashes<TKey>(OracleKey<TKey> key)
+        {
+            var shards = ((ShardedStreamable<TKey, ulong>)OracleInputs.Stream(OracleInputs.Left).Shard(1).ReKey(key.Selector)
+                .ReDistribute(new LocalLocationDescriptor(2)).Query(s => s.Count())).Streamables;
+            var data = OracleCheck.CollectAll(shards).Select(rows => rows.Where(r => r.IsData).ToList()).ToList();
+            var line = string.Join("; ", data.Select((rows, n) => "shard " + n + ":"
+                + string.Concat(rows.Select(r => " " + key.Show(r.Key) + "=" + r.Hash).Distinct().OrderBy(s => s, StringComparer.Ordinal))));
+            return (shards, line, data.SelectMany(rows => rows.Select(r => r.Key)).Distinct().Count());
+        }
+
+        // This process's two mode settings, and whether each shard's output is columnar.
+        internal static string Settings<TKey>(IStreamable<TKey, ulong>[] shards)
+            => "ForceRowBasedExecution " + Config.ForceRowBasedExecution + ", DontFallBackToRowBasedExecution "
+                + Config.CodegenOptions.DontFallBackToRowBasedExecution + ", columnar shards " + string.Join(" ", shards.Select(s => s.Properties.IsColumnar));
+
         // As Sharded, on the partitioned stream: ReDistribute, then GroupApply's Count per key in each partition.
         // The rows are compared over all shards together; each shard must get each partition punctuation once. In a
         // columnar mode the cell expects the partitioned ingress's report (a known limit, #234; see OracleReports).
@@ -288,7 +333,6 @@ namespace SimpleTesting
         {
             ("ShardedPartitionedInt", 154, "after ReDistribute, a partition punctuation carries the default partition key"),
             ("GroupAggregateCountRecordClassOrNull", 206, "the default comparer throws on a null key whose class implements IEquatable<T>"),
-            (null, 147, "not written: hashes that differ between processes need a second process"),
             (null, 149, "not written: the generated Shuffle runs only with reduce arity above 1, and every selector here is total"),
             (null, 145, "not written: columnar partitioned array ingress; the partitioned input here is an observable with int keys"),
         };
@@ -560,6 +604,9 @@ namespace SimpleTesting
         public void ShardedRecordClass() => this.Cell(c => OracleCells.Sharded(c, this.columnar, OracleKeys.RecordClass));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
+        public void ShardedTupleInAnotherProcess() => this.Cell(c => OracleCells.ShardedTupleInAnotherProcess(c, this.columnar));
+
+        [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
         public void ShardedPartitionedInt() => this.Cell(c => OracleCells.ShardedPartitioned(c, this.columnar, OracleKeys.Int));
 
         [TestMethod, TestCategory("Gated"), TestCategory("KeyedOutputOracle")]
@@ -608,6 +655,56 @@ namespace SimpleTesting
     public class KeyedOutputOracleTestsColumnarFallback : KeyedOutputOracleTestsBase
     {
         public KeyedOutputOracleTestsColumnarFallback() : base(true, false) { }
+    }
+
+    // The other process of ShardedTupleInAnotherProcess: this assembly, started through Program.Main with the cell's
+    // mode. The cell waits for it with no time limit; a crash fails the cell.
+    internal static class KeyedOutputOracleChild
+    {
+        public const string Flag = "--keyed-output-oracle-child";
+
+        // ARGS[1] and ARGS[2] set ForceRowBasedExecution and DontFallBackToRowBasedExecution. Prints one line and exits.
+        public static void RunChild(string[] args)
+        {
+            string line;
+            try
+            {
+                using (new ConfigModifier().ForceRowBasedExecution(bool.Parse(args[1])).DontFallBackToRowBasedExecution(bool.Parse(args[2])).Modify())
+                {
+                    var (shards, hashes, _) = OracleCells.ShardHashes(OracleKeys.Tuple);
+                    line = OracleCells.Settings(shards) + "\t" + hashes;
+                }
+            }
+            catch (Exception e)
+            {
+                line = "threw " + e.ToString().Replace('\n', ' ');
+            }
+
+            Console.WriteLine(line);
+            Console.Out.Flush();
+            Environment.Exit(0);
+        }
+
+        // "exit CODE: LINE", or the child's whole stderr when it printed no line.
+        public static string Start()
+        {
+            var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            start.ArgumentList.Add(typeof(KeyedOutputOracleChild).Assembly.Location);
+            start.ArgumentList.Add(Flag);
+            start.ArgumentList.Add(Config.ForceRowBasedExecution.ToString());
+            start.ArgumentList.Add(Config.CodegenOptions.DontFallBackToRowBasedExecution.ToString());
+            using var child = System.Diagnostics.Process.Start(start);
+            var output = child.StandardOutput.ReadToEndAsync();
+            var error = child.StandardError.ReadToEndAsync();
+            child.WaitForExit();
+            var line = output.Result.Trim();
+            return "exit " + child.ExitCode + ": " + (line.Length == 0 ? "no line; " + error.Result.Trim() : line);
+        }
     }
 
     // The input fixtures themselves, checked without Trill: every key appears, has overlapping events, and joins

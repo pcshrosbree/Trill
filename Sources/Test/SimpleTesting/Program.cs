@@ -115,6 +115,12 @@ namespace SimpleTesting
                 return;
             }
 
+            if (args.Length > 0 && args[0] == KeyedOutputOracleChild.Flag)
+            {
+                KeyedOutputOracleChild.RunChild(args);
+                return;
+            }
+
             Alpha();
             var meths = typeof(int).GetMethods();
             var x = new { A = 3, B = 'a' };
