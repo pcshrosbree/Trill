@@ -2582,6 +2582,10 @@ public sealed class PageClaimTests
                 Refuses("EndEdgeFreeOutputStreamable"));
             StringAssert.StartsWith(BuiltInColumnarMode(() => two().Union(Operators.Ingress([])).AlterEventDuration(3)
                 .ToTemporalObservable((s, e, p) => p.Value + (int)(e - s))), Refuses("EndEdgeFreeOutputStreamable"));
+            StringAssert.StartsWith(BuiltInColumnarMode(() => new[] { new ArraySegment<StreamEvent<Ev>>(
+                    [StreamEvent.CreateInterval(1, 5, new Ev { Key = "a", Value = 1 }), StreamEvent.CreateInterval(3, 9, new Ev { Key = "b", Value = 2 })]) }
+                .ToObservable().ToStreamable().AlterEventDuration(3).ToTemporalObservable((s, e, p) => p.Value + (int)(e - s))),
+                Refuses("EndEdgeFreeOutputStreamable"));
         }
         finally
         {
