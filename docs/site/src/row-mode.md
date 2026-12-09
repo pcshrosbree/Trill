@@ -8,6 +8,16 @@ Fallback is automatic. Before this hook was added, a fallback left a trace in th
 
 The diagrams on this site run every query in row mode on purpose, through `Config.ForceRowBasedExecution`, because the browser cannot compile the generated code. The hook is not called when that setting is on.
 
+## Forcing row mode
+
+`Config.ForceRowBasedExecution` is a static setting, so it applies to the whole process: every query built while it is `true` runs in row mode, whichever thread builds it, and `Config.RowModeReporter` then reports nothing. Trill reads it while a query is built and again when the query's batches and memory pools are created, so set it once, before building any query, and leave it unchanged while any query is built or running.
+
+## Fallback or refusal
+
+This section is about the operators that check the payload's equality while the query is built: `Chop`, `RepetitiveHoppingWindowLifetime`, `Stitch`, `ExtendLifetime`, `ClipEventDuration`, `FollowedByImmediate`, `Cache(coalesceEndEdges: true)` and an egress that coalesces end edges. `ExtendLifetime` makes the check only for a negative amount on a stream that Trill does not know to have a constant duration. Examples of such an egress are `ToStreamEventObservable(ReshapingPolicy.CoalesceEndEdges)` and `ToTemporalObservable` with any constructor other than `(s, e, p) => p`, such as `(s, e, p) => p.Value + (int)(e - s)`. `ConsecutivePairs` and `Sessionize` reach the same check through `ClipEventDuration` with a start-edge-only left input, so for a payload such as `Ev` they fall back instead of refusing, when fallback is allowed. Other operators can fall back for other reasons; for example, a `Select` whose lambda reads the object that `GetProperties` returns reports `CodeGenerationFailed` ([GetProperties](operators/get-properties.md)).
+
+The fallback to row mode happens only when the payload passes columnar mode's equality check: a value type such as `int` or a struct, a type stored as one column such as `string`, or a class whose payload comparer reads only its fields or properties (for a two-stream `FollowedByImmediate`, set on both inputs). A class payload with fields and the default comparer, such as `Ev`, is refused while the query is built (`InvalidOperationException`, naming `Beat`, `Clip`, `Stitch`, `ExtendLifetime` or `EndEdgeFreeOutputStreamable`), so no code is generated and there is no fallback, even when fallback is allowed. The one exception is `Clip` when Trill knows that its left input holds only start edges and fallback is allowed: it falls back instead of refusing. ([#164](https://github.com/pcshrosbree/Trill/issues/164))
+
 ## Setting the hook
 
 `Config.RowModeReporter` is a static `Action<RowModeReport>`. Set it before you build your queries:

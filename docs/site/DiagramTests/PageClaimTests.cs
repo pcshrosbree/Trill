@@ -166,6 +166,13 @@ public sealed class HidesNameOfSameType : AddsNameProperty
     public new string Name { get; set; }
 }
 
+/// <summary>row-mode.md's "Fallback or refusal": a struct payload, which passes columnar mode's equality check.</summary>
+public struct PointPayload
+{
+    public int X;
+    public int Y;
+}
+
 /// <summary>row-mode.md's inline-array rule: two ints stored inline, of which reflection returns only the first.</summary>
 [System.Runtime.CompilerServices.InlineArray(2)]
 public struct TwoInts
@@ -222,6 +229,29 @@ public static class Overloads
     public static int H<T>(T x) => x.GetHashCode() + 1;
 
     public static int H(int x) => x;
+}
+
+/// <summary>
+/// select.md's note on #241: a class that hides its base class's public field X with a private one. C# code outside
+/// the class reads the base field, 1; the hiding field holds 2.
+/// </summary>
+public class PublicX { public int X = 1; }
+
+/// <inheritdoc cref="PublicX"/>
+public class PrivateX : PublicX
+{
+    private new int X = 2;
+
+    public int OwnX() => this.X;
+}
+
+/// <summary>Values that select.md's selectors read: public, so that columnar code generation can name them.</summary>
+public static class Fixed
+{
+    public static readonly PrivateX Hiding = new();
+
+    // #240: an anonymous object made by this assembly.
+    public static readonly object AnonymousOne = new { A = 1 };
 }
 
 /// <summary>
@@ -1686,6 +1716,7 @@ public sealed class PageClaimTests
     // Runs each query in row mode, then in columnar mode, and returns both outcomes.
     static string ByMode(Func<List<EventDto>> run)
     {
+        var forced = Config.ForceRowBasedExecution;
         try
         {
             Config.ForceRowBasedExecution = true;
@@ -1695,7 +1726,7 @@ public sealed class PageClaimTests
         }
         finally
         {
-            Config.ForceRowBasedExecution = true;
+            Config.ForceRowBasedExecution = forced;
         }
     }
 
@@ -2109,6 +2140,54 @@ public sealed class PageClaimTests
         Assert.AreEqual("row: Interval[1,2)a:1 | columnar: Interval[1,2)a:0", ByMode(() => Operators.Collect(Operators.Ingress([I(1, 2, "a", 0)])
             .Select(e => new Ev { Key = e.Key, Value = Overloads.H<int>(e.Value) }))));
 
+    // select.md, #238: an array created with a size. Row mode gives new int[3].GetLength(0) = 3; columnar mode creates
+    // an array holding 3 and gives 1, with no fallback reported.
+    [TestMethod]
+    [DoNotParallelize]
+    public void SelectSizedArrayByMode()
+    {
+        Func<List<EventDto>> sized = () => Operators.Collect(Operators.Ingress([I(1, 2, "a", 3)])
+            .Select(e => new Ev { Key = e.Key, Value = new int[e.Value].GetLength(0) }));
+        Assert.AreEqual("row: Interval[1,2)a:3 | columnar: Interval[1,2)a:1", ByMode(sized));
+        Assert.AreEqual("", ColumnarFallbacks(sized));
+    }
+
+    // select.md, #240: an anonymous object made in the selector, compared with one this assembly made. Row mode finds
+    // them equal and gives 1; columnar mode makes an object of another anonymous type and gives 0, with no fallback.
+    [TestMethod]
+    [DoNotParallelize]
+    public void SelectAnonymousObjectByMode()
+    {
+        Func<List<EventDto>> anonymous = () => Operators.Collect(Operators.Ingress([I(1, 2, "a", 1)])
+            .Select(e => new Ev { Key = e.Key, Value = Fixed.AnonymousOne.Equals(new { A = e.Value }) ? 1 : 0 }));
+        Assert.AreEqual("row: Interval[1,2)a:1 | columnar: Interval[1,2)a:0", ByMode(anonymous));
+        Assert.AreEqual("", ColumnarFallbacks(anonymous));
+    }
+
+    // select.md, #241: a field hidden by a private field of the same name. Row mode reads the base class's X, 1;
+    // columnar mode reads the hiding field, 2, with no fallback.
+    [TestMethod]
+    [DoNotParallelize]
+    public void SelectHiddenFieldByMode()
+    {
+        Func<List<EventDto>> hidden = () => Operators.Collect(Operators.Ingress([I(1, 2, "a", 0)])
+            .Select(e => new Ev { Key = e.Key, Value = Fixed.Hiding.X + e.Value }));
+        Assert.AreEqual("row: Interval[1,2)a:1 | columnar: Interval[1,2)a:2", ByMode(hidden));
+        Assert.AreEqual("", ColumnarFallbacks(hidden));
+    }
+
+    // select.md, #242: an array of two-dimensional arrays. Row mode gives typeof(int[][,]).GetArrayRank() = 1; columnar
+    // mode writes typeof(int[,][]) and gives 2, with no fallback.
+    [TestMethod]
+    [DoNotParallelize]
+    public void SelectArrayOfMultidimensionalArraysByMode()
+    {
+        Func<List<EventDto>> rank = () => Operators.Collect(Operators.Ingress([I(1, 2, "a", 0)])
+            .Select(e => new Ev { Key = e.Key, Value = typeof(int[][,]).GetArrayRank() + e.Value }));
+        Assert.AreEqual("row: Interval[1,2)a:1 | columnar: Interval[1,2)a:2", ByMode(rank));
+        Assert.AreEqual("", ColumnarFallbacks(rank));
+    }
+
     // a:1 at [1, 2). The Union keeps the next operator out of the ingress.
     static IStreamable<Empty, Ev> OneEventApart() =>
         Operators.Ingress([I(1, 2, "a", 1)]).Union(Array.Empty<StreamEvent<Ev>>().ToObservable().ToStreamable());
@@ -2148,6 +2227,7 @@ public sealed class PageClaimTests
     // InvalidOperationException that building it threw.
     static string BuiltInColumnarMode(Func<object> build)
     {
+        var forced = Config.ForceRowBasedExecution;
         try
         {
             Config.ForceRowBasedExecution = false;
@@ -2160,7 +2240,7 @@ public sealed class PageClaimTests
         }
         finally
         {
-            Config.ForceRowBasedExecution = true;
+            Config.ForceRowBasedExecution = forced;
         }
     }
 
@@ -2170,6 +2250,7 @@ public sealed class PageClaimTests
     {
         var reports = new List<string>();
         var saved = Config.RowModeReporter;
+        var forced = Config.ForceRowBasedExecution;
         try
         {
             Config.ForceRowBasedExecution = false;
@@ -2180,7 +2261,7 @@ public sealed class PageClaimTests
         finally
         {
             Config.RowModeReporter = saved;
-            Config.ForceRowBasedExecution = true;
+            Config.ForceRowBasedExecution = forced;
         }
     }
 
@@ -2382,5 +2463,156 @@ public sealed class PageClaimTests
         var owned = typeof(StreamScheduler).GetField("scheduler", Inner).GetValue(scheduler);
         var units = (System.Collections.IDictionary)owned.GetType().GetField("activeThreads", Inner).GetValue(owned);
         return units.Values.Cast<object>().Select(u => (System.Threading.Thread)u.GetType().GetField("thread", Inner).GetValue(u)).ToList();
+    }
+
+    // Intervals of two ticks, one per value, starting at 1, 3, 5 and so on, for payloads other than Ev.
+    static IStreamable<Empty, T> Intervals<T>(params T[] values) =>
+        values.Select((v, i) => StreamEvent.CreateInterval(1 + 2 * i, 3 + 2 * i, v)).ToObservable().ToStreamable();
+
+    // Runs a query of any payload type; ColumnarFallbacks needs only that it runs.
+    static List<EventDto> Run<T>(IStreamable<Empty, T> s)
+    {
+        s.ToStreamEventObservable().ToEnumerable().ToList();
+        return [];
+    }
+
+    static string DocsSource([System.Runtime.CompilerServices.CallerFilePath] string here = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "src"));
+
+    // row-mode.md, "Forcing row mode": a query built on another thread runs in row mode and reports nothing. Columnar
+    // mode would refuse the Chop of Ev and report the Beat fallback of the int Chop.
+    [TestMethod]
+    [DoNotParallelize]
+    public void ForceRowBasedExecutionAppliesOnEveryThread()
+    {
+        var saved = (Config.ForceRowBasedExecution, Config.RowModeReporter);
+        var reports = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        string chopped = null, ints = null;
+        Exception thrown = null;
+        try
+        {
+            Config.ForceRowBasedExecution = true;
+            Config.RowModeReporter = r => reports.Enqueue($"{r.Reason} {r.Operator.GetType().Name}");
+            var thread = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    chopped = Show(Operators.Collect(Operators.Ingress([I(1, 5)]).Chop(0, 3)));
+                    ints = string.Join(" ", Intervals(1, 2).Chop(0, 3).ToStreamEventObservable().Where(e => e.IsData).ToEnumerable()
+                        .Select(e => $"[{e.StartTime},{e.EndTime}){e.Payload}"));
+                }
+                catch (Exception e)
+                {
+                    thrown = e;
+                }
+            });
+            thread.Start();
+            thread.Join();
+        }
+        finally
+        {
+            (Config.ForceRowBasedExecution, Config.RowModeReporter) = saved;
+        }
+        Assert.IsNull(thrown, thrown?.ToString());
+        Assert.AreEqual("Interval[1,3)a:1 Interval[3,5)a:1", chopped);
+        Assert.AreEqual("[1,3)1 [3,5)2", ints);
+        Assert.AreEqual("", string.Join("; ", reports));
+    }
+
+    // extend-lifetime.md: "A negative amount does not refuse either when Trill knows that the stream has a constant
+    // duration ... If it is positive, ExtendLifetime becomes AlterEventDuration with the new duration, which runs in
+    // columnar mode; otherwise it becomes a Where that keeps no event." The control, with no constant duration, is refused.
+    [TestMethod]
+    [DoNotParallelize]
+    public void ExtendLifetimeNegativeOnAConstantDurationDoesNotRefuse()
+    {
+        Func<long, IStreamable<Empty, Ev>> fiveTicks = amount =>
+            Operators.Ingress([I(1, 6), I(2, 7, "b", 2)]).AlterEventDuration(5).ExtendLifetime(amount);
+        Assert.AreEqual("built", BuiltInColumnarMode(() => fiveTicks(-1)));
+        Func<List<EventDto>> shorter = () => Operators.Collect(fiveTicks(-1));
+        Assert.AreEqual("row: Interval[1,5)a:1 Interval[2,6)b:2 | columnar: Interval[1,5)a:1 Interval[2,6)b:2", ByMode(shorter));
+        Assert.AreEqual("", ColumnarFallbacks(shorter));
+        Assert.AreEqual("built", BuiltInColumnarMode(() => fiveTicks(-5)));
+        Assert.AreEqual("row:  | columnar: ", ByMode(() => Operators.Collect(fiveTicks(-5))));
+        StringAssert.StartsWith(BuiltInColumnarMode(() => Operators.Ingress([I(1, 6), I(2, 7, "b", 2)]).ExtendLifetime(-1)),
+            Refuses("ExtendLifetime"));
+    }
+
+    // row-mode.md, "Fallback or refusal": a Chop on int or a struct falls back at Beat, a string Chop's ingress already
+    // runs in rows, and Ev is refused. The comparer and Clip cases are in ChopRefusesEvAndAMemberComparerAvoidsIt and
+    // ClipRefusesEvAndAMemberComparerAvoidsIt.
+    [TestMethod]
+    [DoNotParallelize]
+    public void RowModeFallbackNeedsAPayloadThatPassesTheEqualityCheck()
+    {
+        Assert.AreEqual("built", BuiltInColumnarMode(() => Intervals(1, 2).Chop(0, 3)));
+        Assert.AreEqual("CodeGenerationFailed BeatStreamable`2", ColumnarFallbacks(() => Run(Intervals(1, 2).Chop(0, 3))));
+        Assert.AreEqual("built", BuiltInColumnarMode(() => Intervals(new PointPayload { X = 1 }, new PointPayload { X = 2 }).Chop(0, 3)));
+        Assert.AreEqual("CodeGenerationFailed BeatStreamable`2",
+            ColumnarFallbacks(() => Run(Intervals(new PointPayload { X = 1 }, new PointPayload { X = 2 }).Chop(0, 3))));
+        Assert.AreEqual("built", BuiltInColumnarMode(() => Intervals("x", "y").Chop(0, 3)));
+        Assert.AreEqual("TypeNotColumnar StreamEventIngressStreamable`1", ColumnarFallbacks(() => Run(Intervals("x", "y").Chop(0, 3))));
+        StringAssert.StartsWith(BuiltInColumnarMode(() => Operators.Ingress([I(1, 5)]).Chop(0, 3)), Refuses("Beat"));
+    }
+
+    // row-mode.md, "Fallback or refusal": both egress forms that coalesce end edges, with the page's constructor, refuse
+    // Ev while they are built; an int payload builds.
+    [TestMethod]
+    [DoNotParallelize]
+    public void EgressThatCoalescesEndEdgesRefusesEv()
+    {
+        static IStreamable<Empty, Ev> two() => Operators.Ingress([I(1, 5), I(3, 9, "b", 2)]);
+        StringAssert.StartsWith(BuiltInColumnarMode(() => two().ToStreamEventObservable(ReshapingPolicy.CoalesceEndEdges)),
+            Refuses("EndEdgeFreeOutputStreamable"));
+        Assert.AreEqual("built", BuiltInColumnarMode(() => two().Select(e => e.Value).ToStreamEventObservable(ReshapingPolicy.CoalesceEndEdges)));
+        StringAssert.StartsWith(BuiltInColumnarMode(() => two().ToTemporalObservable((s, e, p) => p.Value + (int)(e - s))),
+            Refuses("EndEdgeFreeOutputStreamable"));
+        StringAssert.StartsWith(BuiltInColumnarMode(() => two().ToTemporalObservable((s, e, p) => p.Value)), Refuses("EndEdgeFreeOutputStreamable"));
+        Assert.AreEqual("built", BuiltInColumnarMode(() => two().ToTemporalObservable((s, e, p) => p)));
+        Assert.AreEqual("built", BuiltInColumnarMode(() => two().Select(e => e.Value).ToTemporalObservable((s, e, p) => p + (int)(e - s))));
+    }
+
+    // row-mode.md, "Fallback or refusal": Sessionize on Ev builds, gives row mode's events, and its clip reports
+    // NotSupported.
+    [TestMethod]
+    [DoNotParallelize]
+    public void SessionizeOnEvFallsBackAtTheClip()
+    {
+        static IStreamable<Empty, Ev> sessions() => Operators.Ingress([I(1, 2, "a", 1), I(3, 4, "a", 2), I(5, 6, "b", 1), I(7, 8, "b", 2)])
+            .Sessionize(e => e.Value == 1, e => e.Value == 2, e => e.Key, (s, t) => new Ev { Key = s.Key, Value = s.Value * 10 + t.Value });
+        Assert.AreEqual("built", BuiltInColumnarMode(() => sessions()));
+        var both = ByMode(() => Operators.Collect(sessions())).Split(" | columnar: ");
+        Assert.AreEqual(both[0], "row: " + both[1]);
+        StringAssert.StartsWith(both[1], "Start[");
+        StringAssert.Contains(ColumnarFallbacks(() => Operators.Collect(sessions())), "NotSupported ClipJoinStreamable`3");
+    }
+
+    // consecutive-pairs.md, #221: with a member comparer only the join falls back, on the selector's string literal, so
+    // the clip ran in columnar mode; with second.Key in place of the literal, nothing falls back.
+    [TestMethod]
+    [DoNotParallelize]
+    public void ConsecutivePairsWithAMemberComparer()
+    {
+        var input = Operators.All.Single(e => e.Id == "consecutive-pairs").DefaultInputs[0];
+        Func<List<EventDto>> page = () => Operators.Collect(Pairs(ByMembers(Operators.Ingress(input))));
+        const string pairs = "Start[2,inf)b:1,2 End[2,3)b:1,2 Start[4,inf)a:2,3 End[4,5)a:2,3 Start[7,inf)b:3,4 End[7,8)b:3,4 Start[9,inf)a:4,5 End[9,10)a:4,5";
+        Assert.AreEqual($"row: {pairs} | columnar: {pairs}", ByMode(page));
+        Assert.AreEqual("CodeGenerationFailed EquiJoinStreamable`4; CodeGenerationFailed EquiJoinStreamable`4", ColumnarFallbacks(page));
+        Func<List<EventDto>> noLiteral = () => Operators.Collect(ByMembers(Operators.Ingress(input))
+            .ConsecutivePairs((first, second) => new Out(second.Key, first.Value + second.Key + second.Value)));
+        Assert.AreEqual("", ColumnarFallbacks(noLiteral));
+    }
+
+    // row-mode.md's "Forcing row mode" section: every operator page that names `Config.ForceRowBasedExecution = true`
+    // links that name to it.
+    [TestMethod]
+    public void ForceRowBasedExecutionLinksToRowMode()
+    {
+        const string code = "`Config.ForceRowBasedExecution = true`";
+        const string linked = "[`Config.ForceRowBasedExecution = true`](../row-mode.md#forcing-row-mode)";
+        var pages = Directory.EnumerateFiles(Path.Combine(DocsSource(), "operators"), "*.md").Select(p => (Path.GetFileName(p), File.ReadAllText(p))).ToList();
+        Assert.AreEqual("", string.Join(", ", pages.Where(p => p.Item2.Replace(linked, "").Contains(code)).Select(p => p.Item1)));
+        Assert.IsTrue(pages.Any(p => p.Item2.Contains(linked)), "no page links the setting");
+        StringAssert.Contains(File.ReadAllText(Path.Combine(DocsSource(), "row-mode.md")).Replace("\r\n", "\n"), "\n## Forcing row mode\n");
     }
 }

@@ -12,6 +12,6 @@ Events that start at the same time are not paired with each other. Each of them 
 
 On a stream with no grouping key, as here, all events are paired regardless of key. Inside `GroupApply`, pairs are formed within each key: `a` would give `1,3` at 4 and `3,5` at 9, and `b` would give `2,4` at 7.
 
-`ConsecutivePairs` clips the stream with itself. In columnar mode, when Trill's columnar code cannot use the payload type's equality, as for the diagram's `Ev`, that clip runs in [row mode](../row-mode.md), and the pairs are the same as in row mode.
+`ConsecutivePairs` clips the stream with itself. In columnar mode, when Trill's columnar code cannot use the payload type's equality, as for the diagram's `Ev`, that clip runs in [row mode](../row-mode.md), and the pairs are the same as in row mode. With a payload comparer on the input whose equality and hash expressions only read the payload's fields or properties, the clip runs in columnar mode. This page's result selector is `(first, second) => new Out(second.Key, first.Value + "," + second.Value)`. Even with that comparer, its string literal `","` keeps Trill from generating columnar code for the join inside `ConsecutivePairs`, so the join runs in row mode (#221). With `second.Key` in place of the literal, the query runs in columnar mode.
 
 **See also:** [FollowedByImmediate](followed-by-immediate.md), [Detect](detect.md), [ClipEventDuration](clip-event-duration.md), [GroupApply](group-apply.md)
