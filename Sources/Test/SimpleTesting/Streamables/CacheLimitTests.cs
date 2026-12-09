@@ -334,17 +334,19 @@ namespace SimpleTesting
         public CacheLimitTestsColumnarStrict() : base(true, true) { }
     }
 
-    // Cache(limit) with Config.UseMultiString, as MultiStringTests sets it: a string field is then a MultiString column,
-    // which a Select after a Union writes for data rows only. A punctuation after the batch's last data row has no string.
-    [TestClass]
-    public class CacheLimitMultiStringTests : TestWithConfigSettingsAndMemoryLeakDetection
+    // Cache(limit) with Config.UseMultiString, as MultiStringTests sets it: in columnar mode a string field is then a
+    // MultiString column, which a Select after a Union writes for data rows only. A punctuation after the batch's last
+    // data row has no string. Each test gives the same result in row, columnar and strict columnar mode.
+    public abstract class CacheLimitMultiStringTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
     {
-        public CacheLimitMultiStringTests() : base(new ConfigModifier()
-            .ForceRowBasedExecution(false)
-            .DontFallBackToRowBasedExecution(true)
+        private readonly bool columnar;
+
+        internal CacheLimitMultiStringTestsBase(bool columnar, bool strict) : base(new ConfigModifier()
+            .ForceRowBasedExecution(!columnar)
+            .DontFallBackToRowBasedExecution(strict)
             .UseMultiString(true)
             .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
-        { }
+            => this.columnar = columnar;
 
         // Cache(3) keeps 1, 2, the punctuation at 3, 3 and the end punctuation, and copies the payload of data rows only.
         // The pools first hand out arrays with old values, so reading the end punctuation's string would read an old
@@ -353,16 +355,83 @@ namespace SimpleTesting
         public void AKeptPunctuationsPayloadIsNotRead()
         {
             FillIntAndShortPools();
-            using var cache = new[]
+            using var cache = SelectedAfterAUnion().Cache(3);
+            Assert.AreEqual("1 2 P@3 3 P@inf", Times(cache));
+        }
+
+        // Control: with no limit the batch is stored as it came.
+        [TestMethod, TestCategory("Gated")]
+        public void NoLimitStoresTheSelectedBatchAsItCame()
+        {
+            FillIntAndShortPools();
+            using var cache = SelectedAfterAUnion().Cache();
+            Assert.AreEqual("1 2 P@3 3 4 P@inf", Times(cache));
+        }
+
+        // Cache(2) with two rows to a batch: the first batch fits, and the end punctuation's batch, after the limit, is
+        // rebuilt. Replaying the cache clones each stored batch.
+        [TestMethod, TestCategory("Gated")]
+        public void ABatchRebuiltAfterTheLimitReplays()
+        {
+            using (new ConfigModifier().DataBatchSize(2).Modify())
+            {
+                using var cache = TwoNamed().Cache(2);
+                Assert.AreEqual("n1 n2 P@inf", Replayed(cache));
+            }
+        }
+
+        // Control: with no limit both batches are stored as they came.
+        [TestMethod, TestCategory("Gated")]
+        public void NoLimitReplaysTwoBatches()
+        {
+            using (new ConfigModifier().DataBatchSize(2).Modify())
+            {
+                using var cache = TwoNamed().Cache();
+                Assert.AreEqual("n1 n2 P@inf", Replayed(cache));
+            }
+        }
+
+        // Cache(3) cuts the one batch and rebuilds it; replaying the cache clones the rebuilt batch.
+        [TestMethod, TestCategory("Gated")]
+        public void ACutBatchReplays()
+        {
+            using var cache = FiveNamedWithAPunctuation().Cache(3);
+            Assert.AreEqual("n1 n2 P@3 n3 P@inf", Replayed(cache));
+        }
+
+        // Control: with no limit the batch is stored as it came.
+        [TestMethod, TestCategory("Gated")]
+        public void NoLimitReplaysTheBatch()
+        {
+            using var cache = FiveNamedWithAPunctuation().Cache();
+            Assert.AreEqual("n1 n2 P@3 n3 n4 n5 P@inf", Replayed(cache));
+        }
+
+        // 1 and 2, a punctuation at 3, then 3 and 4, in one batch; a Select after a Union adds the string.
+        private static IStreamable<Empty, Named> SelectedAfterAUnion() =>
+            new[]
             {
                 StreamEvent.CreateInterval(1, 2, 1), StreamEvent.CreateInterval(2, 3, 2), StreamEvent.CreatePunctuation<int>(3),
                 StreamEvent.CreateInterval(3, 4, 3), StreamEvent.CreateInterval(4, 5, 4),
             }.ToObservable().ToStreamable(flushPolicy: FlushPolicy.None)
                 .Union(Array.Empty<StreamEvent<int>>().ToObservable().ToStreamable())
-                .Select(v => new Named { Value = v, Name = "n" + v.ToString() })
-                .Cache(3);
-            Assert.AreEqual("1 2 P@3 3 P@inf", Times(cache));
-        }
+                .Select(v => new Named { Value = v, Name = "n" + v.ToString() });
+
+        // Two one-tick events with strings, n1 and n2.
+        private static IStreamable<Empty, Named> TwoNamed() =>
+            new[] { StreamEvent.CreateInterval(1, 2, N(1)), StreamEvent.CreateInterval(2, 3, N(2)) }.ToObservable().ToStreamable();
+
+        // n1 and n2, a punctuation at 3, then n3 to n5, in one batch.
+        private static IStreamable<Empty, Named> FiveNamedWithAPunctuation() =>
+            new[]
+            {
+                StreamEvent.CreateInterval(1, 2, N(1)), StreamEvent.CreateInterval(2, 3, N(2)), StreamEvent.CreatePunctuation<Named>(3),
+                StreamEvent.CreateInterval(3, 4, N(3)), StreamEvent.CreateInterval(4, 5, N(4)), StreamEvent.CreateInterval(5, 6, N(5)),
+            }.ToObservable().ToStreamable(flushPolicy: FlushPolicy.None);
+
+        private static Named N(int v) => new Named { Value = v, Name = "n" + v.ToString() };
+
+        private static string Time(long t) => t == StreamEvent.InfinitySyncTime ? "inf" : t.ToString();
 
         // Fills the next 64 arrays the int and short pools hand out (old values stay in a pooled array).
         private static void FillIntAndShortPools()
@@ -383,17 +452,47 @@ namespace SimpleTesting
             foreach (var c in shorts) c.Return();
         }
 
-        // The stored batches' rows as times, without reading a payload: "t" for a data row, "P@t" for a punctuation.
-        private static string Times<T>(StreamCache<Empty, T> cache)
-            => string.Join(" ", cache.messages.Where(m => m.Kind == MessageKind.DataBatch).SelectMany(m => Enumerable.Range(0, m.Message.Count)
+        // The cache replayed, after checking it runs in this class's mode: each event's string, "P@t" for a punctuation.
+        private string Replayed(StreamCache<Empty, Named> cache)
+        {
+            Assert.AreEqual(this.columnar, cache.Properties.IsColumnar);
+            return string.Join(" ", cache.ToStreamEventObservable().ToEnumerable()
+                .Select(e => e.IsPunctuation ? "P@" + Time(e.StartTime) : e.Payload.Name));
+        }
+
+        // The stored batches' rows as times, without reading a payload (row mode has the same time columns), after
+        // checking the cache runs in this class's mode: "t" for a data row, "P@t" for a punctuation.
+        private string Times<T>(StreamCache<Empty, T> cache)
+        {
+            Assert.AreEqual(this.columnar, cache.Properties.IsColumnar);
+            return string.Join(" ", cache.messages.Where(m => m.Kind == MessageKind.DataBatch).SelectMany(m => Enumerable.Range(0, m.Message.Count)
                 .Select(i => m.Message.vother.col[i] == StreamEvent.PunctuationOtherTime
-                    ? "P@" + (m.Message.vsync.col[i] == StreamEvent.InfinitySyncTime ? "inf" : m.Message.vsync.col[i].ToString())
+                    ? "P@" + Time(m.Message.vsync.col[i])
                     : m.Message.vsync.col[i].ToString())));
+        }
 
         public struct Named
         {
             public int Value;
             public string Name;
         }
+    }
+
+    [TestClass]
+    public class CacheLimitMultiStringTestsRow : CacheLimitMultiStringTestsBase
+    {
+        public CacheLimitMultiStringTestsRow() : base(false, false) { }
+    }
+
+    [TestClass]
+    public class CacheLimitMultiStringTestsColumnar : CacheLimitMultiStringTestsBase
+    {
+        public CacheLimitMultiStringTestsColumnar() : base(true, false) { }
+    }
+
+    [TestClass]
+    public class CacheLimitMultiStringTestsColumnarStrict : CacheLimitMultiStringTestsBase
+    {
+        public CacheLimitMultiStringTestsColumnarStrict() : base(true, true) { }
     }
 }

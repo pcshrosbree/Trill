@@ -102,7 +102,12 @@ namespace Microsoft.StreamProcessing
                                 }
 
                                 batch.Free();
-                                if (newMessage.Count > 0) elements.Add(new QueuedMessage<StreamMessage<TKey, TPayload>> { Kind = MessageKind.DataBatch, Message = newMessage });
+                                if (newMessage.Count > 0)
+                                {
+                                    // Replay clones each stored batch, and a MultiString column cannot be cloned before Seal.
+                                    newMessage.Seal();
+                                    elements.Add(new QueuedMessage<StreamMessage<TKey, TPayload>> { Kind = MessageKind.DataBatch, Message = newMessage });
+                                }
                                 else newMessage.Free();
                             }
                         }
