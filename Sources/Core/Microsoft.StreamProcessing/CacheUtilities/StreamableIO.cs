@@ -77,7 +77,8 @@ namespace Microsoft.StreamProcessing
                             }
                             else
                             {
-                                // Copy each kept row as it is: Add would recompute the hash and leave the bit clear.
+                                // Copy each kept row's columns: Add would recompute the hash and leave the bit clear. A
+                                // control row's payload is not read; a generated Select may have left it unwritten.
                                 memoryPool.Get(out StreamMessage<TKey, TPayload> newMessage);
                                 newMessage.Allocate();
                                 for (int i = 0; i < batch.Count; i++)
@@ -95,7 +96,7 @@ namespace Microsoft.StreamProcessing
                                     newMessage.vother.col[c] = batch.vother.col[i];
                                     newMessage.key.col[c] = batch.key.col[i];
                                     newMessage.hash.col[c] = batch.hash.col[i];
-                                    newMessage[c] = batch[i];
+                                    if (bit == 0) newMessage[c] = batch[i];
                                     if (bit != 0) newMessage.bitvector.col[c >> 6] |= 1L << (c & 0x3f);
                                     newMessage.Count++;
                                 }

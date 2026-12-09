@@ -104,6 +104,27 @@ namespace SimpleTesting
         public void AfterTheCutABatchKeepsOnlyItsPunctuations()
             => Assert.AreEqual("1 2 3 P@5 | P@inf", Stored(TwoBatches().Cache(3), bits: false, upTo: long.MaxValue));
 
+        // A cut batch holds no row an earlier operator dropped: 1 and 2 are not copied. Shown: the rows up to time 6.
+        [TestMethod, TestCategory("Gated")]
+        public void ACutBatchHoldsNoDroppedRow()
+            => Assert.AreEqual("3 4", Stored(Separate().Where(v => v > 2).Cache(2), bits: false, upTo: 6));
+
+        // Control: with no limit the batch is stored as it came, with its dropped rows.
+        [TestMethod, TestCategory("Gated")]
+        public void NoLimitKeepsTheDroppedRowsOfABatch()
+            => Assert.AreEqual("-1 -2 3 4 5 6", Stored(Separate().Where(v => v > 2).Cache(), bits: false, upTo: 6));
+
+        // After the limit is used up, a batch whose data rows were all dropped keeps only its punctuations: the later
+        // batch of the two stores none of 5 to 8. Shown: the rows up to time 8 (the end punctuation is not shown).
+        [TestMethod, TestCategory("Gated")]
+        public void AfterTheLimitABatchKeepsNoDroppedRow()
+            => Assert.AreEqual("1 2 3 4 P@5", Stored(TwoBatches().Where(v => v <= 4).Cache(4), bits: false, upTo: 8));
+
+        // Control: with no limit the later batch is stored as it came, with its dropped rows.
+        [TestMethod, TestCategory("Gated")]
+        public void NoLimitKeepsADroppedBatch()
+            => Assert.AreEqual("1 2 3 4 P@5 | -5 -6 -7 -8", Stored(TwoBatches().Where(v => v <= 4).Cache(), bits: false, upTo: 8));
+
         // On a partitioned stream, every partition punctuation and low watermark is stored with its own key and hash.
         // Shown: the stored rows that are marked as punctuations or low watermarks, as partition@time#hash.
         [TestMethod, TestCategory("Gated")]
@@ -311,5 +332,68 @@ namespace SimpleTesting
     public class CacheLimitTestsColumnarStrict : CacheLimitTestsBase
     {
         public CacheLimitTestsColumnarStrict() : base(true, true) { }
+    }
+
+    // Cache(limit) with Config.UseMultiString, as MultiStringTests sets it: a string field is then a MultiString column,
+    // which a Select after a Union writes for data rows only. A punctuation after the batch's last data row has no string.
+    [TestClass]
+    public class CacheLimitMultiStringTests : TestWithConfigSettingsAndMemoryLeakDetection
+    {
+        public CacheLimitMultiStringTests() : base(new ConfigModifier()
+            .ForceRowBasedExecution(false)
+            .DontFallBackToRowBasedExecution(true)
+            .UseMultiString(true)
+            .MultiStringTransforms(Config.CodegenOptions.MultiStringFlags.Wrappers | Config.CodegenOptions.MultiStringFlags.VectorOperations))
+        { }
+
+        // Cache(3) keeps 1, 2, the punctuation at 3, 3 and the end punctuation, and copies the payload of data rows only.
+        // The pools first hand out arrays with old values, so reading the end punctuation's string would read an old
+        // start and length (ArgumentOutOfRangeException). Shown: the stored rows' times, "P@t" for a punctuation.
+        [TestMethod, TestCategory("Gated")]
+        public void AKeptPunctuationsPayloadIsNotRead()
+        {
+            FillIntAndShortPools();
+            using var cache = new[]
+            {
+                StreamEvent.CreateInterval(1, 2, 1), StreamEvent.CreateInterval(2, 3, 2), StreamEvent.CreatePunctuation<int>(3),
+                StreamEvent.CreateInterval(3, 4, 3), StreamEvent.CreateInterval(4, 5, 4),
+            }.ToObservable().ToStreamable(flushPolicy: FlushPolicy.None)
+                .Union(Array.Empty<StreamEvent<int>>().ToObservable().ToStreamable())
+                .Select(v => new Named { Value = v, Name = "n" + v.ToString() })
+                .Cache(3);
+            Assert.AreEqual("1 2 P@3 3 P@inf", Times(cache));
+        }
+
+        // Fills the next 64 arrays the int and short pools hand out (old values stay in a pooled array).
+        private static void FillIntAndShortPools()
+        {
+            var ints = Enumerable.Range(0, 64).Select(_ =>
+            {
+                MemoryManager.GetColumnPool<int>().Get(out var c);
+                Array.Fill(c.col, 1 << 28);
+                return c;
+            }).ToArray();
+            var shorts = Enumerable.Range(0, 64).Select(_ =>
+            {
+                MemoryManager.GetColumnPool<short>().Get(out var c);
+                Array.Fill(c.col, (short)1000);
+                return c;
+            }).ToArray();
+            foreach (var c in ints) c.Return();
+            foreach (var c in shorts) c.Return();
+        }
+
+        // The stored batches' rows as times, without reading a payload: "t" for a data row, "P@t" for a punctuation.
+        private static string Times<T>(StreamCache<Empty, T> cache)
+            => string.Join(" ", cache.messages.Where(m => m.Kind == MessageKind.DataBatch).SelectMany(m => Enumerable.Range(0, m.Message.Count)
+                .Select(i => m.Message.vother.col[i] == StreamEvent.PunctuationOtherTime
+                    ? "P@" + (m.Message.vsync.col[i] == StreamEvent.InfinitySyncTime ? "inf" : m.Message.vsync.col[i].ToString())
+                    : m.Message.vsync.col[i].ToString())));
+
+        public struct Named
+        {
+            public int Value;
+            public string Name;
+        }
     }
 }
