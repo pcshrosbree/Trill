@@ -2570,6 +2570,23 @@ public sealed class PageClaimTests
         StringAssert.StartsWith(BuiltInColumnarMode(() => two().ToTemporalObservable((s, e, p) => p.Value)), Refuses("EndEdgeFreeOutputStreamable"));
         Assert.AreEqual("built", BuiltInColumnarMode(() => two().ToTemporalObservable((s, e, p) => p)));
         Assert.AreEqual("built", BuiltInColumnarMode(() => two().Select(e => e.Value).ToTemporalObservable((s, e, p) => p + (int)(e - s))));
+
+        // With AllowFloatingReorderPolicy on, ToStreamable() followed directly by AlterEventDuration(3) fuses the
+        // constructor and builds; with no constant duration, or a Union before AlterEventDuration(3), it is still refused.
+        var floating = Config.AllowFloatingReorderPolicy;
+        try
+        {
+            Config.AllowFloatingReorderPolicy = true;
+            Assert.AreEqual("built", BuiltInColumnarMode(() => two().AlterEventDuration(3).ToTemporalObservable((s, e, p) => p.Value + (int)(e - s))));
+            StringAssert.StartsWith(BuiltInColumnarMode(() => two().ToTemporalObservable((s, e, p) => p.Value + (int)(e - s))),
+                Refuses("EndEdgeFreeOutputStreamable"));
+            StringAssert.StartsWith(BuiltInColumnarMode(() => two().Union(Operators.Ingress([])).AlterEventDuration(3)
+                .ToTemporalObservable((s, e, p) => p.Value + (int)(e - s))), Refuses("EndEdgeFreeOutputStreamable"));
+        }
+        finally
+        {
+            Config.AllowFloatingReorderPolicy = floating;
+        }
     }
 
     // row-mode.md, "Fallback or refusal": Sessionize on Ev builds, gives row mode's events, and its clip reports
