@@ -113,6 +113,9 @@ namespace Microsoft.StreamProcessing
     /// <typeparam name="T">The type for which the equality comparers are defined.</typeparam>
     public class EqualityComparerExpression<T> : IEqualityComparerExpression<T>
     {
+        // The most types the walk for a member that can hold its tuple visits before it stops and answers yes.
+        private const int CanHoldTypeLimit = 256;
+
         private static readonly object sentinel = new object();
         private static readonly object equalsSentinel = new object();
         private static readonly object getHashCodeSentinel = new object();
@@ -481,12 +484,18 @@ namespace Microsoft.StreamProcessing
         /// For a ValueTuple or System.Tuple of 1 to 8 members, or a Nullable of such a ValueTuple, expressions that compare
         /// member by member, each member by its own type's default, and combine the member hashes in order; Rest is the
         /// eighth member. A null System.Tuple, and a Nullable without a value, equal only themselves and hash to 0.
-        /// Otherwise, or when a member's default cannot be built, null.
+        /// Otherwise, when a member's type leads back to the tuple, or when a member's default cannot be built, null.
         /// </summary>
         private static Tuple<Expression<Func<T, T, bool>>, Expression<Func<T, int>>> ExpressionsForTuple(Type t)
         {
             var inner = Nullable.GetUnderlyingType(t);
             if (!TupleTypes.IsTuple(inner ?? t)) return null;
+
+            // A member whose type leads back to the tuple (struct Node { public Tuple<Node> Next; } in Tuple<Node>) would
+            // make the member's default ask for the tuple's again, without end: the tuple keeps .NET's comparer, whichever
+            // type is asked for first, and asks for no member's default.
+            if ((inner ?? t).GetGenericArguments().Any(m => CanHold(m, t, new HashSet<Type>()) || (inner != null && CanHold(m, inner, new HashSet<Type>()))))
+                return null;
             var left = Expression.Parameter(t, "left");
             var right = Expression.Parameter(t, "right");
             var a = Expression.Parameter(t, "a");
@@ -532,14 +541,38 @@ namespace Microsoft.StreamProcessing
         {
             var types = left.Type.GetTypeInfo().GetGenericArguments();
             var clauses = types.Select((type, i) => MakeEqualityAndHashCodeExpressions(
-                type, Expression.PropertyOrField(left, TupleTypes.Members[i]), Expression.PropertyOrField(right, TupleTypes.Members[i]), Expression.PropertyOrField(a, TupleTypes.Members[i]))).ToList();
+                type, Expression.PropertyOrField(left, TupleTypes.Members[i]), Expression.PropertyOrField(right, TupleTypes.Members[i]), Expression.PropertyOrField(a, TupleTypes.Members[i]), guardNull: true)).ToList();
             return Tuple.Create(clauses.Select(c => c.Item1).Aggregate(Expression.AndAlso), HashMix.CombineMemberHashes(clauses.Select(c => c.Item2).ToList()));
+        }
+
+        // Whether a value of type X can hold a TARGET: X is TARGET, or TARGET is reached from X through instance fields
+        // (public or not, base classes' included), generic arguments and element types. A System.Private.CoreLib type can
+        // name a user type only through its generic arguments, so only those are followed there. A field can name an
+        // ever larger generic type (class Grow<T> { public Grow<T[]> Next; }), which the walk would follow without end:
+        // past CanHoldTypeLimit types the answer is yes, so that the tuple keeps .NET's comparer.
+        private static bool CanHold(Type x, Type target, HashSet<Type> seen)
+        {
+            if (x == target) return true;
+            if (x.IsPrimitive || x.IsEnum || !seen.Add(x)) return false;
+            if (seen.Count > CanHoldTypeLimit) return true;
+            if (x.HasElementType) return CanHold(x.GetElementType(), target, seen);
+            if (x.IsGenericType && x.GetGenericArguments().Any(g => CanHold(g, target, seen))) return true;
+            if (x.Assembly == typeof(object).Assembly) return false;
+            for (var b = x; b != null; b = b.BaseType)
+            {
+                if (b.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).Any(f => CanHold(f.FieldType, target, seen)))
+                    return true;
+            }
+            return false;
         }
 
         private static Tuple<Expression, Expression> MakeEqualityAndHashCodeExpressions(ParameterExpression left, ParameterExpression right, ParameterExpression a, Type pType, string pName)
             => MakeEqualityAndHashCodeExpressions(pType, Expression.PropertyOrField(left, pName), Expression.PropertyOrField(right, pName), Expression.PropertyOrField(a, pName));
 
-        private static Tuple<Expression, Expression> MakeEqualityAndHashCodeExpressions(Type pType, Expression leftMember, Expression rightMember, Expression member)
+        // With guardNull, a reference-type member gets the null guard below whatever its comparer, not only when it is
+        // compared through IEquatable<T>. A tuple asks for it: a member's default may read the member's own members (an
+        // anonymous type's properties, say), and .NET's tuple comparer, which tuples used before, handled a null member.
+        private static Tuple<Expression, Expression> MakeEqualityAndHashCodeExpressions(Type pType, Expression leftMember, Expression rightMember, Expression member, bool guardNull = false)
         {
             var equalityComparerTypeForPropertyType = typeof(EqualityComparerExpression<>).MakeGenericType(pType);
             var equalityComparerDefaultProperty = equalityComparerTypeForPropertyType.GetTypeInfo().GetProperty("Default");
@@ -552,10 +585,10 @@ namespace Microsoft.StreamProcessing
                 .GetMethod("GetGetHashCodeExpr").Invoke(equalityComparerExpressionObject, null);
             var inlinedEqualityExpression = equalityComparerExpression.ReplaceParametersInBody(leftMember, rightMember);
             var inlinedHashCodeExpression = hashCodeExpression.ReplaceParametersInBody(member);
-            if (!pType.GetTypeInfo().IsValueType && equalityComparerExpressionObjectType.GetTypeInfo().IsGenericType
-                && equalityComparerExpressionObjectType.GetGenericTypeDefinition() == typeof(ComparerExpressionForIEquatable<>))
+            if (!pType.GetTypeInfo().IsValueType && (guardNull || (equalityComparerExpressionObjectType.GetTypeInfo().IsGenericType
+                && equalityComparerExpressionObjectType.GetGenericTypeDefinition() == typeof(ComparerExpressionForIEquatable<>))))
             {
-                // x.Equals(y) and x.GetHashCode() would throw on a null member: null equals only null and hashes to 0.
+                // x.Equals(y), x.GetHashCode() and x.A would throw on a null member: null equals only null and hashes to 0.
                 // The null tests compare references, so they never call the member type's own == operator.
                 var leftIsNull = IsNull(leftMember);
                 var rightIsNull = IsNull(rightMember);

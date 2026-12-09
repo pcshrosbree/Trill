@@ -4,6 +4,7 @@
 // *********************************************************************
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Linq.Expressions;
@@ -75,6 +76,9 @@ namespace SimpleTesting
 
         [TestMethod, TestCategory("Gated")]
         public void SystemTupleOfOneEqualsAsDotNet() => AssertAnswers("True False", Tuple.Create(1), Tuple.Create(1), Tuple.Create(1), Tuple.Create(2));
+
+        [TestMethod, TestCategory("Gated")]
+        public void SystemTupleOfTwoEqualsAsDotNet() => AssertAnswers("True False", Tuple.Create(1, 2), Tuple.Create(1, 2), Tuple.Create(1, 2), Tuple.Create(1, 3));
 
         [TestMethod, TestCategory("Gated")]
         public void SystemTupleOfThreeEqualsAsDotNet() => AssertAnswers("True False", Tuple.Create(1, 2, 3), Tuple.Create(1, 2, 3), Tuple.Create(1, 2, 3), Tuple.Create(1, 2, 4));
@@ -185,6 +189,22 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void NullRecordMemberOfSystemTupleHashIsPinned() => Assert.AreEqual(885181228, Hash(Tuple.Create((StructKeyRecord)null, 1)));
 
+        // A null anonymous-type member, whose default reads its properties, equals only null and hashes to 0, as a null
+        // record member does.
+        [TestMethod, TestCategory("Gated")]
+        public void NullAnonymousMemberOfValueTupleAnswersAsDotNet()
+            => Assert.AreEqual("True False False", NullMemberAnswers(new { A = 1 }, m => ValueTuple.Create(m, 1)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void NullAnonymousMemberOfSystemTupleAnswersAsDotNet()
+            => Assert.AreEqual("True False False", NullMemberAnswers(new { A = 1 }, m => Tuple.Create(m, 1)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void NullAnonymousMemberOfValueTupleHashIsPinned() => Assert.AreEqual(885181228, Hash(ValueTuple.Create(NullOf(new { A = 1 }), 1)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void NullAnonymousMemberOfSystemTupleHashIsPinned() => Assert.AreEqual(885181228, Hash(Tuple.Create(NullOf(new { A = 1 }), 1)));
+
         // A member whose default comparer cannot be built leaves the tuple on .NET's comparer.
         [TestMethod, TestCategory("Gated")]
         public void MemberWithoutDefaultKeepsDotNetComparer()
@@ -237,6 +257,19 @@ namespace SimpleTesting
             var x = new StructKeyRecord { A = 1 };
             return equals(key(null), key(null)) + " " + equals(key(null), key(x)) + " " + equals(key(x), key(null));
         }
+
+        // equals(key(null), key(null)), equals(key(null), key(x)), equals(key(x), key(null)), for a member type known only
+        // from the example X.
+        private static string NullMemberAnswers<TMember, TKey>(TMember x, Func<TMember, TKey> key)
+            where TMember : class
+        {
+            var equals = EqualityComparerExpression<TKey>.DefaultEqualsFunction;
+            return equals(key(null), key(null)) + " " + equals(key(null), key(x)) + " " + equals(key(x), key(null));
+        }
+
+        private static T NullOf<T>(T example)
+            where T : class
+            => null;
 
         private static void AssertAtLeast<T>(int least, IEnumerable<T> keys)
         {
@@ -472,6 +505,188 @@ namespace SimpleTesting
 
             Assert.Fail("no exception");
             return null;
+        }
+    }
+
+    // Grouping on a tuple key whose anonymous-type member is null for every row: the keys are equal within each parity.
+    // An anonymous key cannot be named by generated code, so the columnar class falls back to row mode (a
+    // CodeGenerationFailed report), and the reports are not checked here.
+    public abstract class TupleKeyNullAnonymousTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
+    {
+        internal TupleKeyNullAnonymousTestsBase(bool columnar)
+            : base(new ConfigModifier().ForceRowBasedExecution(!columnar)) { }
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByValueTupleWithNullAnonymous()
+            => Assert.AreEqual(StructKeyHelpers.ByParity(), StructKeyHelpers.Groups(e => ValueTuple.Create(e.V < 0 ? new { A = e.V } : null, e.V % 2)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupBySystemTupleWithNullAnonymous()
+            => Assert.AreEqual(StructKeyHelpers.ByParity(), StructKeyHelpers.Groups(e => Tuple.Create(e.V < 0 ? new { A = e.V } : null, e.V % 2)));
+    }
+
+    [TestClass]
+    public class TupleKeyNullAnonymousTestsRow : TupleKeyNullAnonymousTestsBase
+    {
+        public TupleKeyNullAnonymousTestsRow() : base(false) { }
+    }
+
+    [TestClass]
+    public class TupleKeyNullAnonymousTestsColumnar : TupleKeyNullAnonymousTestsBase
+    {
+        public TupleKeyNullAnonymousTestsColumnar() : base(true) { }
+    }
+
+    // A struct that holds itself through a System.Tuple: the member of Tuple<TupleKeyNode> leads back to the tuple.
+    public struct TupleKeyNode
+    {
+        public Tuple<TupleKeyNode> Next;
+    }
+
+    // The same through a private field, which the test for a member that leads back reads too. No public property, so
+    // it is compared by its fields.
+    public struct TupleKeyPrivateNode
+    {
+        private readonly Tuple<TupleKeyPrivateNode> next;
+
+        public TupleKeyPrivateNode(Tuple<TupleKeyPrivateNode> next) => this.next = next;
+
+        public Tuple<TupleKeyPrivateNode> GetNext() => this.next;
+    }
+
+    // Two structs that hold each other through System.Tuple: each tuple's member leads back to that tuple.
+    public struct TupleKeyCycleA
+    {
+        public Tuple<TupleKeyCycleB> X;
+    }
+
+    public struct TupleKeyCycleB
+    {
+        public Tuple<TupleKeyCycleA> Y;
+    }
+
+    // A class that leads back to Tuple<TupleKeyDerived, int> only through a private field it inherits.
+    public class TupleKeyBase
+    {
+        private readonly Tuple<TupleKeyDerived, int> held;
+
+        protected TupleKeyBase(Tuple<TupleKeyDerived, int> held) => this.held = held;
+
+        public Tuple<TupleKeyDerived, int> Held => this.held;
+    }
+
+    public sealed class TupleKeyDerived : TupleKeyBase
+    {
+        public TupleKeyDerived()
+            : base(null) { }
+    }
+
+    // A comparer whose build asked for itself again would recurse until the stack overflowed and ended the process, so
+    // each case runs in a child process (this assembly, started through Program.Main). The test waits for the child to
+    // exit, with no time limit, and checks its exit code and line.
+    internal static class TupleKeyCycleChild
+    {
+        public const string Flag = "--tuple-key-cycle-child";
+
+        // ARGS[1] names the type whose default comparer is built first. Prints one line and exits.
+        public static void RunChild(string[] args)
+        {
+            var line = args[1] switch
+            {
+                "ValueTuple" => Answers(n => ValueTuple.Create(n)),
+                "Tuple" => Answers(n => Tuple.Create(n)),
+                "PrivateField" => PrivateField(),
+                "PairFromA" => Pair(() => EqualityComparerExpression<TupleKeyCycleA>.Default),
+                "PairFromTupleB" => Pair(() => EqualityComparerExpression<Tuple<TupleKeyCycleB>>.Default),
+                _ => Answers(n => n),
+            };
+            Console.WriteLine(line);
+            Console.Out.Flush();
+            Environment.Exit(0);
+        }
+
+        // "exit CODE: LINE", or the first line of stderr when the child printed no line.
+        public static string Start(string type)
+        {
+            var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            start.ArgumentList.Add(typeof(TupleKeyCycleChild).Assembly.Location);
+            start.ArgumentList.Add(Flag);
+            start.ArgumentList.Add(type);
+            using var child = System.Diagnostics.Process.Start(start);
+            var output = child.StandardOutput.ReadToEndAsync();
+            var error = child.StandardError.ReadToEndAsync();
+            child.WaitForExit();
+            var line = output.Result.Trim();
+            return "exit " + child.ExitCode + ": " + (line.Length == 0 ? "no line; " + error.Result.Split('\n')[0].Trim() : line);
+        }
+
+        // A key whose node has no next, two equal keys whose nodes have one, equality, whether the equal keys hash alike,
+        // and whether Tuple<TupleKeyNode>, whose member leads back to it, hashes as .NET's comparer does.
+        private static string Answers<T>(Func<TupleKeyNode, T> wrap)
+        {
+            var equals = EqualityComparerExpression<T>.DefaultEqualsFunction;
+            var hash = EqualityComparerExpression<T>.DefaultGetHashCodeFunction;
+            var empty = wrap(default);
+            var full = wrap(new TupleKeyNode { Next = Tuple.Create(default(TupleKeyNode)) });
+            var copy = wrap(new TupleKeyNode { Next = Tuple.Create(default(TupleKeyNode)) });
+            var tuple = Tuple.Create(new TupleKeyNode { Next = Tuple.Create(default(TupleKeyNode)) });
+            return equals(empty, empty) + " " + equals(full, copy) + " " + equals(empty, full) + " " + (hash(full) == hash(copy)) + "; Tuple hashes as .NET's: " + HashesAsDotNet(tuple);
+        }
+
+        private static string PrivateField()
+            => "Tuple hashes as .NET's: " + HashesAsDotNet(Tuple.Create(new TupleKeyPrivateNode(Tuple.Create(default(TupleKeyPrivateNode)))));
+
+        // Builds FIRST, then reports whether each tuple of the two-type cycle hashes as .NET's comparer does.
+        private static string Pair(Func<object> first)
+        {
+            first();
+            return "Tuple<A> hashes as .NET's: " + HashesAsDotNet(Tuple.Create(new TupleKeyCycleA { X = Tuple.Create(default(TupleKeyCycleB)) }))
+                + "; Tuple<B> hashes as .NET's: " + HashesAsDotNet(Tuple.Create(new TupleKeyCycleB { Y = Tuple.Create(default(TupleKeyCycleA)) }));
+        }
+
+        private static bool HashesAsDotNet<T>(T value) => EqualityComparerExpression<T>.DefaultGetHashCodeFunction(value) == EqualityComparer<T>.Default.GetHashCode(value);
+    }
+
+    // A tuple type with a member whose type leads back to it keeps .NET's comparer, whichever type is asked for first.
+    // Each case but the last builds first in its own process; the others are built and answer.
+    [TestClass]
+    public class TupleKeyCycleTests
+    {
+        private const string Expected = "exit 0: True True False True; Tuple hashes as .NET's: True";
+
+        [TestMethod, TestCategory("Gated")]
+        public void ValueTupleOfSelfHoldingStructBuilds() => Assert.AreEqual(Expected, TupleKeyCycleChild.Start("ValueTuple"));
+
+        [TestMethod, TestCategory("Gated")]
+        public void SystemTupleOfSelfHoldingStructBuilds() => Assert.AreEqual(Expected, TupleKeyCycleChild.Start("Tuple"));
+
+        [TestMethod, TestCategory("Gated")]
+        public void SelfHoldingStructBuilds() => Assert.AreEqual(Expected, TupleKeyCycleChild.Start("Node"));
+
+        [TestMethod, TestCategory("Gated")]
+        public void SelfHoldingStructThroughPrivateFieldBuilds() => Assert.AreEqual("exit 0: Tuple hashes as .NET's: True", TupleKeyCycleChild.Start("PrivateField"));
+
+        // Both tuples of a cycle through two types keep .NET's comparer, from either end.
+        [TestMethod, TestCategory("Gated")]
+        public void BothTuplesOfATwoTypeCycleKeepDotNetFromOneEnd()
+            => Assert.AreEqual("exit 0: Tuple<A> hashes as .NET's: True; Tuple<B> hashes as .NET's: True", TupleKeyCycleChild.Start("PairFromA"));
+
+        [TestMethod, TestCategory("Gated")]
+        public void BothTuplesOfATwoTypeCycleKeepDotNetFromTheOtherEnd()
+            => Assert.AreEqual("exit 0: Tuple<A> hashes as .NET's: True; Tuple<B> hashes as .NET's: True", TupleKeyCycleChild.Start("PairFromTupleB"));
+
+        // A class member that leads back only through a private field of its base class: no build recurses here, as a
+        // class keeps .NET's comparer, but the tuple keeps .NET's comparer too, because its member leads back to it.
+        [TestMethod, TestCategory("Gated")]
+        public void TupleWhoseMemberLeadsBackThroughAnInheritedFieldKeepsDotNetComparer()
+        {
+            var x = Tuple.Create(new TupleKeyDerived(), 1);
+            Assert.AreEqual(EqualityComparer<Tuple<TupleKeyDerived, int>>.Default.GetHashCode(x), EqualityComparerExpression<Tuple<TupleKeyDerived, int>>.DefaultGetHashCodeFunction(x));
         }
     }
 }
