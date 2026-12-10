@@ -1,0 +1,6 @@
+-- The formal layer (slice one). The package index is pinned by date; cabal.project.freeze pins every dependency
+-- version, so the build can be reproduced elsewhere (the owner, 2026-12-02 14:02, Q4 note 2).
+packages: .
+index-state: hackage.haskell.org 2026-12-01T00:00:00Z
+tests: True
+with-compiler: ghc-9.10.3

@@ -1,0 +1,86 @@
+cabal-version:      3.0
+name:               trill-formal
+version:            0.1.0.0
+synopsis:           The formal layer of the Trill verification's definitions (slice one)
+description:
+  Pure Haskell modules that are the formal definition of the temporal model core and, in later batches, the
+  eight starred operators. Each function cites the rule or ruling it formalises. Written by a blind author; see
+  TOOLCHAIN.md.
+build-type:         Simple
+tested-with:        GHC == 9.10.3
+
+common warnings
+  ghc-options:      -Wall -Werror
+
+library
+  import:           warnings
+  hs-source-dirs:   src
+  default-language: Haskell2010
+  exposed-modules:
+    Trill.Formal.Types
+    Trill.Formal.Model
+    Trill.Formal.Contracts
+    Trill.Formal.Progress
+    Trill.Formal.Punctuation
+    Trill.Formal.Encoding
+    Trill.Formal.Where
+    Trill.Formal.Select
+    Trill.Formal.TumblingWindowLifetime
+    Trill.Formal.Lambda
+    Trill.Formal.Count
+    Trill.Formal.SumNumeric
+    Trill.Formal.Sum
+    Trill.Formal.Aggregate
+    Trill.Formal.Join
+    Trill.Formal.GroupApply
+  build-depends:
+    base       >= 4.20 && < 4.21,
+    containers
+
+test-suite laws
+  import:           warnings
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Main.hs
+  default-language: Haskell2010
+  other-modules:
+    Trill.Formal.CoreProps
+    Trill.Formal.ContractsProps
+    Trill.Formal.BoundaryProps
+    Trill.Formal.GuardProps
+    Trill.Formal.ProgressProps
+    Trill.Formal.PunctuationProps
+    Trill.Formal.RevisionProps
+    Trill.Formal.PinIProps
+    Trill.Formal.WhereProps
+    Trill.Formal.SelectProps
+    Trill.Formal.TumblingWindowLifetimeProps
+    Trill.Formal.CountProps
+    Trill.Formal.SumNumericProps
+    Trill.Formal.SumProps
+    Trill.Formal.AggregateProps
+    Trill.Formal.AggregateImpureMergerProps
+    Trill.Formal.Batch3Props
+    Trill.Formal.Round8Props
+    Trill.Formal.Round10Props
+    Trill.Formal.Round12Props
+    Trill.Formal.Round13Props
+    Trill.Formal.Round15Props
+    Trill.Formal.Round16Props
+    Trill.Formal.Round17Props
+    Trill.Formal.Round18Props
+    Trill.Formal.Round19Props
+    Trill.Formal.Round20Props
+    Trill.Formal.Round21Props
+    Trill.Formal.Round22Props
+    Trill.Formal.JoinProps
+    Trill.Formal.GroupApplyProps
+    Trill.Formal.GroupApplyRound4Props
+    Trill.Formal.Round6Props
+    Trill.Formal.Round7Props
+    Trill.Formal.WhereSelectLambdaProps
+  build-depends:
+    base,
+    containers,
+    QuickCheck,
+    trill-formal
