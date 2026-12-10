@@ -44,6 +44,10 @@ namespace Microsoft.StreamProcessing
         private static readonly ConcurrentDictionary<Type, object> equalsCache = new ConcurrentDictionary<Type, object>();
         private static readonly ConcurrentDictionary<Type, object> getHashCodeCache = new ConcurrentDictionary<Type, object>();
 
+        // For each type whose default comparer compares it by its members or parts, the member comparisons that comparer
+        // holds; a type not here holds none.
+        private static readonly ConcurrentDictionary<Type, int> memberComparisonCounts = new ConcurrentDictionary<Type, int>();
+
         static EqualityComparerExpressionCache()
         {
             typeComparerCache.TryAdd(typeof(byte), new PrimitiveEqualityComparerExpression<byte>((x, y) => x == y, (obj) => obj));
@@ -104,6 +108,10 @@ namespace Microsoft.StreamProcessing
         public static void Add<T>(Func<T, T, bool> equalsFunction) => equalsCache.TryAdd(typeof(T), equalsFunction);
 
         public static void Add<T>(Func<T, int> getHashCodeFunction) => getHashCodeCache.TryAdd(typeof(T), getHashCodeFunction);
+
+        public static int MemberComparisons(Type t) => memberComparisonCounts.TryGetValue(t, out var count) ? count : 0;
+
+        public static void AddMemberComparisons(Type t, long count) => memberComparisonCounts.TryAdd(t, (int)Math.Min(count, int.MaxValue));
     }
 
     /// <summary>
@@ -115,6 +123,11 @@ namespace Microsoft.StreamProcessing
     {
         // The most types the walk for a member that can hold its tuple or class visits before it stops and answers yes.
         private const int CanHoldTypeLimit = 256;
+
+        // The most member comparisons a class compared by its members may hold, those of the members it compares by their
+        // own members included (see MemberComparisons). A class past it compares references: its comparer inlines every
+        // such member's comparer, so its size grows with the paths through its member types, not with their number.
+        private const int ClassMemberComparisonLimit = 64;
 
         private static readonly object sentinel = new object();
         private static readonly object equalsSentinel = new object();
@@ -232,6 +245,7 @@ namespace Microsoft.StreamProcessing
                         var ctor = genericInstance.GetTypeInfo().GetConstructor(new Type[] { equalityComparerExpressionOfT1, equalityComparerExpressionOfT2, });
                         var result = ctor.Invoke(new object[] { default1, default2, });
                         comparer = (IEqualityComparerExpression<T>)result;
+                        EqualityComparerExpressionCache.AddMemberComparisons(typeof(T), MemberComparisons(t1) + MemberComparisons(t2));
                         EqualityComparerExpressionCache.Add(comparer);
                         return comparer;
                     }
@@ -248,6 +262,7 @@ namespace Microsoft.StreamProcessing
                         var ctor = genericInstance.GetTypeInfo().GetConstructor(new Type[] { equalityComparerExpressionOfT, });
                         var result = ctor.Invoke(new object[] { default1, });
                         comparer = (IEqualityComparerExpression<T>)result;
+                        EqualityComparerExpressionCache.AddMemberComparisons(typeof(T), MemberComparisons(t));
                         EqualityComparerExpressionCache.Add(comparer);
                         return comparer;
                     }
@@ -459,6 +474,7 @@ namespace Microsoft.StreamProcessing
             var hashCodeLambdaBody = hashCodeClauses.Aggregate((e1, e2) => Expression.ExclusiveOr(e1, e2));
             var equalsLambda = Expression.Lambda(equalsLambdaBody, left, right) as Expression<Func<T, T, bool>>;
             var hashCodeLambda = Expression.Lambda(hashCodeLambdaBody, a) as Expression<Func<T, int>>;
+            EqualityComparerExpressionCache.AddMemberComparisons(typeof(T), properties.Sum(p => MemberComparisons(p.PropertyType)));
             return Tuple.Create(equalsLambda, hashCodeLambda);
         }
 
@@ -485,6 +501,7 @@ namespace Microsoft.StreamProcessing
             var hashCodeLambdaBody = hashCodeClauses.Aggregate((e1, e2) => Expression.ExclusiveOr(e1, e2));
             var equalsLambda = Expression.Lambda(equalsLambdaBody, left, right) as Expression<Func<T, T, bool>>;
             var hashCodeLambda = Expression.Lambda(hashCodeLambdaBody, a) as Expression<Func<T, int>>;
+            EqualityComparerExpressionCache.AddMemberComparisons(typeof(T), fields.Sum(f => MemberComparisons(f.FieldType)));
             return Tuple.Create(equalsLambda, hashCodeLambda);
         }
 
@@ -557,8 +574,9 @@ namespace Microsoft.StreamProcessing
         /// For a class that columnar mode can hold in columns, with at least one column member, no override of
         /// Equals(object) and no column member that can hold the class again, expressions that compare column member by
         /// column member, each member by its own type's default, and combine the member hashes in the ordinal order of the
-        /// member names. Null, and a null member of a reference type, equals only null and hashes to 0. Otherwise, or when
-        /// a member's default cannot be built, null.
+        /// member names. Null, and a null member of a reference type, equals only null and hashes to 0. Otherwise, when
+        /// a member's default cannot be built, or when the comparison would hold more than ClassMemberComparisonLimit
+        /// member comparisons, null.
         /// </summary>
         private static Tuple<Expression<Func<T, T, bool>>, Expression<Func<T, int>>> ExpressionsForClassByMembers(TypeInfo type)
         {
@@ -572,16 +590,21 @@ namespace Microsoft.StreamProcessing
             List<Tuple<Expression, Expression>> clauses;
             try
             {
+                // Counted from the member types' own counts, before any member comparer is inlined.
+                var comparisons = members.Sum(m => MemberComparisons(ColumnMemberType(m)));
+                if (comparisons > ClassMemberComparisonLimit) return null;
                 clauses = members.Select(m => MakeEqualityAndHashCodeExpressions(
                     ColumnMemberType(m), Expression.MakeMemberAccess(left, m), Expression.MakeMemberAccess(right, m), Expression.MakeMemberAccess(a, m), guardNull: true)).ToList();
+                EqualityComparerExpressionCache.AddMemberComparisons(t, comparisons);
             }
             catch (TargetInvocationException)
             {
                 return null;
             }
 
+            // The same-object test compares references: as objects, so that generated C# does not call the class's own ==.
             var equals = Expression.OrElse(
-                Expression.ReferenceEqual(left, right),
+                Expression.ReferenceEqual(Expression.Convert(left, typeof(object)), Expression.Convert(right, typeof(object))),
                 Expression.AndAlso(Expression.AndAlso(Expression.Not(IsNull(left)), Expression.Not(IsNull(right))), clauses.Select(c => c.Item1).Aggregate(Expression.AndAlso)));
             var hash = Expression.Condition(IsNull(a), Expression.Constant(0), HashMix.CombineMemberHashes(clauses.Select(c => c.Item2).ToList()));
             return Tuple.Create(Expression.Lambda<Func<T, T, bool>>(equals, left, right), Expression.Lambda<Func<T, int>>(hash, a));
@@ -612,6 +635,16 @@ namespace Microsoft.StreamProcessing
                     return true;
             }
             return false;
+        }
+
+        // The member comparisons a member of type X adds to the comparer that inlines its default comparer: one for the
+        // member, and those X's default comparer holds when it compares X by its members or parts (a by-field struct, an
+        // anonymous type, a class compared by its members, a PartitionKey or a CompoundGroupKey). Each type's count is
+        // kept when its default comparer is built, so a count looks at each member type once, not at each path to it.
+        private static long MemberComparisons(Type x)
+        {
+            typeof(EqualityComparerExpression<>).MakeGenericType(x).GetTypeInfo().GetProperty("Default").GetValue(null);
+            return 1L + EqualityComparerExpressionCache.MemberComparisons(x);
         }
 
         private static Tuple<Expression, Expression> MakeEqualityAndHashCodeExpressions(ParameterExpression left, ParameterExpression right, ParameterExpression a, Type pType, string pName)

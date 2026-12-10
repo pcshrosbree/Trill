@@ -317,6 +317,73 @@ namespace SimpleTesting
         public int AB;
     }
 
+    // Its == answers true for any two objects; the comparer must not call it. V = 1 and V = 0x1_0000_0001 hash alike.
+#pragma warning disable CS0660, CS0661 // Defines == but does not override Equals(object) or GetHashCode()
+    public sealed class ClassByMembersTrueOperator
+    {
+        public long V;
+
+        public static bool operator ==(ClassByMembersTrueOperator x, ClassByMembersTrueOperator y) => true;
+
+        public static bool operator !=(ClassByMembersTrueOperator x, ClassByMembersTrueOperator y) => false;
+    }
+#pragma warning restore CS0660, CS0661
+
+    public sealed class ClassByMembersTrueOperatorHolder
+    {
+        public ClassByMembersTrueOperator P;
+    }
+
+    public struct ClassByMembersTrueOperatorStruct
+    {
+        public ClassByMembersTrueOperator P;
+    }
+
+    // 16 members of type T: 16 x (1 + the member comparisons of T's own comparison).
+    public class ClassByMembersSixteen<T>
+    {
+        public T A;
+        public T B;
+        public T C;
+        public T D;
+        public T E;
+        public T F;
+        public T G;
+        public T H;
+        public T I;
+        public T J;
+        public T K;
+        public T L;
+        public T M;
+        public T N;
+        public T O;
+        public T P;
+    }
+
+    // 16 x (1 + 3) = 64, the most member comparisons a class compared by its members holds.
+    public class ClassByMembersAtLimit : ClassByMembersSixteen<ClassByMembersThree>
+    {
+    }
+
+    // One member more: 65, so it compares references.
+    public sealed class ClassByMembersPastLimit : ClassByMembersAtLimit
+    {
+        public int X;
+    }
+
+    // A struct compared by its fields: 1 + T's own.
+    public struct ClassByMembersWrap<T>
+    {
+        public T F;
+    }
+
+    // Two member comparisons: it compares by members, and its member past the limit by reference.
+    public sealed class ClassByMembersPastLimitHolder
+    {
+        public ClassByMembersPastLimit P;
+        public int X;
+    }
+
     // The default comparer of a class with no Equals of its own compares its column members when columnar mode can hold
     // the class in columns, it has at least one such member, and none of them can hold the class again; otherwise it
     // compares references.
@@ -372,6 +439,39 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void DiagonalKeepsItsCodes()
             => Assert.IsTrue(new HashSet<int>(Enumerable.Range(0, 65536).Select(i => Hash(new ClassByMembersOrdered { A = i, B = i }))).Count >= 65535);
+
+        // A class whose comparison holds 64 member comparisons compares by members; one with 65 compares references.
+        [TestMethod, TestCategory("Gated")]
+        public void ClassAtTheLimitComparesByMembers()
+            => Assert.AreEqual("True False True", Answers(AtLimit<ClassByMembersAtLimit>(1), AtLimit<ClassByMembersAtLimit>(1), AtLimit<ClassByMembersAtLimit>(2)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void ClassPastTheLimitComparesReferences()
+            => Assert.AreEqual("False False True", Answers(AtLimit<ClassByMembersPastLimit>(1), AtLimit<ClassByMembersPastLimit>(1), AtLimit<ClassByMembersPastLimit>(2)));
+
+        // The count takes in what a member's comparer inlines: 16 members of a struct compared by its one field, of a class
+        // of 3, make 16 x (1 + 1 + 3) = 80, and so do 16 PartitionKey members of that class.
+        [TestMethod, TestCategory("Gated")]
+        public void ClassOfStructsPastTheLimitComparesReferences()
+            => Assert.AreEqual("False False True", Answers(Sixteen(Wrap(1)), Sixteen(Wrap(1)), Sixteen(Wrap(2))));
+
+        [TestMethod, TestCategory("Gated")]
+        public void ClassOfPartitionKeysPastTheLimitComparesReferences()
+            => Assert.AreEqual("False False True", Answers(Sixteen(PartitionKeyOf(1)), Sixteen(PartitionKeyOf(1)), Sixteen(PartitionKeyOf(2))));
+
+        // A class that holds one past the limit compares by members, and that member by reference: a holder of the same
+        // object is equal, a holder of a member-equal copy is not.
+        [TestMethod, TestCategory("Gated")]
+        public void MemberPastTheLimitComparesByReference()
+        {
+            var past = AtLimit<ClassByMembersPastLimit>(1);
+            Assert.AreEqual(
+                "True False True",
+                Answers(
+                    new ClassByMembersPastLimitHolder { P = past, X = 1 },
+                    new ClassByMembersPastLimitHolder { P = past, X = 1 },
+                    new ClassByMembersPastLimitHolder { P = AtLimit<ClassByMembersPastLimit>(1), X = 1 }));
+        }
 
         // A class held as a member is compared by its own members too.
         [TestMethod, TestCategory("Gated")]
@@ -550,6 +650,17 @@ namespace SimpleTesting
         internal static int Hash<T>(T value) => EqualityComparerExpression<T>.DefaultGetHashCodeFunction(value);
 
         internal static ClassByMembersKey Key(int a, string s) => new ClassByMembersKey { A = a, S = s };
+
+        // A class of the limit's size whose first member's A is A; its other members are null.
+        internal static T AtLimit<T>(int a)
+            where T : ClassByMembersAtLimit, new()
+            => new T { A = new ClassByMembersThree { A = a } };
+
+        private static ClassByMembersSixteen<T> Sixteen<T>(T a) => new ClassByMembersSixteen<T> { A = a };
+
+        private static ClassByMembersWrap<ClassByMembersThree> Wrap(int a) => new ClassByMembersWrap<ClassByMembersThree> { F = new ClassByMembersThree { A = a } };
+
+        private static PartitionKey<ClassByMembersThree> PartitionKeyOf(int a) => new PartitionKey<ClassByMembersThree>(new ClassByMembersThree { A = a });
 
         private static ClassByMembersChain Chain(int a, ClassByMembersKey next) => new ClassByMembersChain { A = a, Next = next };
 
@@ -852,6 +963,40 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void JoinOnClassOfClass() => Check(StructKeyHelpers.WithinParity(), () => StructKeyHelpers.Pairs(e => new ClassByMembersHolder { P = new ClassByMembersKey { A = e.V % 2 }, X = 0 }));
 
+        // A class whose == answers true, alone, held by a class and held by a struct: the comparer compares references
+        // and members, never calling ==, so the two keys of equal hash stay apart. On input whose events end, and on
+        // start edges that never end.
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassWithTrueOperator() => Check(StructKeyHelpers.ByParity(), () => StructKeyHelpers.Groups(e => TrueOperator(e.V)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassHoldingClassWithTrueOperator()
+            => Check(StructKeyHelpers.ByParity(), () => StructKeyHelpers.Groups(e => new ClassByMembersTrueOperatorHolder { P = TrueOperator(e.V) }));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByStructHoldingClassWithTrueOperator()
+            => Check(StructKeyHelpers.ByParity(), () => StructKeyHelpers.Groups(e => new ClassByMembersTrueOperatorStruct { P = TrueOperator(e.V) }));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassWithTrueOperatorOnStartEdges() => Check(StructKeyHelpers.ByParity(), () => StartEdgeGroups(e => TrueOperator(e.V)));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassHoldingClassWithTrueOperatorOnStartEdges()
+            => Check(StructKeyHelpers.ByParity(), () => StartEdgeGroups(e => new ClassByMembersTrueOperatorHolder { P = TrueOperator(e.V) }));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByStructHoldingClassWithTrueOperatorOnStartEdges()
+            => Check(StructKeyHelpers.ByParity(), () => StartEdgeGroups(e => new ClassByMembersTrueOperatorStruct { P = TrueOperator(e.V) }));
+
+        // A class key at the limit groups by members; one past it compares references, so each row's new key is alone.
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassAtTheLimit()
+            => Check(StructKeyHelpers.ByParity(), () => StructKeyHelpers.Groups(e => new ClassByMembersAtLimit { A = new ClassByMembersThree { A = e.V % 2 } }));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassPastTheLimit()
+            => Check(StructKeyHelpers.EachAlone(), () => StructKeyHelpers.Groups(e => new ClassByMembersPastLimit { A = new ClassByMembersThree { A = e.V % 2 } }));
+
         // A key declared as the base class that holds a derived object: only the base class's members are compared, so
         // rows whose derived members differ still fall under one key.
         [TestMethod, TestCategory("Gated")]
@@ -895,6 +1040,18 @@ namespace SimpleTesting
         }
 
         private static int NullWhenEven(int v) => v % 2 == 0 ? -1 : v;
+
+        // V = 1 for an even row, V = 0x1_0000_0001 for an odd one: the two hash alike.
+        private static ClassByMembersTrueOperator TrueOperator(int v) => new ClassByMembersTrueOperator { V = v % 2 == 0 ? 1L : 0x1_0000_0001L };
+
+        // As StructKeyHelpers.Groups, on 20 start edges at 1, V = 0 to 19, that never end.
+        private static string StartEdgeGroups<TKey>(Expression<Func<StructKeyEvent, TKey>> key)
+        {
+            var masks = Enumerable.Range(0, 20).Select(v => StreamEvent.CreateStart(1, new StructKeyEvent { V = v })).ToObservable().ToStreamable()
+                .GroupAggregate(key, w => w.Sum(e => 1L << e.V), (g, m) => m)
+                .ToStreamEventObservable().ToEnumerable().Where(e => e.IsData).Select(e => e.Payload).ToList();
+            return string.Join("|", masks.Select(m => Enumerable.Range(0, 20).Where(v => (m & (1L << v)) != 0).ToList()).OrderBy(vs => vs[0]).Select(vs => string.Join(" ", vs)));
+        }
 
         private static void Check(string expected, Func<string> query, bool anyFallback = false)
         {
