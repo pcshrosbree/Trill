@@ -10,7 +10,9 @@ using System.Linq.Expressions;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Runtime.Loader;
+using System.Threading;
 using Microsoft.StreamProcessing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Ecma335 = System.Reflection.Metadata.Ecma335;
@@ -1122,6 +1124,91 @@ namespace SimpleTesting
     public class ClassByMembersNullMemberTestsColumnar : ClassByMembersNullMemberTestsBase
     {
         public ClassByMembersNullMemberTestsColumnar() : base(true) { }
+    }
+
+    // A struct of 8 MB, the size of a Linux process's main stack, and a class that holds one.
+    [StructLayout(LayoutKind.Sequential, Size = 8 << 20)]
+    public struct ClassByMembersLargeStruct
+    {
+        public int A;
+    }
+
+    public sealed class ClassByMembersLargeStructHolder
+    {
+        public ClassByMembersLargeStruct S;
+        public int X;
+    }
+
+    // The control's struct of one int, and a class of the same shape that holds one.
+    public struct ClassByMembersSmallStruct
+    {
+        public int A;
+    }
+
+    public sealed class ClassByMembersSmallStructHolder
+    {
+        public ClassByMembersSmallStruct S;
+        public int X;
+    }
+
+    // Grouping on a class key that holds an 8 MB struct: the class's comparer builds the struct's default comparer,
+    // which must not need room for the struct on the stack. The query runs on a thread with a 4 MB stack, so a comparer
+    // that needed it would end the process on any platform. Every key's struct is all zero, so the keys are equal
+    // within each parity. The control runs the same query on a class holding a struct of one int, also on a thread with
+    // a 4 MB stack, and passes without the fix as well.
+    public abstract class ClassByMembersLargeStructTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
+    {
+        internal ClassByMembersLargeStructTestsBase(bool columnar, bool strict)
+            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict)) { }
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassHoldingLargeStruct() => GroupOnThreadWith4MBStack(e => new ClassByMembersLargeStructHolder { X = e.V % 2 });
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassHoldingSmallStruct() => GroupOnThreadWith4MBStack(e => new ClassByMembersSmallStructHolder { X = e.V % 2 });
+
+        private static void GroupOnThreadWith4MBStack<TKey>(Expression<Func<StructKeyEvent, TKey>> key)
+        {
+            string rows = null;
+            List<RowModeReport> reports = null;
+            Exception error = null;
+            var thread = new Thread(
+                () =>
+                {
+                    try
+                    {
+                        reports = StructKeyHelpers.Fallbacks(() => rows = StructKeyHelpers.Groups(key));
+                    }
+                    catch (Exception e)
+                    {
+                        error = e;
+                    }
+                },
+                4 << 20);
+            thread.Start();
+            thread.Join();
+            Assert.IsNull(error, error?.ToString());
+            Assert.AreEqual(StructKeyHelpers.ByParity(), rows);
+            Assert.AreEqual(0, reports.Count, string.Join("; ", reports.Select(r => r.Operator.GetType().Name + " " + r.Reason)));
+        }
+    }
+
+    [TestClass]
+    public class ClassByMembersLargeStructTestsRow : ClassByMembersLargeStructTestsBase
+    {
+        public ClassByMembersLargeStructTestsRow() : base(false, false) { }
+    }
+
+    [TestClass]
+    public class ClassByMembersLargeStructTestsColumnar : ClassByMembersLargeStructTestsBase
+    {
+        public ClassByMembersLargeStructTestsColumnar() : base(true, false) { }
+    }
+
+    [TestClass]
+    public class ClassByMembersLargeStructTestsColumnarStrict : ClassByMembersLargeStructTestsBase
+    {
+        public ClassByMembersLargeStructTestsColumnarStrict() : base(true, true) { }
     }
 
     // Loads Trill and this test assembly afresh and refuses every Microsoft.CodeAnalysis assembly, as the docs site's

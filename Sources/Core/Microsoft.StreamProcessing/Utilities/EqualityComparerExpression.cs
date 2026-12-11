@@ -10,6 +10,7 @@ using System.Globalization;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Microsoft.StreamProcessing.Internal;
 
 namespace Microsoft.StreamProcessing
@@ -169,7 +170,7 @@ namespace Microsoft.StreamProcessing
                     {
                         if (type.IsValueType)
                         {
-                            comparer = (IEqualityComparerExpression<T>)default(T);
+                            comparer = BoxedDefault();
                             EqualityComparerExpressionCache.Add(comparer);
                             return comparer;
                         }
@@ -337,6 +338,11 @@ namespace Microsoft.StreamProcessing
                 return getHashCode;
             }
         }
+
+        // A struct's default value as its own comparer. Kept out of Default so that Default's stack frame holds no T: with
+        // room for a T in it, Default overflows the stack for a struct as large as the stack, whichever branch it takes.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static IEqualityComparerExpression<T> BoxedDefault() => (IEqualityComparerExpression<T>)default(T);
 
         /// <summary>
         /// Determines if <paramref name="type"/> is just a struct of fields, public or not,
