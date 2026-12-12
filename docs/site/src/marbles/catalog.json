@@ -2332,6 +2332,136 @@
     ]
   },
   {
+    "id": "full-outer-join",
+    "title": "FullOuterJoin",
+    "category": "Joins",
+    "code": "left.FullOuterJoin(right, l =\u003E l.Key, r =\u003E r.Key,\n    l =\u003E new Out(l.Key, l.Value \u002B \u0022\u002Bnone\u0022),\n    r =\u003E new Out(r.Key, \u0022none\u002B\u0022 \u002B r.Value),\n    (l, r) =\u003E new Out(l.Key, l.Value \u002B \u0022\u002B\u0022 \u002B r.Value))",
+    "inputNames": [
+      "left",
+      "right"
+    ],
+    "defaultInputs": [
+      [
+        {
+          "kind": "Interval",
+          "start": 1,
+          "end": 5,
+          "key": "a",
+          "label": "1"
+        },
+        {
+          "kind": "Interval",
+          "start": 3,
+          "end": 9,
+          "key": "b",
+          "label": "2"
+        },
+        {
+          "kind": "Interval",
+          "start": 6,
+          "end": 8,
+          "key": "a",
+          "label": "3"
+        }
+      ],
+      [
+        {
+          "kind": "Interval",
+          "start": 2,
+          "end": 4,
+          "key": "a",
+          "label": "10"
+        },
+        {
+          "kind": "Interval",
+          "start": 4,
+          "end": 7,
+          "key": "b",
+          "label": "20"
+        },
+        {
+          "kind": "Interval",
+          "start": 10,
+          "end": 12,
+          "key": "a",
+          "label": "30"
+        }
+      ]
+    ],
+    "output": [
+      {
+        "kind": "Start",
+        "start": 1,
+        "end": null,
+        "key": "a",
+        "label": "1\u002Bnone"
+      },
+      {
+        "kind": "End",
+        "start": 1,
+        "end": 2,
+        "key": "a",
+        "label": "1\u002Bnone"
+      },
+      {
+        "kind": "Interval",
+        "start": 2,
+        "end": 4,
+        "key": "a",
+        "label": "1\u002B10"
+      },
+      {
+        "kind": "Start",
+        "start": 3,
+        "end": null,
+        "key": "b",
+        "label": "2\u002Bnone"
+      },
+      {
+        "kind": "End",
+        "start": 3,
+        "end": 4,
+        "key": "b",
+        "label": "2\u002Bnone"
+      },
+      {
+        "kind": "Interval",
+        "start": 4,
+        "end": 5,
+        "key": "a",
+        "label": "1\u002Bnone"
+      },
+      {
+        "kind": "Interval",
+        "start": 4,
+        "end": 7,
+        "key": "b",
+        "label": "2\u002B20"
+      },
+      {
+        "kind": "Interval",
+        "start": 6,
+        "end": 8,
+        "key": "a",
+        "label": "3\u002Bnone"
+      },
+      {
+        "kind": "Interval",
+        "start": 7,
+        "end": 9,
+        "key": "b",
+        "label": "2\u002Bnone"
+      },
+      {
+        "kind": "Interval",
+        "start": 10,
+        "end": 12,
+        "key": "a",
+        "label": "none\u002B30"
+      }
+    ]
+  },
+  {
     "id": "where-not-exists",
     "title": "WhereNotExists",
     "category": "Joins",

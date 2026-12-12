@@ -197,6 +197,18 @@ public sealed class ValueEv
 }
 
 /// <summary>
+/// Ev's fields and a member that can hold the class again, so Trill compares it by reference (equality.md).
+/// </summary>
+public sealed class LinkedEv
+{
+    public string Key;
+    public int Value;
+    public LinkedEv Next;
+
+    public override string ToString() => Key + ":" + Value;
+}
+
+/// <summary>
 /// The join and clip pages' second remedy: IEquatable&lt;T&gt; with a matching GetHashCode, and no Equals(object)
 /// override. Trill's comparer for it calls GetHashCode, so that must compare values too.
 /// </summary>
@@ -1824,6 +1836,73 @@ public sealed class PageClaimTests
         Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeEv))));
         Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeValueEv))));
         Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeEquatableEv))));
+    }
+
+    // full-outer-join.md: the same, through the Join and the two WhereNotExists that FullOuterJoin is made of.
+    [TestMethod]
+    [DoNotParallelize]
+    public void FullOuterJoinOnEdgesByPayloadEquality()
+    {
+        const string rows = "Start[1,inf)-1 Start[4,inf)-1 End[4,5)-1 End[1,5)-1 Start[5,inf)7 Start[5,inf)7 End[5,7)7 End[5,9)7 Interval[9,20)-2";
+        IStreamable<Empty, int> Query<T>(Func<string, int, T> make) =>
+            Edges(make).FullOuterJoin(One(StreamEvent.CreateInterval(5, 20, 7)), l => 0, r => 0, l => -1, r => -2, (l, r) => r);
+        Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeEv))));
+        Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeValueEv))));
+        Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(MakeEquatableEv))));
+    }
+
+    static LinkedEv MakeLinkedEv(string key, int value) => new() { Key = key, Value = value };
+
+    // full-outer-join.md: with a payload class whose column members can hold the class again, which compares
+    // references, on start and end edges, columnar mode throws InvalidOperationException where row mode gives the
+    // events (#196).
+    [TestMethod]
+    [DoNotParallelize]
+    public void FullOuterJoinOnEdgesOfAClassThatComparesReferences() =>
+        Assert.AreEqual("row: Start[1,inf)-1 Start[4,inf)-1 End[4,5)-1 End[1,5)-1 Start[5,inf)7 Start[5,inf)7 End[5,7)7 End[5,9)7 Interval[9,20)-2"
+            + " | columnar: throws InvalidOperationException: WhereNotExists cannot tell whether an end edge of payload type 'TrillDocs.Tests.LinkedEv'"
+            + " ended a start edge with the same start time and key, and its output depends on it.",
+            ByMode(() => Operators.Collect(
+                Edges(MakeLinkedEv).FullOuterJoin(One(StreamEvent.CreateInterval(5, 20, 7)), l => 0, r => 0, l => -1, r => -2, (l, r) => r))));
+
+    // full-outer-join.md: with a payload comparer that the caller sets and that compares references, on start and end
+    // edges, columnar mode falls back to row mode and gives other events than row mode, with no error (#261). A
+    // comparer that compares values gives row mode's events.
+    [TestMethod]
+    [DoNotParallelize]
+    public void FullOuterJoinWithACallersReferenceComparerOnEdges()
+    {
+        var byReference = new EqualityComparerExpression<Ev>((x, y) => ReferenceEquals(x, y), x => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(x));
+        var byValue = new EqualityComparerExpression<Ev>((x, y) => x.Key == y.Key && x.Value == y.Value, x => x.Value);
+        IStreamable<Empty, int> Query(IEqualityComparerExpression<Ev> comparer)
+        {
+            var right = new Ev { Key = "r", Value = 3 };
+            var rightEdges = new[] { StreamEvent.CreateStart(5, right), StreamEvent.CreateEnd(8, 5, right) }.ToObservable().ToStreamable();
+            return Edges(MakeEv).SetProperty().PayloadEqualityComparer(comparer)
+                .FullOuterJoin(rightEdges.SetProperty().PayloadEqualityComparer(comparer), l => 0, r => 0,
+                    l => l.Value * 10, r => 100 + r.Value, (l, r) => l.Value * 10 + r.Value);
+        }
+        const string rows = "Start[1,inf)10 Start[4,inf)20 End[4,5)20 End[1,5)10 Start[5,inf)23 Start[5,inf)13 End[5,7)13 Start[8,inf)20 End[5,8)23 End[8,9)20";
+        Assert.AreEqual($"row: {rows} | columnar: Start[1,inf)10 Start[4,inf)20 End[4,5)20 End[1,5)10 Start[5,inf)23 Start[5,inf)13 End[5,7)13 "
+            + "Start[8,inf)20 Start[8,inf)10 End[5,8)23 End[5,8)13 End[5,9)23 Start[9,inf)103",
+            ByMode(() => Operators.Collect(Query(byReference))));
+        Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(byValue))));
+
+        // The wrong columnar events come from a fallback to row mode, with no error.
+        var reports = new List<RowModeReport>();
+        var forced = Config.ForceRowBasedExecution;
+        try
+        {
+            Config.RowModeReporter = reports.Add;
+            Config.ForceRowBasedExecution = false;
+            Query(byReference);
+            Assert.IsTrue(reports.Count > 0, "no fallback reported");
+        }
+        finally
+        {
+            Config.RowModeReporter = null;
+            Config.ForceRowBasedExecution = forced;
+        }
     }
 
     // clip-event-duration.md: after a Join that falls back to row mode, on start and end edges of Ev, which compares by

@@ -52,6 +52,7 @@ Each operator has a page with an interactive diagram computed by Trill. It cover
 |---|---|
 | [Join](operators/join.md) | Pairs left and right events with equal keys whose lifetimes overlap; each pair lives for the overlap. |
 | [LeftOuterJoin](operators/left-outer-join.md) | Like Join, but a left event also appears, through a separate selector, for the times when nothing matches it. |
+| [FullOuterJoin](operators/full-outer-join.md) | Like LeftOuterJoin, but a right event also appears, through its own selector, for the times when nothing matches it. |
 | [WhereNotExists](operators/where-not-exists.md) | Keeps each left event only for the times when no right event with the same key is alive. |
 
 ## Aggregates

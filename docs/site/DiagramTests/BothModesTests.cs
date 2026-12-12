@@ -40,6 +40,7 @@ public sealed class BothModesTests
         // compile; the pages say so.
         ["join"] = NoEquijoinComparer,
         ["left-outer-join"] = NoAntisemijoinComparer + "; " + NoEquijoinComparer,
+        ["full-outer-join"] = NoAntisemijoinComparer + "; " + NoEquijoinComparer,
         ["where-not-exists"] = NoAntisemijoinComparer,
         // Clip falls back when its left input is start-edge-only (#41), as both operators make it.
         ["consecutive-pairs"] = ClipNeedsComparer,
