@@ -34,6 +34,7 @@
   - [Publish](operators/publish.md)
   - [Join](operators/join.md)
   - [LeftOuterJoin](operators/left-outer-join.md)
+  - [FullOuterJoin](operators/full-outer-join.md)
   - [WhereNotExists](operators/where-not-exists.md)
   - [Count (tumbling window)](operators/count.md)
   - [Sum (hopping window)](operators/sum.md)

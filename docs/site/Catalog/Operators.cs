@@ -103,6 +103,11 @@ public static class Operators
             (left, right) => left.LeftOuterJoin(right, l => l.Key, r => r.Key,
                 l => new Out(l.Key, l.Value + "+none"),
                 (l, r) => new Out(l.Key, l.Value + "+" + r.Value))),
+        Binary("full-outer-join", "FullOuterJoin", 3, Left, Right,
+            (left, right) => left.FullOuterJoin(right, l => l.Key, r => r.Key,
+                l => new Out(l.Key, l.Value + "+none"),
+                r => new Out(r.Key, "none+" + r.Value),
+                (l, r) => new Out(l.Key, l.Value + "+" + r.Value))),
         Binary("where-not-exists", "WhereNotExists", 3, Left, Right,
             (left, right) => left.WhereNotExists(right, l => l.Key, r => r.Key)),
 
