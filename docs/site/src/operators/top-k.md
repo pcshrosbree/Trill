@@ -16,4 +16,6 @@ Tied events are listed in the order of their payloads. A payload type that Trill
 
 Some ties can still throw an `ArgumentException` ("At least one object must implement IComparable"). The comparison does not look inside a member, so it can throw when two tied payloads are equal up to a member whose values cannot be compared, such as two different objects of a class with no comparison. It can also throw when the payload type has no public fields or properties to compare, such as `object` holding plain objects, or has a member that cannot be compared at all, such as a `ReadOnlySpan<char>` property.
 
+**Definition:** [TopK](https://github.com/pcshrosbree/Trill/blob/bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b/verification/definitions/TopK.md) in verification snapshot 1.
+
 **See also:** [Max](max.md), [Min (hopping window)](min.md), [TumblingWindowLifetime](tumbling-window.md), [Aggregate (several aggregates)](aggregate.md)

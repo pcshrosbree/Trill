@@ -10,4 +10,6 @@ In the diagram, `TumblingWindowLifetime(5)` puts the values 1, 2 and 3 in `[5,10
 
 A window with no events in it gives no output. With a selector that returns a nullable value, such as `int?`, the nulls are left out of the average, and a window whose values are all null gives null.
 
+**Definition:** [Average](https://github.com/pcshrosbree/Trill/blob/bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b/verification/definitions/Average.md) in verification snapshot 1.
+
 **See also:** [Sum (hopping window)](sum.md), [Count (tumbling window)](count.md), [Aggregate (several aggregates)](aggregate.md), [GroupApply](group-apply.md)

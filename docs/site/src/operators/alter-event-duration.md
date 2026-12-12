@@ -8,4 +8,6 @@ Gives every event a new duration, keeping its start time.
 
 In the diagram each one-tick input becomes a three-tick interval: `a:1` at 1 becomes `[1,4)`.
 
+**Definition:** [AlterEventDuration](https://github.com/pcshrosbree/Trill/blob/bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b/verification/definitions/AlterEventDuration.md) in verification snapshot 1.
+
 **See also:** [ClipEventDuration](clip-event-duration.md), [TumblingWindowLifetime](tumbling-window.md), [Detect](detect.md)

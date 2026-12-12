@@ -17,4 +17,6 @@ The diagram's output is its input: the page subscribes to the published stream, 
 
 [Multicast](multicast.md) shares a stream among the branches of one query. `Publish` shares it among subscriptions you make yourself, and you call `Connect()`.
 
+**Definition:** none in verification snapshot 1.
+
 **See also:** [Multicast](multicast.md), [Cache](cache.md)

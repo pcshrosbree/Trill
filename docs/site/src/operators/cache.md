@@ -15,4 +15,6 @@ Two more options:
 
 > **Columnar mode differs with `coalesceEndEdges`:** in columnar mode, `Cache(coalesceEndEdges: true)` throws `InvalidOperationException` for a class payload with default equality, such as `Ev`. Row mode stores the intervals. To avoid it, call `SetProperty().PayloadEqualityComparer` before `Cache`, with a comparer that compares the payload's fields, or run in row mode. (#164)
 
+**Definition:** [Cache](https://github.com/pcshrosbree/Trill/blob/bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b/verification/definitions/Cache.md) in verification snapshot 1.
+
 **See also:** [Multicast](multicast.md), [Publish](publish.md), [GetProperties](get-properties.md)

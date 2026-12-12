@@ -14,4 +14,6 @@ Without `maxDuration`, `Detect` takes the duration from a stream that Trill know
 
 > **Columnar mode differs on comparing the payload with itself:** within one evaluation, a lambda's argument is one object, so for a class payload `ReferenceEquals(e, e)` is `true` in C#, and row mode agrees. Columnar mode stores a class payload with fields as one column per field, and builds a new object from those columns at each use of `e`. So in columnar mode the comparison is `false`. In a step's aggregator, `(e, r) => ReferenceEquals(e, e) ? 1 : 2` gives `2` instead of `1`. A multi-element step's accumulator is affected the same way, and so is a step's condition, as [Detect](detect.md) shows. Run such queries in row mode ([`Config.ForceRowBasedExecution = true`](../row-mode.md#forcing-row-mode)) until this is fixed. (#111)
 
+**Definition:** [Detect](https://github.com/pcshrosbree/Trill/blob/bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b/verification/definitions/Detect.md) in verification snapshot 1.
+
 **See also:** [Detect](detect.md), [FollowedByImmediate](followed-by-immediate.md)

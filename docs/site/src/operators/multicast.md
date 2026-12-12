@@ -8,4 +8,6 @@ Lets one query use the same input stream more than once.
 
 In the diagram, one branch keeps key `a` and the other keeps values above 2, and the two are unioned. `a:3` passes both filters, so it appears **twice** in the output: `Union` does not deduplicate.
 
+**Definition:** none in verification snapshot 1.
+
 **See also:** [Union](union.md), [Where](where.md)

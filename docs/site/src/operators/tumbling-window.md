@@ -10,4 +10,6 @@ In the diagram (size 4), the events at 1, 2 and 4 all live in `[4,8)`; the event
 
 Follow it with an aggregate to compute per-window results: see [Count](count.md).
 
+**Definition:** [TumblingWindowLifetime](https://github.com/pcshrosbree/Trill/blob/bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b/verification/definitions/TumblingWindowLifetime.md) in verification snapshot 1, with its Haskell model [TumblingWindowLifetime.hs](https://github.com/pcshrosbree/Trill/blob/bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b/verification/formal/src/Trill/Formal/TumblingWindowLifetime.hs).
+
 **See also:** [HoppingWindowLifetime](hopping-window.md), [Count (tumbling window)](count.md), [GroupApply](group-apply.md)

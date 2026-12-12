@@ -12,4 +12,6 @@ Each result is emitted as a start edge and an end edge.
 
 A second argument gives the order as a comparison: `Max(e => e.Value, (x, y) => y.CompareTo(x))` reverses it and gives the smallest value. With a selector that returns a nullable value, nulls are left out, and a window whose values are all null gives null.
 
+**Definition:** [Max](https://github.com/pcshrosbree/Trill/blob/bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b/verification/definitions/Max.md) in verification snapshot 1.
+
 **See also:** [Min (hopping window)](min.md), [TopK (tumbling window)](top-k.md), [TumblingWindowLifetime](tumbling-window.md), [Aggregate (several aggregates)](aggregate.md)

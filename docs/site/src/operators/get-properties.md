@@ -10,4 +10,6 @@ In the diagram, after `AlterEventDuration(2)` every event lasts 2 ticks, so `p.C
 
 In columnar mode, the diagram's `Select` falls back to row mode, because its lambda reads a member of `p`, a captured variable: one declared outside the lambda and used inside it. Trill turns a captured variable into a constant only when its type is `bool`, `char`, `string`, a number or an enum, and `p` is a `StreamProperties`. To keep the `Select` columnar, copy the value into a local first, `long length = p.ConstantDurationLength ?? 0;`, and use `length` in the lambda.
 
+**Definition:** none in verification snapshot 1.
+
 **See also:** [SetProperties](set-properties.md), [SetProperty](set-property.md), [AlterEventDuration](alter-event-duration.md)

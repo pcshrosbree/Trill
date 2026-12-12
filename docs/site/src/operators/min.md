@@ -10,4 +10,6 @@ Each result is emitted as a start edge and an end edge.
 
 A second argument gives the order as a comparison: `Min(e => e.Value, (x, y) => y.CompareTo(x))` reverses it and gives the largest value. With a selector that returns a nullable value, nulls are left out, and a window whose values are all null gives null.
 
+**Definition:** [Min](https://github.com/pcshrosbree/Trill/blob/bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b/verification/definitions/Min.md) in verification snapshot 1.
+
 **See also:** [Max](max.md), [HoppingWindowLifetime](hopping-window.md), [TopK (tumbling window)](top-k.md), [Aggregate (several aggregates)](aggregate.md)

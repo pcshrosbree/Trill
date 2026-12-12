@@ -14,4 +14,6 @@ The clipped events are emitted as a **start edge and an end edge**: when the lef
 
 > **Columnar mode also differs after a Join that falls back:** if a [Join](join.md) earlier in a columnar query falls back to row mode, `ClipEventDuration` can get payloads rebuilt from the columns as new objects. An eligible class (one with no `Equals` of its own that columnar mode can hold in columns) compares by its members, so its rebuilt end edges still find their start edges ([How Trill compares keys and payloads](../equality.md)). A class whose column members can hold the class again compares references, so Clip then cannot tell which start edge an end edge ends, and where its output depends on that, it throws `InvalidOperationException`. Row mode is not affected. To avoid it, give the payload type `Equals(object)` and `GetHashCode` that compare values, or implement `IEquatable<T>` with a matching `GetHashCode`, or run in row mode. #197 lists the cases this check does not cover. (#197)
 
+**Definition:** [ClipEventDuration](https://github.com/pcshrosbree/Trill/blob/bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b/verification/definitions/ClipEventDuration.md) in verification snapshot 1.
+
 **See also:** [AlterEventDuration](alter-event-duration.md), [WhereNotExists](where-not-exists.md)
