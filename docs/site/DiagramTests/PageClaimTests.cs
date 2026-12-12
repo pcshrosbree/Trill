@@ -197,6 +197,71 @@ public sealed class ValueEv
 }
 
 /// <summary>
+/// equality.md (#261): a payload class that is its own payload comparer, whose expressions use the payload itself and
+/// compare references.
+/// </summary>
+public sealed class SelfComparedEv : IEqualityComparerExpression<SelfComparedEv>
+{
+    public string Key;
+    public int Value;
+
+    public Expression<Func<SelfComparedEv, SelfComparedEv, bool>> GetEqualsExpr() => (x, y) => ReferenceEquals(x, y);
+
+    public Expression<Func<SelfComparedEv, int>> GetGetHashCodeExpr() => x => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(x);
+
+    public override string ToString() => Key + ":" + Value;
+}
+
+/// <summary>
+/// equality.md (#261): a payload class that is its own IEqualityComparer&lt;T&gt;, which compares references; Trill's
+/// default comparer calls it.
+/// </summary>
+public sealed class SelfEqualityEv : IEqualityComparer<SelfEqualityEv>
+{
+    public string Key;
+    public int Value;
+
+    public bool Equals(SelfEqualityEv x, SelfEqualityEv y) => ReferenceEquals(x, y);
+
+    public int GetHashCode(SelfEqualityEv obj) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
+
+    public override string ToString() => Key + ":" + Value;
+}
+
+/// <summary>
+/// equality.md (#261): a payload class that is its own payload comparer and compares values, through expressions that use
+/// the payload itself.
+/// </summary>
+public sealed class SelfValueComparedEv : IEqualityComparerExpression<SelfValueComparedEv>
+{
+    public string Key;
+    public int Value;
+
+    public Expression<Func<SelfValueComparedEv, SelfValueComparedEv, bool>> GetEqualsExpr() => (x, y) => Same(x, y);
+
+    public Expression<Func<SelfValueComparedEv, int>> GetGetHashCodeExpr() => x => Hash(x);
+
+    static bool Same(SelfValueComparedEv x, SelfValueComparedEv y) => x is null ? y is null : y is not null && x.Key == y.Key && x.Value == y.Value;
+
+    static int Hash(SelfValueComparedEv x) => x is null ? 0 : HashCode.Combine(x.Key, x.Value);
+
+    public override string ToString() => Key + ":" + Value;
+}
+
+/// <summary>equality.md (#261): a payload class that is its own IEqualityComparer&lt;T&gt; and compares values.</summary>
+public sealed class SelfValueEqualityEv : IEqualityComparer<SelfValueEqualityEv>
+{
+    public string Key;
+    public int Value;
+
+    public bool Equals(SelfValueEqualityEv x, SelfValueEqualityEv y) => x is null ? y is null : y is not null && x.Key == y.Key && x.Value == y.Value;
+
+    public int GetHashCode(SelfValueEqualityEv obj) => obj is null ? 0 : HashCode.Combine(obj.Key, obj.Value);
+
+    public override string ToString() => Key + ":" + Value;
+}
+
+/// <summary>
 /// Ev's fields and a member that can hold the class again, so Trill compares it by reference (equality.md).
 /// </summary>
 public sealed class LinkedEv
@@ -1866,43 +1931,243 @@ public sealed class PageClaimTests
                 Edges(MakeLinkedEv).FullOuterJoin(One(StreamEvent.CreateInterval(5, 20, 7)), l => 0, r => 0, l => -1, r => -2, (l, r) => r))));
 
     // full-outer-join.md: with a payload comparer that the caller sets and that compares references, on start and end
-    // edges, columnar mode falls back to row mode and gives other events than row mode, with no error (#261). A
-    // comparer that compares values gives row mode's events.
+    // edges, a columnar FullOuterJoin falls back to row mode and throws where its output depends on whether an end edge
+    // ended a start edge (#261). A comparer that compares values, and one that reads only fields, give row mode's events.
     [TestMethod]
     [DoNotParallelize]
-    public void FullOuterJoinWithACallersReferenceComparerOnEdges()
+    public void FullOuterJoinWithACallersReferenceComparerOnEdgesThrows()
     {
-        var byReference = new EqualityComparerExpression<Ev>((x, y) => ReferenceEquals(x, y), x => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(x));
-        var byValue = new EqualityComparerExpression<Ev>((x, y) => x.Key == y.Key && x.Value == y.Value, x => x.Value);
-        IStreamable<Empty, int> Query(IEqualityComparerExpression<Ev> comparer)
+        IStreamable<Empty, int> Query(IEqualityComparerExpression<Ev> c)
         {
-            var right = new Ev { Key = "r", Value = 3 };
-            var rightEdges = new[] { StreamEvent.CreateStart(5, right), StreamEvent.CreateEnd(8, 5, right) }.ToObservable().ToStreamable();
-            return Edges(MakeEv).SetProperty().PayloadEqualityComparer(comparer)
-                .FullOuterJoin(rightEdges.SetProperty().PayloadEqualityComparer(comparer), l => 0, r => 0,
-                    l => l.Value * 10, r => 100 + r.Value, (l, r) => l.Value * 10 + r.Value);
+            var (l, r) = EdgesWith(c);
+            return l.FullOuterJoin(r, a => 0, b => 0, a => a.Value * 10, b => 100 + b.Value, (a, b) => a.Value * 10 + b.Value);
         }
         const string rows = "Start[1,inf)10 Start[4,inf)20 End[4,5)20 End[1,5)10 Start[5,inf)23 Start[5,inf)13 End[5,7)13 Start[8,inf)20 End[5,8)23 End[8,9)20";
-        Assert.AreEqual($"row: {rows} | columnar: Start[1,inf)10 Start[4,inf)20 End[4,5)20 End[1,5)10 Start[5,inf)23 Start[5,inf)13 End[5,7)13 "
-            + "Start[8,inf)20 Start[8,inf)10 End[5,8)23 End[5,8)13 End[5,9)23 Start[9,inf)103",
-            ByMode(() => Operators.Collect(Query(byReference))));
-        Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(byValue))));
+        Assert.AreEqual($"row: {rows} | columnar: throws InvalidOperationException: WhereNotExists cannot tell whether an end edge of payload type 'TrillDocs.Ev' ended a start edge with the same start time and key, and its output depends on it.",
+            ByMode(() => Operators.Collect(Query(CallersByReference()))));
+        Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(CallersByValue()))));
+        Assert.AreEqual($"row: {rows} | columnar: {rows}", ByMode(() => Operators.Collect(Query(CallersByFields()))));
+        Assert.IsTrue(FallbacksInColumnarMode(() => Operators.Collect(Query(CallersByReference()))) > 0, "no fallback reported");
+    }
 
-        // The wrong columnar events come from a fallback to row mode, with no error.
+    // A payload comparer that the caller sets and that uses the payload itself: by reference, or by value.
+    static IEqualityComparerExpression<Ev> CallersByReference() =>
+        new EqualityComparerExpression<Ev>((x, y) => ReferenceEquals(x, y), x => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(x));
+
+    static IEqualityComparerExpression<Ev> CallersByValue() =>
+        new EqualityComparerExpression<Ev>((x, y) => SameEvValues(x, y), x => EvValueHash(x));
+
+    // The remedy: a comparer whose expressions read only the payload's fields.
+    static IEqualityComparerExpression<Ev> CallersByFields() =>
+        new EqualityComparerExpression<Ev>((x, y) => x.Key == y.Key && x.Value == y.Value, x => x.Value);
+
+    // Runs a query in columnar mode and returns how many fallbacks to row mode Trill reported, whatever the query does.
+    static int FallbacksInColumnarMode(Func<object> run)
+    {
         var reports = new List<RowModeReport>();
         var forced = Config.ForceRowBasedExecution;
+        var reporter = Config.RowModeReporter;
         try
         {
             Config.RowModeReporter = reports.Add;
             Config.ForceRowBasedExecution = false;
-            Query(byReference);
-            Assert.IsTrue(reports.Count > 0, "no fallback reported");
+            run();
+        }
+        catch (InvalidOperationException)
+        {
         }
         finally
         {
-            Config.RowModeReporter = null;
+            Config.RowModeReporter = reporter;
             Config.ForceRowBasedExecution = forced;
         }
+
+        return reports.Count;
+    }
+
+    static bool SameEvValues(Ev x, Ev y) => x is null ? y is null : y is not null && x.Key == y.Key && x.Value == y.Value;
+
+    static int EvValueHash(Ev x) => x is null ? 0 : HashCode.Combine(x.Key, x.Value);
+
+    // a:1 over [1,7) and b:2 over [4,9) on the left, r:3 over [5,8) on the right, all as start and end edges, with the
+    // caller's comparer set on both inputs.
+    static (IStreamable<Empty, Ev> Left, IStreamable<Empty, Ev> Right) EdgesWith(IEqualityComparerExpression<Ev> comparer) =>
+        EdgesWith(comparer, comparer);
+
+    // The same, with one comparer on the left input and another on the right.
+    static (IStreamable<Empty, Ev> Left, IStreamable<Empty, Ev> Right) EdgesWith(
+        IEqualityComparerExpression<Ev> leftComparer, IEqualityComparerExpression<Ev> rightComparer)
+    {
+        var r = new Ev { Key = "r", Value = 3 };
+        var right = new[] { StreamEvent.CreateStart(5, r), StreamEvent.CreateEnd(8, 5, r) }.ToObservable().ToStreamable();
+        return (Edges(MakeEv).SetProperty().PayloadEqualityComparer(leftComparer), right.SetProperty().PayloadEqualityComparer(rightComparer));
+    }
+
+    // join.md, where-not-exists.md, left-outer-join.md and equality.md: with a payload comparer that the caller sets and
+    // that compares references, on start and end edges, a columnar Join falls back to row mode and throws where its
+    // output depends on whether an end edge ended a start edge (#261). A comparer that compares values gives row mode's
+    // events.
+    [TestMethod]
+    [DoNotParallelize]
+    public void JoinWithACallersReferenceComparerOnEdgesThrows()
+    {
+        IStreamable<Empty, int> Query(IEqualityComparerExpression<Ev> c) { var (l, r) = EdgesWith(c); return l.Join(r, a => 0, b => 0, (a, b) => a.Value * 10 + b.Value); }
+        Assert.AreEqual("row: Start[5,inf)23 Start[5,inf)13 End[5,7)13 End[5,8)23 | columnar: throws InvalidOperationException: Join cannot tell whether an end edge of payload type 'TrillDocs.Ev' ended a start edge with the same start time and key, and its output depends on it.",
+            ByMode(() => Operators.Collect(Query(CallersByReference()))));
+        Assert.AreEqual("row: Start[5,inf)23 Start[5,inf)13 End[5,7)13 End[5,8)23 | columnar: Start[5,inf)23 Start[5,inf)13 End[5,7)13 End[5,8)23",
+            ByMode(() => Operators.Collect(Query(CallersByValue()))));
+        Assert.AreEqual("row: Start[5,inf)23 Start[5,inf)13 End[5,7)13 End[5,8)23 | columnar: Start[5,inf)23 Start[5,inf)13 End[5,7)13 End[5,8)23",
+            ByMode(() => Operators.Collect(Query(CallersByFields()))));
+        Assert.IsTrue(FallbacksInColumnarMode(() => Operators.Collect(Query(CallersByReference()))) > 0, "no fallback reported");
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void WhereNotExistsWithACallersReferenceComparerOnEdgesThrows()
+    {
+        IStreamable<Empty, int> Query(IEqualityComparerExpression<Ev> c) => Query2(c, c);
+        IStreamable<Empty, int> Query2(IEqualityComparerExpression<Ev> left, IEqualityComparerExpression<Ev> right)
+        {
+            var (l, r) = EdgesWith(left, right);
+            return l.WhereNotExists(r, a => 0, b => 0).Select(a => a.Value);
+        }
+
+        // The page names the left input: the reference comparer on the left input alone, and on the right input alone.
+        Assert.AreEqual("row: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 Start[8,inf)2 End[8,9)2 | columnar: throws InvalidOperationException: WhereNotExists cannot tell whether an end edge of payload type 'TrillDocs.Ev' ended a start edge with the same start time and key, and its output depends on it.",
+            ByMode(() => Operators.Collect(Query2(CallersByReference(), CallersByFields()))));
+        Assert.AreEqual("row: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 Start[8,inf)2 End[8,9)2 | columnar: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 Start[8,inf)2 End[8,9)2",
+            ByMode(() => Operators.Collect(Query2(CallersByFields(), CallersByReference()))));
+        Assert.AreEqual("row: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 Start[8,inf)2 End[8,9)2 | columnar: throws InvalidOperationException: WhereNotExists cannot tell whether an end edge of payload type 'TrillDocs.Ev' ended a start edge with the same start time and key, and its output depends on it.",
+            ByMode(() => Operators.Collect(Query(CallersByReference()))));
+        Assert.AreEqual("row: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 Start[8,inf)2 End[8,9)2 | columnar: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 Start[8,inf)2 End[8,9)2",
+            ByMode(() => Operators.Collect(Query(CallersByValue()))));
+        Assert.AreEqual("row: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 Start[8,inf)2 End[8,9)2 | columnar: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 Start[8,inf)2 End[8,9)2",
+            ByMode(() => Operators.Collect(Query(CallersByFields()))));
+        Assert.IsTrue(FallbacksInColumnarMode(() => Operators.Collect(Query(CallersByReference()))) > 0, "no fallback reported");
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void LeftOuterJoinWithACallersReferenceComparerOnEdgesThrows()
+    {
+        IStreamable<Empty, int> Query(IEqualityComparerExpression<Ev> c) { var (l, r) = EdgesWith(c); return l.LeftOuterJoin(r, a => 0, b => 0, a => a.Value * 10, (a, b) => a.Value * 10 + b.Value); }
+        Assert.AreEqual("row: Start[1,inf)10 Start[4,inf)20 End[4,5)20 End[1,5)10 Start[5,inf)23 Start[5,inf)13 End[5,7)13 Start[8,inf)20 End[5,8)23 End[8,9)20 | columnar: throws InvalidOperationException: WhereNotExists cannot tell whether an end edge of payload type 'TrillDocs.Ev' ended a start edge with the same start time and key, and its output depends on it.",
+            ByMode(() => Operators.Collect(Query(CallersByReference()))));
+        Assert.AreEqual("row: Start[1,inf)10 Start[4,inf)20 End[4,5)20 End[1,5)10 Start[5,inf)23 Start[5,inf)13 End[5,7)13 Start[8,inf)20 End[5,8)23 End[8,9)20 | columnar: Start[1,inf)10 Start[4,inf)20 End[4,5)20 End[1,5)10 Start[5,inf)23 Start[5,inf)13 End[5,7)13 Start[8,inf)20 End[5,8)23 End[8,9)20",
+            ByMode(() => Operators.Collect(Query(CallersByValue()))));
+        Assert.AreEqual("row: Start[1,inf)10 Start[4,inf)20 End[4,5)20 End[1,5)10 Start[5,inf)23 Start[5,inf)13 End[5,7)13 Start[8,inf)20 End[5,8)23 End[8,9)20 | columnar: Start[1,inf)10 Start[4,inf)20 End[4,5)20 End[1,5)10 Start[5,inf)23 Start[5,inf)13 End[5,7)13 Start[8,inf)20 End[5,8)23 End[8,9)20",
+            ByMode(() => Operators.Collect(Query(CallersByFields()))));
+        Assert.IsTrue(FallbacksInColumnarMode(() => Operators.Collect(Query(CallersByReference()))) > 0, "no fallback reported");
+    }
+
+    // Join, WhereNotExists and ClipEventDuration of a:1 and b:2 on start and end edges (Edges) against one right event,
+    // and Clip of the same two payloads on a left input that Trill knows holds only start edges.
+    static IStreamable<Empty, int> JoinOnEdges<T>(Func<string, int, T> make, Func<T, int> value) =>
+        Edges(make).Join(One(StreamEvent.CreateInterval(5, 20, 7)), a => 0, b => 0, (a, b) => value(a) * 10 + b);
+
+    static IStreamable<Empty, int> WhereNotExistsOnEdges<T>(Func<string, int, T> make, Func<T, int> value) =>
+        Edges(make).WhereNotExists(One(StreamEvent.CreatePoint(5, 0)), a => 0, b => 0).Select(a => value(a));
+
+    static IStreamable<Empty, int> ClipOnEdges<T>(Func<string, int, T> make, Func<T, int> value) =>
+        Edges(make).ClipEventDuration(One(StreamEvent.CreatePoint(5, 0)), a => 0, b => 0).Select(a => value(a));
+
+    static IStreamable<Empty, int> ClipOnKnownStartEdges<T>(Func<string, int, T> make, Func<T, int> value) =>
+        KnownStartEdges(make).ClipEventDuration(One(StreamEvent.CreatePoint(5, 0)), a => 0, b => 0).Select(a => value(a));
+
+    // a:1 from 1 and b:2 from 4 as start edges, after AlterEventDuration(StreamEvent.InfinitySyncTime), so Trill knows
+    // the stream holds only start edges.
+    static IStreamable<Empty, T> KnownStartEdges<T>(Func<string, int, T> make) =>
+        new[] { StreamEvent.CreateInterval(1, 7, make("a", 1)), StreamEvent.CreateInterval(4, 9, make("b", 2)) }
+            .ToObservable().ToStreamable().AlterEventDuration(StreamEvent.InfinitySyncTime);
+
+    // equality.md: on a left input that Trill knows holds only start edges, when fallback is allowed, a columnar
+    // ClipEventDuration does not refuse a payload comparer set by the caller that uses the payload itself, whether it
+    // compares values or references: it falls back to row mode and gives row mode's events (#261). On start and end
+    // edges it refuses both (ClipRefusesACallersComparerThatUsesThePayload).
+    [TestMethod]
+    [DoNotParallelize]
+    public void ClipOnALeftInputKnownToHoldOnlyStartEdgesFallsBackWithACallersComparer()
+    {
+        IStreamable<Empty, int> Query(IEqualityComparerExpression<Ev> c) =>
+            KnownStartEdges(MakeEv).SetProperty().PayloadEqualityComparer(c).ClipEventDuration(EdgesWith(CallersByFields()).Right, a => 0, b => 0).Select(a => a.Value);
+        Assert.AreEqual("built", BuiltInColumnarMode(() => Query(CallersByValue())));
+        Assert.AreEqual("built", BuiltInColumnarMode(() => Query(CallersByReference())));
+        Assert.AreEqual("row: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 | columnar: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1", ByMode(() => Operators.Collect(Query(CallersByValue()))));
+        Assert.AreEqual("row: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 | columnar: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1", ByMode(() => Operators.Collect(Query(CallersByReference()))));
+        Assert.IsTrue(FallbacksInColumnarMode(() => Operators.Collect(Query(CallersByValue()))) > 0, "no fallback reported");
+        Assert.IsTrue(FallbacksInColumnarMode(() => Operators.Collect(Query(CallersByReference()))) > 0, "no fallback reported");
+    }
+
+    // equality.md: a payload type that is its own IEqualityComparerExpression<T> gives the payload comparer. On start and end edges, if it compares references, a columnar Join and WhereNotExists
+    // fall back to row mode and throw (#261), and Clip refuses it while the query is built, as it refuses one that
+    // compares values; on a left input that Trill knows holds only start edges, Clip falls back and gives row mode's
+    // events. One that compares values gives row mode's events in Join and WhereNotExists, and so does a comparer set
+    // on the input whose expressions read only fields.
+    [TestMethod]
+    [DoNotParallelize]
+    public void APayloadTypeThatIsItsOwnComparerExpressionByMode()
+    {
+        SelfComparedEv Make(string k, int v) => new() { Key = k, Value = v };
+        SelfValueComparedEv MakeValue(string k, int v) => new() { Key = k, Value = v };
+        Assert.AreEqual("row: Start[5,inf)27 Start[5,inf)17 End[5,7)17 End[5,9)27 | columnar: throws InvalidOperationException: Join cannot tell whether an end edge of payload type 'TrillDocs.Tests.SelfComparedEv' ended a start edge with the same start time and key, and its output depends on it.",
+            ByMode(() => Operators.Collect(JoinOnEdges(Make, a => a.Value))));
+        Assert.AreEqual("row: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 Start[6,inf)2 Start[6,inf)1 End[6,7)1 End[6,9)2 | columnar: throws InvalidOperationException: WhereNotExists cannot tell whether an end edge of payload type 'TrillDocs.Tests.SelfComparedEv' ended a start edge with the same start time and key, and its output depends on it.",
+            ByMode(() => Operators.Collect(WhereNotExistsOnEdges(Make, a => a.Value))));
+        Assert.IsTrue(FallbacksInColumnarMode(() => Operators.Collect(JoinOnEdges(Make, a => a.Value))) > 0, "no fallback reported");
+        StringAssert.StartsWith(BuiltInColumnarMode(() => ClipOnEdges(Make, a => a.Value)),
+            "Type of payload, 'TrillDocs.Tests.SelfComparedEv', to Clip does not have a valid equality operator for columnar mode.");
+        StringAssert.StartsWith(BuiltInColumnarMode(() => ClipOnEdges(MakeValue, a => a.Value)),
+            "Type of payload, 'TrillDocs.Tests.SelfValueComparedEv', to Clip does not have a valid equality operator for columnar mode.");
+        Assert.AreEqual("row: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 | columnar: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1", ByMode(() => Operators.Collect(ClipOnKnownStartEdges(Make, a => a.Value))));
+        Assert.AreEqual("row: Start[5,inf)27 Start[5,inf)17 End[5,7)17 End[5,9)27 | columnar: Start[5,inf)27 Start[5,inf)17 End[5,7)17 End[5,9)27", ByMode(() => Operators.Collect(JoinOnEdges(MakeValue, a => a.Value))));
+        Assert.AreEqual("row: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 Start[6,inf)2 Start[6,inf)1 End[6,7)1 End[6,9)2 | columnar: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 Start[6,inf)2 Start[6,inf)1 End[6,7)1 End[6,9)2", ByMode(() => Operators.Collect(WhereNotExistsOnEdges(MakeValue, a => a.Value))));
+        var byFields = new EqualityComparerExpression<SelfComparedEv>((x, y) => x.Key == y.Key && x.Value == y.Value, x => x.Value);
+        Assert.AreEqual("row: Start[5,inf)27 Start[5,inf)17 End[5,7)17 End[5,9)27 | columnar: Start[5,inf)27 Start[5,inf)17 End[5,7)17 End[5,9)27",
+            ByMode(() => Operators.Collect(Edges(Make).SetProperty().PayloadEqualityComparer(byFields)
+                .Join(One(StreamEvent.CreateInterval(5, 20, 7)), a => 0, b => 0, (a, b) => a.Value * 10 + b))));
+    }
+
+    // equality.md: for a payload type that is its own IEqualityComparer<T>, Trill's default comparer calls it. On start and end edges, if it compares references, a columnar Join and WhereNotExists
+    // fall back to row mode and throw (#261), and Clip refuses it while the query is built, as it refuses one that
+    // compares values; on a left input that Trill knows holds only start edges, Clip falls back and gives row mode's
+    // events. One that compares values gives row mode's events in Join and WhereNotExists, and so does a comparer set
+    // on the input whose expressions read only fields.
+    [TestMethod]
+    [DoNotParallelize]
+    public void APayloadTypeThatIsItsOwnEqualityComparerByMode()
+    {
+        SelfEqualityEv Make(string k, int v) => new() { Key = k, Value = v };
+        SelfValueEqualityEv MakeValue(string k, int v) => new() { Key = k, Value = v };
+        Assert.AreEqual("row: Start[5,inf)27 Start[5,inf)17 End[5,7)17 End[5,9)27 | columnar: throws InvalidOperationException: Join cannot tell whether an end edge of payload type 'TrillDocs.Tests.SelfEqualityEv' ended a start edge with the same start time and key, and its output depends on it.",
+            ByMode(() => Operators.Collect(JoinOnEdges(Make, a => a.Value))));
+        Assert.AreEqual("row: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 Start[6,inf)2 Start[6,inf)1 End[6,7)1 End[6,9)2 | columnar: throws InvalidOperationException: WhereNotExists cannot tell whether an end edge of payload type 'TrillDocs.Tests.SelfEqualityEv' ended a start edge with the same start time and key, and its output depends on it.",
+            ByMode(() => Operators.Collect(WhereNotExistsOnEdges(Make, a => a.Value))));
+        Assert.IsTrue(FallbacksInColumnarMode(() => Operators.Collect(JoinOnEdges(Make, a => a.Value))) > 0, "no fallback reported");
+        StringAssert.StartsWith(BuiltInColumnarMode(() => ClipOnEdges(Make, a => a.Value)),
+            "Type of payload, 'TrillDocs.Tests.SelfEqualityEv', to Clip does not have a valid equality operator for columnar mode.");
+        StringAssert.StartsWith(BuiltInColumnarMode(() => ClipOnEdges(MakeValue, a => a.Value)),
+            "Type of payload, 'TrillDocs.Tests.SelfValueEqualityEv', to Clip does not have a valid equality operator for columnar mode.");
+        Assert.AreEqual("row: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 | columnar: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1", ByMode(() => Operators.Collect(ClipOnKnownStartEdges(Make, a => a.Value))));
+        Assert.AreEqual("row: Start[5,inf)27 Start[5,inf)17 End[5,7)17 End[5,9)27 | columnar: Start[5,inf)27 Start[5,inf)17 End[5,7)17 End[5,9)27", ByMode(() => Operators.Collect(JoinOnEdges(MakeValue, a => a.Value))));
+        Assert.AreEqual("row: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 Start[6,inf)2 Start[6,inf)1 End[6,7)1 End[6,9)2 | columnar: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 Start[6,inf)2 Start[6,inf)1 End[6,7)1 End[6,9)2", ByMode(() => Operators.Collect(WhereNotExistsOnEdges(MakeValue, a => a.Value))));
+        var byFields = new EqualityComparerExpression<SelfEqualityEv>((x, y) => x.Key == y.Key && x.Value == y.Value, x => x.Value);
+        Assert.AreEqual("row: Start[5,inf)27 Start[5,inf)17 End[5,7)17 End[5,9)27 | columnar: Start[5,inf)27 Start[5,inf)17 End[5,7)17 End[5,9)27",
+            ByMode(() => Operators.Collect(Edges(Make).SetProperty().PayloadEqualityComparer(byFields)
+                .Join(One(StreamEvent.CreateInterval(5, 20, 7)), a => 0, b => 0, (a, b) => a.Value * 10 + b))));
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void ClipRefusesACallersComparerThatUsesThePayload()
+    {
+        IStreamable<Empty, int> Query(IEqualityComparerExpression<Ev> c) { var (l, r) = EdgesWith(c); return l.ClipEventDuration(r, a => 0, b => 0).Select(a => a.Value); }
+        // The refusal comes while the query is built, before anything is subscribed.
+        StringAssert.StartsWith(BuiltInColumnarMode(() => Query(CallersByReference())), Refuses("Clip"));
+        StringAssert.StartsWith(BuiltInColumnarMode(() => Query(CallersByValue())), Refuses("Clip"));
+        Assert.AreEqual("row: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 | columnar: throws InvalidOperationException: Type of payload, 'TrillDocs.Ev', to Clip does not have a valid equality operator for columnar mode.",
+            ByMode(() => Operators.Collect(Query(CallersByReference()))));
+        Assert.AreEqual("row: Start[1,inf)1 Start[4,inf)2 End[4,5)2 End[1,5)1 | columnar: throws InvalidOperationException: Type of payload, 'TrillDocs.Ev', to Clip does not have a valid equality operator for columnar mode.",
+            ByMode(() => Operators.Collect(Query(CallersByValue()))));
     }
 
     // clip-event-duration.md: after a Join that falls back to row mode, on start and end edges of Ev, which compares by

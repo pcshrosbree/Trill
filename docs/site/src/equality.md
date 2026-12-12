@@ -49,7 +49,7 @@ Columnar mode rebuilds a class payload from its columns, so a payload that comes
 
 A class key with a column member whose type implements `IEqualityComparer<T>` for itself (rule 2) falls back to row mode in columnar mode, and strict columnar mode refuses it, as for a struct key that holds such a member.
 
-A class that compares references loses its identity when columnar mode rebuilds it. `Join`, `WhereNotExists` and `ClipEventDuration` then throw `InvalidOperationException` where their output would depend on whether an end edge ended a start edge.
+A class that compares references loses its identity when columnar mode rebuilds it. `Join`, `WhereNotExists` and `ClipEventDuration` then throw `InvalidOperationException` where their output would depend on whether an end edge ended a start edge. A payload comparer whose expressions use the payload itself rather than only its fields or properties, whether you set it with `SetProperty().PayloadEqualityComparer` or the payload type is its own `IEqualityComparerExpression<T>`, can compare references too, as can the comparer of a payload type that is its own `IEqualityComparer<T>`; if the comparer does, `Join` and `WhereNotExists`, falling back to row mode when fallback is allowed, throw while the query runs where an end edge matches no start edge and their output depends on that. A columnar `ClipEventDuration` refuses any such comparer on its left input, even one that compares values, while the query is built, unless Trill knows that the input holds only start edges and fallback is allowed. For such a comparer, give the input a comparer whose expressions read only the payload's fields or properties, or run in row mode (#261).
 
 ## Do not change a key or payload after it has entered a stream
 

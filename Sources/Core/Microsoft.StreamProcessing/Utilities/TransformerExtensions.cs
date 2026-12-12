@@ -63,17 +63,34 @@ namespace Microsoft.StreamProcessing
         }
 
         /// <summary>
-        /// Returns true iff <paramref name="input"/> may give rows converted from columnar batches and its payload comparer
-        /// is the default for a class that compares references, because no type in its hierarchy overrides
-        /// Equals(object), and the class has members that get columns. The conversion builds a new object for each
-        /// payload that is not null, so such a comparer does not match a converted end edge to its start edge. (A struct
-        /// inherits ValueType's override; a batch holds a class with no such members as the object itself.)
+        /// Returns true iff <paramref name="input"/> may give rows converted from columnar batches, its payload comparer
+        /// may compare references, and the payload's class has members that get columns. The conversion builds a new
+        /// object for each payload that is not null, so such a comparer does not match a converted end edge to its start
+        /// edge. A comparer may compare references when it is the default for a class in whose hierarchy no type
+        /// overrides Equals(object), or when Trill did not build it to compare values and its expressions use the
+        /// payload itself, not only its fields or properties: a comparer set with SetProperty().PayloadEqualityComparer,
+        /// the type's own IEqualityComparerExpression, or the default that calls the type's own IEqualityComparer, may
+        /// do so. (A struct is copied whole; a batch holds a class with no such members as the object itself.)
         /// </summary>
         public static bool LosesPayloadIdentity<TKey, TPayload>(this IStreamable<TKey, TPayload> input)
             => input.Properties.PayloadsBuiltFromColumns
-            && input.Properties.PayloadEqualityComparer is GenericEqualityComparerExpression<TPayload>
-            && !OverridesObjectEquals(typeof(TPayload))
+            && MayCompareReferences(input.Properties.PayloadEqualityComparer)
             && !new ColumnarRepresentation(typeof(TPayload)).noFields;
+
+        private static bool MayCompareReferences<T>(IEqualityComparerExpression<T> comparer)
+            => comparer is GenericEqualityComparerExpression<T>
+                ? !OverridesObjectEquals(typeof(T))
+                : !comparer.CanUsePayloadEquality() && !BuiltByTrillToCompareValues(comparer);
+
+        // The comparer EqualityComparerExpression<T>.Default built (by members, through IEquatable<T>, for a tuple or an
+        // anonymous type), which may use the payload itself to test for null, but compares values. Not the default when
+        // it is the type itself, or calls the type's own IEqualityComparer<T>. Default keeps what it builds in the cache,
+        // so a look in the cache tells, without building a default for a comparer the user gave.
+        private static bool BuiltByTrillToCompareValues<T>(IEqualityComparerExpression<T> comparer)
+            => EqualityComparerExpressionCache.TryGetCachedComparer(out IEqualityComparerExpression<T> built)
+                && ReferenceEquals(comparer, built)
+                && !(comparer is T)
+                && !(comparer.GetType().IsGenericType && comparer.GetType().GetGenericTypeDefinition() == typeof(ComparerExpressionForIEqualityComparer<>));
 
         // Default equality calls the method in object.Equals(object)'s virtual slot; a method that hides it does not count,
         // and a generic Equals<T>(object) is another method.
@@ -95,13 +112,18 @@ namespace Microsoft.StreamProcessing
         public static InvalidOperationException PayloadIdentityLost(string operatorName, Type payloadType)
             => new InvalidOperationException(
                 $"{operatorName} cannot tell whether an end edge of payload type '{payloadType.FullName}' ended a start "
-                + "edge with the same start time and key, and its output depends on it. The type compares payloads by "
-                + "reference, as no type in its hierarchy overrides Equals(object), and the operator reads rows converted "
+                + "edge with the same start time and key, and its output depends on it. The operator reads rows converted "
                 + "from columnar batches, which build a new object for each payload that is not null and has fields. "
+                + "The input's payload comparer may compare those objects by reference: either it is the default for a "
+                + "type in whose hierarchy no type overrides Equals(object), or Trill did not build it to compare values "
+                + "and its expressions use the payload itself, not only its fields or properties. A comparer set with "
+                + "SetProperty().PayloadEqualityComparer, the type's own IEqualityComparerExpression<T>, or the type's "
+                + "own IEqualityComparer<T> may do so. "
                 + "If the end edge was given its start edge's object, it ended such a start edge; if it was not, it has "
                 + "no start edge and the input is malformed. "
-                + "Override Equals(object) and GetHashCode to compare values, implement IEquatable<T>, give the input a "
-                + "payload comparer that compares values, or run the query in row mode (Config.ForceRowBasedExecution).");
+                + "For the default of a type with no comparer of its own, override Equals(object) and GetHashCode to compare "
+                + "values, or implement IEquatable<T>. For any comparer, give the input one whose expressions read only the "
+                + "payload's fields or properties, or run the query in row mode (Config.ForceRowBasedExecution).");
 
         public static bool IsFieldOrAutoProp(this MemberInfo member)
             => member is FieldInfo
