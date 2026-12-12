@@ -75,7 +75,7 @@ Every citation in this snapshot marked `[withheld: ...]`, after names were repla
 | `tools/validate_scenario_v3` | 1 |
 | `tools/verdict_table.py` | 1 |
 
-## In no repository (328 targets, 495 citations)
+## In no repository (330 targets, 497 citations)
 
 | Target | Citations |
 |---|---|
@@ -205,6 +205,7 @@ Every citation in this snapshot marked `[withheld: ...]`, after names were repla
 | `record/RULING-20261209-1455-where-select-plain-copy-dry-run-coverage.md` | 1 |
 | `record/RULING-20261209-1522-d1-residue-wsa-accepted-rg47-empty-interruption.md` | 1 |
 | `record/RULING-20261209-1526-empty-interruption-known-limit.md` | 1 |
+| `record/RULING-20261211-1136-key-equality-options-two-sizings.md` | 1 |
 | `record/another-session/launcher-v4/family-z_reader_v13.py` | 1 |
 | `record/briefs/formal-agg-impure-r1-20261209-z1.md` | 1 |
 | `record/briefs/formal-agg-impure-r2-20261209-z1.md` | 1 |
@@ -393,6 +394,7 @@ Every citation in this snapshot marked `[withheld: ...]`, after names were repla
 | `record/work/hand-plants-r21-20261207/` | 1 |
 | `record/work/incident-copy-windows-b4r5-20261208.md` | 1 |
 | `record/work/inexact-compare-known-limits-20261203.md` | 1 |
+| `record/work/key-equality-entries-ruled-20261211.md` | 1 |
 | `record/work/map-survivors-r5-onto-r6-014b947a0-20261208.md` | 1 |
 | `record/work/mutate-dryrun-aeecc249e-20261209.txt` | 1 |
 | `record/work/owner-ruling-punct-order-excerpt-20261202.md` | 1 |

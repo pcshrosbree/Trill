@@ -1,32 +1,33 @@
 # Provenance
 
-- **Source commit:** `94ba5aafabf9af118a4e9cc9c52c41e6a98823f0`, in a private repository. A reader can check this snapshot's own hashes, but not the source's.
-- **Contents:** the files selected from `verification/` at the source commit (`definitions/`, `formal/`, `PROCESS.md`, `SOURCES.md`), scrubbed for export, plus four generated files (`README.md`, `LICENSE`, `PROVENANCE.md`, `WITHHELD.md`).
-- **Fork commit it sits on:** `fc7fc68e7d51ebeaf8affd6ba931711638f0840e`. **Upstream commit the sources were read at:** `b3d6b9bb48fad935d3a862ef0a0b072b80a647fb`.
+- **Source commit:** `94ba5aafabf9af118a4e9cc9c52c41e6a98823f0` (snapshot 1's source), in a private repository. The file list, and the content of `formal/`, `PROCESS.md` and `SOURCES.md`, come from it. **Definitions commit:** `42bdd37c756b030b321fe2002b363f9d918c1273` (pin x), in the same repository: the content of every file in `definitions/` is read at it. A reader can check this snapshot's own hashes, but not the source's.
+- **Snapshot 2: the definitions only.** Snapshot 1 is fork commit `bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b`, tag `verification-snapshot-1`. The formal layer, `PROCESS.md` and `SOURCES.md` are snapshot 1's and predate the changes to three definition files (`definitions/RULINGS.md`, `definitions/Join.md`, `definitions/GroupApply.md`).
+- **Contents:** the files selected from `verification/` (`definitions/` at the definitions commit; `formal/`, `PROCESS.md` and `SOURCES.md` at the source commit), scrubbed for export, plus four generated files (`README.md`, `LICENSE`, `PROVENANCE.md`, `WITHHELD.md`).
+- **Fork commit it sits on:** `bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b`. **Upstream commit the sources were read at:** `b3d6b9bb48fad935d3a862ef0a0b072b80a647fb`.
 - **Names replaced:** the person who directs the work is "the owner". The AI models are named by family and member: family Y (Y1, Y2, Y3), family Z (Z1, Z2), family U (U1). Working sessions are "the verification session" or "another session"; machines are "the build machine" or "another machine". Most citations of unpublished files read `[withheld: <path>]` (in the branch) or `[withheld: record/<path>]` (in no repository), and `WITHHELD.md` lists every citation so marked; some names of unpublished files, such as review records and pin files, are left as written and are not listed. The toolchain's install folder is "the ghcup prefix".
 
-## Pin w
+## Pin x
 
-The latest agreed pin of the definitions is pin w (`reviews/definitions/AGREED-ingress-20261209w-2fam.sha256`, withheld). It hashes 32 definition files as of commit `88ff0a47389849cd732aa74e588cde995f49fc71`; every one of the 32 hashes equals the file's sha256 at the source commit (column "Source sha256" below).
+The latest agreed pin of the definitions is pin x (`reviews/definitions/AGREED-ingress-20261211x-2fam.sha256`, withheld). It hashes 32 definition files as of commit `c02048edc3e23a141ef6d1d3d364158ad62190ac`; every one of the 32 hashes equals the file's sha256 at the definitions commit (column "Source sha256" below).
 
 ## Status of the 37 definitions
 
 A definition counts as formalised when `formal/src/Trill/Formal/` has a module of the same name (Sum also by SumNumeric); `_temporal-model.md` is the model core (Types, Model, Contracts, Encoding, Progress, Punctuation, as `formal/ROUNDS.md` names batch 1). This is slice one as `formal/TOOLCHAIN.md` states it: the model core and the eight starred operators.
 
-| Definition | In pin w | Last pin (outside pin w) | Formalised in `formal/` |
+| Definition | In pin x | Last pin (outside pin x) | Formalised in `formal/` |
 |---|---|---|---|
 | `definitions/Aggregate.md` | yes |  | Aggregate |
 | `definitions/AlterEventDuration.md` | yes |  | no |
 | `definitions/Average.md` | yes |  | no |
 | `definitions/Cache.md` | yes |  | no |
-| `definitions/Chop.md` | no | `AGREED-conv-b-2fam.sha256` (withheld; added at `83798a25e58c3d2fb400fce71c90424da9bb9e69`), sha256 `fe0de671b677a0532bb2762f25eb5b22127f929af7b95a337fd275a85cceb853`, equal to the source commit's | no |
+| `definitions/Chop.md` | no | `AGREED-conv-b-2fam.sha256` (withheld; added at `83798a25e58c3d2fb400fce71c90424da9bb9e69`), sha256 `fe0de671b677a0532bb2762f25eb5b22127f929af7b95a337fd275a85cceb853`, equal to the definitions commit's | no |
 | `definitions/ClipEventDuration.md` | yes |  | no |
 | `definitions/Count.md` | yes |  | Count |
 | `definitions/Detect.md` | yes |  | no |
-| `definitions/ExtendLifetime.md` | no | `AGREED-conv-b-2fam.sha256` (withheld; added at `83798a25e58c3d2fb400fce71c90424da9bb9e69`), sha256 `67a5accb1e8466bb56b50e53d8ba1ed2a80656a4f345ec62f63313a553ed8df8`, equal to the source commit's | no |
+| `definitions/ExtendLifetime.md` | no | `AGREED-conv-b-2fam.sha256` (withheld; added at `83798a25e58c3d2fb400fce71c90424da9bb9e69`), sha256 `67a5accb1e8466bb56b50e53d8ba1ed2a80656a4f345ec62f63313a553ed8df8`, equal to the definitions commit's | no |
 | `definitions/FlushPolicy.md` | yes |  | no |
 | `definitions/GroupApply.md` | yes |  | GroupApply |
-| `definitions/HoppingWindowLifetime.md` | no | `AGREED-conv-b-2fam.sha256` (withheld; added at `83798a25e58c3d2fb400fce71c90424da9bb9e69`), sha256 `c32f942d5b24a9e789b90ae525c4746166f1ad413b4068bdba4a46535c422aee`, equal to the source commit's | no |
+| `definitions/HoppingWindowLifetime.md` | no | `AGREED-conv-b-2fam.sha256` (withheld; added at `83798a25e58c3d2fb400fce71c90424da9bb9e69`), sha256 `c32f942d5b24a9e789b90ae525c4746166f1ad413b4068bdba4a46535c422aee`, equal to the definitions commit's | no |
 | `definitions/Ingress.md` | yes |  | no |
 | `definitions/Join.md` | yes |  | Join |
 | `definitions/Max.md` | yes |  | no |
@@ -38,9 +39,9 @@ A definition counts as formalised when `formal/src/Trill/Formal/` has a module o
 | `definitions/PointAtEnd.md` | yes |  | no |
 | `definitions/RULINGS.md` | yes |  | no |
 | `definitions/Reduce.md` | yes |  | no |
-| `definitions/RepetitiveHoppingWindowLifetime.md` | no | `AGREED-conv-b-2fam.sha256` (withheld; added at `83798a25e58c3d2fb400fce71c90424da9bb9e69`), sha256 `42d2159f971899a250b38b98834356c8fe77cdc688f07153d6e91a8be5497136`, equal to the source commit's | no |
+| `definitions/RepetitiveHoppingWindowLifetime.md` | no | `AGREED-conv-b-2fam.sha256` (withheld; added at `83798a25e58c3d2fb400fce71c90424da9bb9e69`), sha256 `42d2159f971899a250b38b98834356c8fe77cdc688f07153d6e91a8be5497136`, equal to the definitions commit's | no |
 | `definitions/Select.md` | yes |  | Select |
-| `definitions/SessionTimeoutWindow.md` | no | `AGREED-stw-20261126-2fam.sha256` (withheld; added at `4f350329c8c3dee661c20c1547767fafd37c7cbd`), sha256 `991efd7738258f1ae8b1e6f22b4042eb890805d487c378b1362a83f0f1aaf905`, equal to the source commit's | no |
+| `definitions/SessionTimeoutWindow.md` | no | `AGREED-stw-20261126-2fam.sha256` (withheld; added at `4f350329c8c3dee661c20c1547767fafd37c7cbd`), sha256 `991efd7738258f1ae8b1e6f22b4042eb890805d487c378b1362a83f0f1aaf905`, equal to the definitions commit's | no |
 | `definitions/SetProperty.md` | yes |  | no |
 | `definitions/Sum.md` | yes |  | Sum, SumNumeric |
 | `definitions/TimelinePolicy.md` | yes |  | no |
@@ -57,7 +58,7 @@ All 37 are published.
 
 ## Files
 
-Source sha256 is the file at the source commit; snapshot sha256 is the file here. The generated files have no source; this file cannot list its own hash.
+Source sha256 is the file as read: at the definitions commit for `definitions/`, at the source commit for the rest; snapshot sha256 is the file here. The generated files have no source; this file cannot list its own hash.
 
 | Path | Source sha256 | Snapshot sha256 |
 |---|---|---|
@@ -73,10 +74,10 @@ Source sha256 is the file at the source commit; snapshot sha256 is the file here
 | `definitions/Detect.md` | `ce97fb9d76518cb80c82c18561581c562fc477ac30210719f20319ba1043350f` | `6f824f8d027cba8d44be2319b36b8866dac4d67677eeaa3b55f7361f16937f08` |
 | `definitions/ExtendLifetime.md` | `67a5accb1e8466bb56b50e53d8ba1ed2a80656a4f345ec62f63313a553ed8df8` | `67a5accb1e8466bb56b50e53d8ba1ed2a80656a4f345ec62f63313a553ed8df8` |
 | `definitions/FlushPolicy.md` | `1b23db880dff35c157a08f8c9990ca7f083e5e1519e0f0900037584122b91408` | `9c0e30bfd18433ca354f770100002becb151e737e7623521a538994e6d5e031e` |
-| `definitions/GroupApply.md` | `21e65314e34a228711b9b7e139fbb47d8266941fd2844e3c615193701f0ee25c` | `add74d58c77924dc00b6205f1ee669277f631463db428038f61b47a18dba08de` |
+| `definitions/GroupApply.md` | `2cea243832ddd659aab9a779c61ddedfa9a56273f6f6f73bfdf3083fe0fc752d` | `c877c8d08a84c7c17521ac62b7d4342c41d215b29db7a671c2963c6def5961b7` |
 | `definitions/HoppingWindowLifetime.md` | `c32f942d5b24a9e789b90ae525c4746166f1ad413b4068bdba4a46535c422aee` | `7b58682878cf06b4b5a63175ec3afbaa5000ede44577429e8c66f23ee27d4eba` |
 | `definitions/Ingress.md` | `a19335b88bdc803531f04c130935f45ffb50a84df21cc45f60a28ecc22086626` | `2ec8edfe9beabecbb84c404be69a3ae6afc49d9ec4233c35bea98bdcd432eb81` |
-| `definitions/Join.md` | `b6597d3e9874b83a313b7037a11e2480184b28ed56813a9c21b8f70a3db1baa0` | `dfa4702bbc58986de35671bf25ad626120fbc9a1f43267937635a9384c947ca8` |
+| `definitions/Join.md` | `3c8dcaf0ae2a26cda3da1cec7543f6d4e578dc92904e87bd8c2f2e0a88515e94` | `66348c6f3d6ce2d17230dc7f1240b79ea9b599ebf476532a4998eacceea8394f` |
 | `definitions/Max.md` | `59b5247bfe29baa6ba2cd26acba82e57beb907b1f21b62e4427267b57c21c993` | `3cf2eec8f83164f7ca9da426155f0bb9976b03e3d349f7a8e2f41f2e3d5deb98` |
 | `definitions/Min.md` | `4c828c5000d4628023cc71e19c30723fccc59ede4c61d9599aabb2e8e927f200` | `ec33fde474ae67ab1e96c5aa92e2f5fd9ce928ef0b957d266666712e4080db09` |
 | `definitions/OnCompletedPolicy.md` | `b18b722918b017c910ca79876c11871067cae73321cab8490942274fd7b05592` | `4400da5c548f58d6a38096c309f979c5fbc4b21e5654995474997f7fdee89aa2` |
@@ -84,7 +85,7 @@ Source sha256 is the file at the source commit; snapshot sha256 is the file here
 | `definitions/PercentileDiscrete.md` | `14c9d0334ffb4ac9a9e188008d68a93c312188946c65e5b13276c353a4c0e677` | `dcccffb893152b235a1b4ce4bb54a2dcb48e6b93ca5e15f95bcc2d74bb7195f2` |
 | `definitions/Pivot.md` | `d9c4f0dea2c33cd9facfacfb1d9106f3548995d9cc41bcaeb309308b78977eda` | `7a5700766914a0c024413db52781aed79ca52a06ce9417fa7980f796123b4556` |
 | `definitions/PointAtEnd.md` | `76c37ce34a52549b3d531f8856d2be369117799d2c5fc84b72d0250fe95db28e` | `ff8a2e59db9eaadd1d9d8176f3890ede0e676fc3435761489c4e40d7f42ed9ed` |
-| `definitions/RULINGS.md` | `2e6bdd2869fc8d7e1e6189174ddff6673a5b7d7d59e2b50af4d4f59af50aada0` | `aee1d892a5396e4e526b0ae81ede4f7e7f67b8b432017950f6b34f9b18f930e6` |
+| `definitions/RULINGS.md` | `5aa35799ba9d943442bc626f2a743fe3f936c15db658885282c700b9fa2264bd` | `11fdd7867cc6a86cea34334f13d59042189f0170f44734d8a1b30bdd195f4047` |
 | `definitions/Reduce.md` | `5aad869b4047ba1da747b4b17a64c0a0463b1b277e8c3acb01c16513d1551079` | `5aad869b4047ba1da747b4b17a64c0a0463b1b277e8c3acb01c16513d1551079` |
 | `definitions/RepetitiveHoppingWindowLifetime.md` | `42d2159f971899a250b38b98834356c8fe77cdc688f07153d6e91a8be5497136` | `42d2159f971899a250b38b98834356c8fe77cdc688f07153d6e91a8be5497136` |
 | `definitions/Select.md` | `60c381bf08d63f508c3e89d053332826ec3fadb8f18b5148878cb2c5e016159f` | `b8fefb51ca33d4fadfa1e1a42f8cf8b26f9ecbc6d0f3c6f50370d5bed662caac` |
@@ -160,7 +161,7 @@ Source sha256 is the file at the source commit; snapshot sha256 is the file here
 | `formal/test/Trill/Formal/WhereProps.hs` | `95a4a4e93b814030d845c8ae930ab376cbab068d98c16bdb2cc5c400f6cbd9d0` | `95a4a4e93b814030d845c8ae930ab376cbab068d98c16bdb2cc5c400f6cbd9d0` |
 | `formal/test/Trill/Formal/WhereSelectLambdaProps.hs` | `7460949fb2d052417e81e8561470bc8799930e376f56e5ebbefee6bade978cfd` | `7460949fb2d052417e81e8561470bc8799930e376f56e5ebbefee6bade978cfd` |
 | `formal/trill-formal.cabal` | `149a07cfcec730a458fc989189558c932e7c76fd7e9d9937591e7f0560a87d74` | `149a07cfcec730a458fc989189558c932e7c76fd7e9d9937591e7f0560a87d74` |
-| `README.md` | (generated) | `8c5ad8576b21e32e82af1832c239155ed1026b4debe03fcc80955675ae5c3db4` |
+| `README.md` | (generated) | `90ad8925552e7874925de38ef4f32ce8c50ed4df614c4495b8852942cad74c28` |
 | `LICENSE` | (generated) | `eaccad14c12e153570f0f93d2017b25c61d1f85e22981e0b8412fe6994c7f107` |
-| `WITHHELD.md` | (generated) | `6c9ad7eed251977a683ee605e9eabd50f8fd31de5f466b22562f5ae7f65ba591` |
+| `WITHHELD.md` | (generated) | `75999b70e91de4f59ede61172680bf5f72dc2befa970d1d1900edb141825b495` |
 | `PROVENANCE.md` | (generated) | (this file) |

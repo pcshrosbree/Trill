@@ -4611,3 +4611,96 @@ ruling in the owner's words, and where the decision itself is recorded.
   Definitions says. Not read by a checker: this entry, the two pointers and the three statements. The two reads that
   this register asks for, before anything rests on an entry, have not been made. The entry and that text land in the
   next pin once they are read.
+
+## RG49. For a key of type `string` that is not null, with no comparer supplied by the caller, two keys are equal exactly when they are the same sequence of UTF-16 code units (Join A8; GroupApply A1; for a non-null `string` only): a CONVENTION by ruling of 2026-12-11; A8 and A1 stay open for a null `string` key and for every other key type
+
+- **Definitions:** `Join.md` and `GroupApply.md`, as RG46 did. In `Join.md`, A8 gains a note at its head that this
+  entry answers the point for a non-null `string` key with no comparer supplied by the caller, and R15's pointer to A8
+  names it. In `GroupApply.md`, A1 gains a note of the same kind, and the sentence opening the Rules ("When two key
+  values are equal is A1.") gains a pointer. Each file's section "Conventions (decided by the owner)" gains the entry
+  "Convention RG49", a pointer. No rule's wording is otherwise changed, and no reading of A8 or of A1 is rewritten.
+- **Decides:**
+  1. The equality of non-null `string` keys. In the owner's words (option a): "a non-null string key: equal exactly
+     when the two strings are the same sequence of UTF-16 code units".
+  2. Its reach: Join A8 and GroupApply A1, for a non-null `string` key with no comparer supplied by the caller.
+  3. The label: a CONVENTION, by the ruling of 2026-12-11.
+- **Does not decide:** a null `string` key (`Join.md` R15's statement on two null keys stands as written, and
+  GroupApply A1's null alternatives stay open); a key for which the caller has supplied a comparer, a culture or
+  ignore-case comparer among them; a `string` inside a composite key (RG50); any other key type; the ordering of
+  strings, which is RG36; hash values, which no rule of the definitions observes; which of several equal keys
+  GroupApply passes to the result selector as the group's key; which reading of A8 or of A1 holds; what either engine
+  does.
+  The fold's, not the owner's words: "with no comparer supplied by the caller" in the heading and in Decides, item 2,
+  taken from RG46's form. The owner accepted it (ruling of 2026-12-11 11:48, item 2, for the three additions).
+- **Basis:** a CONVENTION by the owner's ruling of 2026-12-11, which is its ground. The strings ruling's O1 and the
+  hashing ruling's K4 are where its wording came from, not a derivation.
+- **Ruling** (the owner, 2026-12-11 11:48, item 1): "Option a: ruled, a CONVENTION, as your provisional RG49 words it.
+  The ground is this ruling. O1 and K4 are where the wording came from, not a derivation." His options of 11:35, where
+  option a is first worded, are in `[withheld: record/RULING-20261211-1136-key-equality-options-two-sizings.md]`.
+- **Recorded:** here, and in the session's register of open points (row of 2026-12-11).
+- **Status:** written 2026-12-11; not folded; not part of a pin. The fold and its read come with the pin of the first
+  addition the owner starts.
+  Folded 2026-12-11, on the owner's word of 17:43 that started the string pair move (his item 2: "Fold RG49
+  and RG50 as ruled at 11:48, in the words of [withheld: record/work/key-equality-entries-ruled-20261211.md]. The numbers become
+  final at this pin."). The number is final. Folded with it: in `Join.md`, the note at the head of A8, the
+  pointer in R15, and the entry "Convention RG49" in the section "Conventions (decided by the owner)"; in
+  `GroupApply.md`, the note at the head of A1, the pointer at the opening of the Rules, and the same entry. So the
+  statement above that the entry is not folded and not part of a pin is superseded; it was true when it was
+  written. Not read by a checker: this entry and that text. They land in the pin once its planted round has read
+  them.
+  Changed 2026-12-11, after pin x's planted round 1, which read this entry and the text folded for it at commit
+  `e3cdc31dd`, each checker with a planted error; each caught its plant. One checker found against the last
+  sentence of Basis. By the owner's ruling of 2026-12-11 17:57, item 1, that sentence is deleted, so Basis ends at
+  "not a derivation"; his ruling of 11:48, item 1, governs. Nothing else in this entry is changed. The statement
+  above that the entry is not read by a checker is superseded; it was true when it was written. This paragraph
+  and the change: to be read in round 2.
+
+## RG50. For a key whose type is a tuple, or a struct whose only state is public fields, each member (an item of the tuple, a public field of the struct) being of type `int` or `string`, with no comparer supplied by the caller and, for a struct, no equality defined by the struct itself, two keys are equal exactly when every member is equal, member by member: an `int` member as RG46 says, a `string` member as RG49 says (Join A8; GroupApply A1; for such keys only): a CONVENTION by ruling of 2026-12-11; A8 and A1 stay open for a struct with any other state, a property among them, and for every other key type
+
+- **Definitions:** as RG49, with the pointer and the "Conventions (decided by the owner)" entry "Convention RG50".
+- **Decides:**
+  1. In the owner's words (option b): "a key that is a struct or tuple of int and string members: equal exactly when
+     every member is equal, member by member".
+  2. What a member is. In the owner's words: "'Member' means a public field of a struct, and an item of a tuple."
+  3. Its reach: Join A8 and GroupApply A1, for such keys, with no comparer supplied by the caller and, for a struct,
+     no equality defined by the struct itself.
+  4. The label: a CONVENTION, by the ruling of 2026-12-11.
+  5. (The owner, 2026-12-11 17:57, item 2a.) The clause on a type's own equality is about a struct. In his words:
+     "That clause is about a struct. A tuple with int or string items is inside RG50, although .NET gives the tuple
+     type its own Equals." The reason for the wording, not a derivation: Microsoft Learn gives
+     `ValueTuple<T1,T2>.Equals(Object)` as "public override bool Equals(object? obj);" (page "ValueTuple<T1,T2>.Equals
+     Method"), and, for `System.Tuple`, `Tuple<T1,T2>.Equals(Object)` as "public override bool Equals(object? obj);"
+     (page "Tuple<T1,T2>.Equals(Object) Method").
+- **Does not decide:** a struct with any other state, a property among them, which "is outside it and stays open"
+  (the owner's words); a null `string` member; a null tuple (a `System.Tuple` is a reference); a key for which the
+  caller has supplied a comparer; a struct that defines its own equality (its own `Equals`, its own comparer, or
+  `IEqualityComparerExpression`); member types other than `int` and `string`; nesting, `Nullable<…>` wrappers, and
+  the eighth item of a long tuple, which holds the rest; an anonymous type, which is a class; which of several equal
+  keys GroupApply passes to the result selector; hash values; ordering; what either engine does.
+  The fold's, not the owner's words, which he accepted (ruling of 2026-12-11 11:48, item 2): "with no comparer
+  supplied by the caller"; that an `int` member is equal as RG46 says and a `string` member as RG49 says; and that a
+  type that defines its own equality is outside the entry (narrowed to a struct by the owner's ruling of 2026-12-11
+  17:57, item 2; Decides, item 5).
+- **Basis:** as RG49. A CONVENTION by the owner's ruling of 2026-12-11, which is its ground; O1 and K4 are where its
+  wording came from, not a derivation.
+- **Ruling** (the owner, 2026-12-11 11:48, item 2): "Option b: ruled, a CONVENTION, as your provisional RG50 words it,
+  with your three additions accepted and one narrowing. "Member" means a public field of a struct, and an item of a
+  tuple. A struct with any other state, a property among them, is outside it and stays open. Say so in the heading and
+  in "Does not decide"."
+  Changed by the owner's ruling of 2026-12-11 17:57, item 2, "as part of the same CONVENTION" (2a and 2b, whole):
+  "a. That clause is about a struct. A tuple with int or string items is inside RG50, although .NET gives the tuple
+  type its own Equals. b. Heading: "with no comparer supplied by the caller and, for a struct, no equality defined by
+  the struct itself". Decides item 3 likewise. "Does not decide": "a struct that defines its own equality (...)".
+  Carry the same change into the RG50 passages of Join.md and GroupApply.md."
+- **Recorded:** as RG49.
+- **Status:** as RG49.
+  Folded 2026-12-11, with RG49 and on the same word; the number is final. Folded with it: the notes and pointers
+  named in RG49's Status, which name this entry too, and the entry "Convention RG50" in the section "Conventions
+  (decided by the owner)" of `Join.md` and of `GroupApply.md`. The statement above is superseded as RG49's is.
+  Not read by a checker: this entry and that text, as RG49.
+  Changed 2026-12-11, after pin x's planted round 1, as RG49: the last sentence of Basis deleted on the same ruling.
+  And, by the owner's ruling of 2026-12-11 17:57, item 2: in the heading and in Decides, item 3, "no equality
+  defined by the type itself" became "for a struct, no equality defined by the struct itself"; in Does not decide,
+  "a type that defines its own equality" became "a struct that defines its own equality"; Decides gains item 5;
+  the Ruling gains his words; the fold's list of its own words gains a note. The same change is carried into the
+  RG50 passages of `Join.md` and `GroupApply.md`. This paragraph and the change: to be read in round 2.

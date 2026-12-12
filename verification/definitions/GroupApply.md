@@ -56,6 +56,7 @@ user function is waived: `RULINGS.md` RG48 (ruled by the owner, 2026-12-08 and 2
 
 One, entered in `RULINGS.md` and entered here as a pointer to where its wording lives: convention
 RG46. (This section: added by ruling of 2026-12-05, for `RULINGS.md` RG35, Decides, item 1.)
+(Added by ruling of 2026-12-11: two more conventions, RG49 and RG50, entered the same way, after RG46.)
 
 - **Convention RG46. For a key of type `int`, with no comparer supplied by the caller, two keys
   are equal exactly when they are the same integer value (A1, for `int` keys only). Added by
@@ -64,6 +65,25 @@ RG46. (This section: added by ruling of 2026-12-05, for `RULINGS.md` RG35, Decid
   Rules points to it. Ruled by the owner, 2026-12-05 (his ruling of 16:18, point 5), and a
   CONVENTION by that ruling: both checkers found it not derived from the sources (RG46, Basis).
   A1 stays open for every other key type (RG46, Decides, item 2). [`RULINGS.md` RG46]
+- **Convention RG49. For a key of type `string` that is not null, with no comparer supplied by
+  the caller, two keys are equal exactly when they are the same sequence of UTF-16 code units
+  (A1, for a non-null `string` key only). Added by ruling of 2026-12-11.** A pointer, not a
+  restatement: the wording is in `RULINGS.md` RG49 (Decides, item 1), and it stays there; the
+  point it answers is A1, and the opening of the Rules points to it. Ruled by the owner, 2026-12-11
+  (his ruling of 11:48, item 1), and a CONVENTION by that ruling, which is its ground (RG49,
+  Basis). A1 stays open for a null `string` key and for every other key type (RG49, heading).
+  [`RULINGS.md` RG49]
+- **Convention RG50. For a key whose type is a tuple, or a struct whose only state is public
+  fields, each member (an item of the tuple, a public field of the struct) being of type `int`
+  or `string`, with no comparer supplied by the caller and, for a struct, no equality defined by
+  the struct itself, two keys are equal exactly when every member is equal, member by member: an `int`
+  member as RG46 says, a `string` member as RG49 says (A1, for such keys only). Added by ruling
+  of 2026-12-11.** A pointer, not a restatement: the wording is in `RULINGS.md` RG50 (Decides,
+  items 1 and 2), and it stays there; the point it answers is A1, and the opening of the Rules
+  points to it. Ruled by the owner, 2026-12-11 (his ruling of 11:48, item 2), and a CONVENTION by
+  that ruling, which is its ground (RG50, Basis). A1 stays open for a struct with any other
+  state, a property among them, and for every other key type (RG50, heading). [`RULINGS.md`
+  RG50]
 
 ## Rules
 
@@ -72,6 +92,12 @@ of `source` with `g(e)` equal to `k`. When two key values are equal is A1. (Adde
 2026-12-05: for a key of type `int`, with no comparer supplied by the caller, A1 is answered by
 convention RG46: two keys are equal exactly when they are the same integer value. For every other
 key type A1 stays open. A pointer, not a restatement: the wording is in `RULINGS.md` RG46.)
+(Added by ruling of 2026-12-11: for a non-null `string` key, A1 is answered by convention RG49:
+two keys are equal exactly when they are the same sequence of UTF-16 code units. For a key that is
+a tuple, or a struct whose only state is public fields, with `int` and `string` members, it is
+answered by convention RG50: member by member. Each holds with no comparer supplied by the caller,
+and RG50, for a struct, also with no equality defined by the struct itself. Pointers, not restatements: the wording is
+in `RULINGS.md` RG49 and RG50.)
 
 - **R1.** Each input data event belongs to exactly one group, that of `g(e)`: GroupApply
   "partitions an input stream according to a partitioning expression". [QWG p.18; TRILL14 p.6]
@@ -206,6 +232,14 @@ key type A1 stays open. A pointer, not a restatement: the wording is in `RULINGS
   equality, readings (b) and (c) do not establish it, and no reading gives a different equality
   for `int` (RG46, Does not decide). The entry names no reading as chosen. This point stays open
   for every other key type. The text below is as it stood.)
+  (Answered also for a non-null `string` key by convention RG49, and for a key that is a tuple,
+  or a struct whose only state is public fields, with `int` and `string` members, by convention
+  RG50; this parenthesis is added by ruling of 2026-12-11. Each holds with no comparer supplied
+  by the caller, and RG50, for a struct, also with no equality defined by the struct itself. The wording is in
+  `RULINGS.md` RG49 and RG50 (Decides). Each is a CONVENTION by that ruling, which is its ground.
+  The entries name no reading of A1 as chosen (RG49 and RG50, Does not decide). This point stays
+  open for a null `string` key, for a struct with any other state, a property among them, and
+  for every other key type.)
   The sources say "each distinct key" (TRILL14 p.6) and
   "the same distinct value of the key" (INT p.17); no overload takes a comparer. Reading (a):
   the default equality of `TInnerKey`. Reading (b): a comparer the caller attached to the stream

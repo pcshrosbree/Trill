@@ -1,4 +1,4 @@
-# Trill operator definitions and their formal layer (snapshot 1)
+# Trill operator definitions and their formal layer (snapshot 2)
 
 This folder publishes part of an independent verification of Trill's operators.
 
@@ -16,10 +16,16 @@ verify: the checks by the model families, because their records are not publishe
 Slice one. All 37 definition files are published; 32 of them are pinned by the latest agreed pin, and the other 5
 are not. The formal layer covers the model core and 8 operators: Aggregate, Count, GroupApply, Join, Select, Sum, TumblingWindowLifetime, Where. `PROVENANCE.md` has the table, file by file.
 
-- Fork commit this snapshot sits on: `fc7fc68e7d51ebeaf8affd6ba931711638f0840e`.
+Snapshot 2 updates the definitions only. The definitions are as of commit `42bdd37c756b030b321fe2002b363f9d918c1273` (pin x). The formal layer
+(`formal/`), `PROCESS.md` and `SOURCES.md` are snapshot 1's, from source commit `94ba5aafabf9af118a4e9cc9c52c41e6a98823f0`, unchanged; they predate the
+changes to three definition files: `definitions/RULINGS.md`, `definitions/Join.md` and `definitions/GroupApply.md`.
+
+- Snapshot 1: fork commit `bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b`, tag `verification-snapshot-1`.
+- Fork commit this snapshot sits on: `bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b`.
 - Upstream Trill commit the sources were read at: `b3d6b9bb48fad935d3a862ef0a0b072b80a647fb`. `SOURCES.md` names it as upstream `b3d6b9b`, with fork
   master `78f9aca` for the documentation.
-- Source commit: `94ba5aafabf9af118a4e9cc9c52c41e6a98823f0`, in a private repository.
+- Source commit (the formal layer, `PROCESS.md`, `SOURCES.md`): `94ba5aafabf9af118a4e9cc9c52c41e6a98823f0`. Definitions commit: `42bdd37c756b030b321fe2002b363f9d918c1273`. Both are in a
+  private repository.
 
 ## 3. What it does not claim
 
@@ -37,7 +43,7 @@ dependency version in `formal/cabal.project.freeze`. The laws depend only on `ba
     cabal build
     cabal test
 
-The clean-copy run of this snapshot ran 335 laws; all 335 passed.
+The clean-copy run of snapshot 1's formal layer, published here unchanged, ran 335 laws; all 335 passed.
 
 ## 5. Licence
 
