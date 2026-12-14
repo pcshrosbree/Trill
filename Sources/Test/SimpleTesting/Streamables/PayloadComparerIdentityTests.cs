@@ -40,6 +40,32 @@ namespace SimpleTesting
         public int Value;
     }
 
+    // A class Trill compares by its members, with a struct of 65 ints among them: its comparison holds more than 64
+    // member comparisons, so its comparer calls MemberEquality for the struct.
+    public sealed class PayloadComparerWideMemberHolder
+    {
+        public string Name;
+        public int Value;
+        public ClassByMembersFirstUseInner<PayloadComparerWideTag> Wide;
+    }
+
+    // Only makes ClassByMembersFirstUseInner a type of its own here. The holder cannot be the tag: a member whose type
+    // names the class can hold the class again, and Trill then does not compare the class by its members.
+    public struct PayloadComparerWideTag
+    {
+    }
+
+    // A class Trill compares by its members, with a struct of more than 1,024 bytes as a property: its comparer compares
+    // the struct in PropertyEquality, which it passes the payload itself.
+    public sealed class PayloadComparerLargePropertyHolder
+    {
+        public string Name { get; set; }
+
+        public int Value { get; set; }
+
+        public ClassByMembersPad1025 Pad { get; set; }
+    }
+
     // A payload comparer that Trill did not build and whose expressions use the payload itself, set on the input or
     // given by the type: on rows converted from columnar batches, Join, WhereNotExists and ClipEventDuration throw where
     // their rows would depend on an end edge that missed its start edge, if the comparer compares references. Row mode
@@ -159,6 +185,41 @@ namespace SimpleTesting
                 JoinClassPayloadHelpers.PlainText,
                 refusedWhenStrict: false);
 
+        // As the two tests above, for a class whose comparer calls MemberEquality for a member, and for one whose comparer
+        // passes the payload itself to PropertyEquality. Trill built both comparers and they compare values, so neither
+        // is checked. Each first asserts that its comparer makes that call.
+        [TestMethod, TestCategory("Gated")]
+        public void JoinOnMalformedEdgesOfAClassThatCallsMemberEqualityDoesNotCheck()
+            => this.Gives(
+                "1+:7, end 1-7:7, end 1-20:7",
+                () => MalformedEdges(WideHolder, typeof(Microsoft.StreamProcessing.Internal.MemberEquality<>)).Join(JoinClassPayloadHelpers.Seven(), (l, r) => r),
+                JoinClassPayloadHelpers.IntText,
+                refusedWhenStrict: true);
+
+        [TestMethod, TestCategory("Gated")]
+        public void ClipOnConvertedRowsOfAClassThatCallsMemberEqualityDoesNotCheck()
+            => this.Gives(
+                "1+:a1, end 1-8:a1",
+                () => MalformedEdges(WideHolder, typeof(Microsoft.StreamProcessing.Internal.MemberEquality<>)).ColumnToRow().ClipEventDuration(ClipIdentityHelpers.PointAt(8)),
+                p => p.Name + p.Value,
+                refusedWhenStrict: false);
+
+        [TestMethod, TestCategory("Gated")]
+        public void JoinOnMalformedEdgesOfAClassThatCallsPropertyEqualityDoesNotCheck()
+            => this.Gives(
+                "1+:7, end 1-7:7, end 1-20:7",
+                () => MalformedEdges(LargePropertyHolder, typeof(Microsoft.StreamProcessing.Internal.PropertyEquality<>)).Join(JoinClassPayloadHelpers.Seven(), (l, r) => r),
+                JoinClassPayloadHelpers.IntText,
+                refusedWhenStrict: true);
+
+        [TestMethod, TestCategory("Gated")]
+        public void ClipOnConvertedRowsOfAClassThatCallsPropertyEqualityDoesNotCheck()
+            => this.Gives(
+                "1+:a1, end 1-8:a1",
+                () => MalformedEdges(LargePropertyHolder, typeof(Microsoft.StreamProcessing.Internal.PropertyEquality<>)).ColumnToRow().ClipEventDuration(ClipIdentityHelpers.PointAt(8)),
+                p => p.Name + p.Value,
+                refusedWhenStrict: false);
+
         // A class compared by its members, whose member's type compares references with its own IEqualityComparer<T>: a
         // converted row keeps the member's object, so each end edge still finds its start edge, and the malformed end edge
         // is not checked.
@@ -216,6 +277,18 @@ namespace SimpleTesting
 
         private static string MemberHolderText(PayloadComparerMemberHolder p) => p.Member.Name + p.Value;
 
+        private static PayloadComparerWideMemberHolder WideHolder(string name, int value) => new PayloadComparerWideMemberHolder { Name = name, Value = value };
+
+        private static PayloadComparerLargePropertyHolder LargePropertyHolder(string name, int value) => new PayloadComparerLargePropertyHolder { Name = name, Value = value };
+
+        // a1 starts at 1 and stays open; then an end edge to 7 from 1 with payload b2, which matches no start edge. First
+        // asserts that T's default comparer calls the given helper.
+        private static IStreamable<Empty, T> MalformedEdges<T>(Func<string, int, T> make, Type helper)
+        {
+            Assert.AreNotEqual(0, HelperCalls.In(EqualityComparerExpression<T>.Default.GetEqualsExpr(), helper), typeof(T).Name + "'s comparer does not call " + helper.Name);
+            return JoinClassPayloadHelpers.Ingress(false, StreamEvent.CreateStart(1, make("a", 1)), StreamEvent.CreateEnd(7, 1, make("b", 2)));
+        }
+
         // Strict columnar mode refuses the comparer when the query is built, if the operator reads columnar batches.
         private bool Refused<T>(Func<IStreamable<Empty, T>> build, bool refusedWhenStrict)
         {
@@ -257,6 +330,29 @@ namespace SimpleTesting
 
             Assert.IsInstanceOfType(thrown, typeof(InvalidOperationException), thrown?.ToString() ?? "no exception");
             StringAssert.StartsWith(thrown.Message, operatorName + " cannot tell whether an end edge of payload type '" + payloadType + "' ended a start edge", thrown.ToString());
+        }
+
+        // Counts the calls to methods of a generic helper type, such as MemberEquality<>, in an expression.
+        private sealed class HelperCalls : ExpressionVisitor
+        {
+            private readonly Type helper;
+            private int count;
+
+            private HelperCalls(Type helper) => this.helper = helper;
+
+            public static int In(Expression e, Type helper)
+            {
+                var v = new HelperCalls(helper);
+                v.Visit(e);
+                return v.count;
+            }
+
+            protected override Expression VisitMethodCall(MethodCallExpression node)
+            {
+                var t = node.Method.DeclaringType;
+                if (t.IsGenericType && t.GetGenericTypeDefinition() == this.helper) this.count++;
+                return base.VisitMethodCall(node);
+            }
         }
     }
 

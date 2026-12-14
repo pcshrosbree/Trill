@@ -442,37 +442,37 @@ namespace SimpleTesting
         public void DiagonalKeepsItsCodes()
             => Assert.IsTrue(new HashSet<int>(Enumerable.Range(0, 65536).Select(i => Hash(new ClassByMembersOrdered { A = i, B = i }))).Count >= 65535);
 
-        // A class whose comparison holds 64 member comparisons compares by members; one with 65 compares references.
+        // A class whose comparison holds 64 member comparisons compares by members, and so does one with 65: #254's
+        // limit of 64 is lifted.
         [TestMethod, TestCategory("Gated")]
         public void ClassAtTheLimitComparesByMembers()
             => Assert.AreEqual("True False True", Answers(AtLimit<ClassByMembersAtLimit>(1), AtLimit<ClassByMembersAtLimit>(1), AtLimit<ClassByMembersAtLimit>(2)));
 
         [TestMethod, TestCategory("Gated")]
-        public void ClassPastTheLimitComparesReferences()
-            => Assert.AreEqual("False False True", Answers(AtLimit<ClassByMembersPastLimit>(1), AtLimit<ClassByMembersPastLimit>(1), AtLimit<ClassByMembersPastLimit>(2)));
+        public void ClassPastTheOldLimitComparesByMembers()
+            => Assert.AreEqual("True False True", Answers(AtLimit<ClassByMembersPastLimit>(1), AtLimit<ClassByMembersPastLimit>(1), AtLimit<ClassByMembersPastLimit>(2)));
 
         // The count takes in what a member's comparer inlines: 16 members of a struct compared by its one field, of a class
         // of 3, make 16 x (1 + 1 + 3) = 80, and so do 16 PartitionKey members of that class.
         [TestMethod, TestCategory("Gated")]
-        public void ClassOfStructsPastTheLimitComparesReferences()
-            => Assert.AreEqual("False False True", Answers(Sixteen(Wrap(1)), Sixteen(Wrap(1)), Sixteen(Wrap(2))));
+        public void ClassOfStructsPastTheOldLimitComparesByMembers()
+            => Assert.AreEqual("True False True", Answers(Sixteen(Wrap(1)), Sixteen(Wrap(1)), Sixteen(Wrap(2))));
 
         [TestMethod, TestCategory("Gated")]
-        public void ClassOfPartitionKeysPastTheLimitComparesReferences()
-            => Assert.AreEqual("False False True", Answers(Sixteen(PartitionKeyOf(1)), Sixteen(PartitionKeyOf(1)), Sixteen(PartitionKeyOf(2))));
+        public void ClassOfPartitionKeysPastTheOldLimitComparesByMembers()
+            => Assert.AreEqual("True False True", Answers(Sixteen(PartitionKeyOf(1)), Sixteen(PartitionKeyOf(1)), Sixteen(PartitionKeyOf(2))));
 
-        // A class that holds one past the limit compares by members, and that member by reference: a holder of the same
-        // object is equal, a holder of a member-equal copy is not.
+        // A class that holds one past the old limit compares by members, and that member by its members too: a holder
+        // of a member-equal copy is equal, a holder of one that differs in a member is not.
         [TestMethod, TestCategory("Gated")]
-        public void MemberPastTheLimitComparesByReference()
+        public void MemberPastTheOldLimitComparesByMembers()
         {
-            var past = AtLimit<ClassByMembersPastLimit>(1);
             Assert.AreEqual(
                 "True False True",
                 Answers(
-                    new ClassByMembersPastLimitHolder { P = past, X = 1 },
-                    new ClassByMembersPastLimitHolder { P = past, X = 1 },
-                    new ClassByMembersPastLimitHolder { P = AtLimit<ClassByMembersPastLimit>(1), X = 1 }));
+                    new ClassByMembersPastLimitHolder { P = AtLimit<ClassByMembersPastLimit>(1), X = 1 },
+                    new ClassByMembersPastLimitHolder { P = AtLimit<ClassByMembersPastLimit>(1), X = 1 },
+                    new ClassByMembersPastLimitHolder { P = AtLimit<ClassByMembersPastLimit>(2), X = 1 }));
         }
 
         // A class held as a member is compared by its own members too.
@@ -996,8 +996,8 @@ namespace SimpleTesting
             => Check(StructKeyHelpers.ByParity(), () => StructKeyHelpers.Groups(e => new ClassByMembersAtLimit { A = new ClassByMembersThree { A = e.V % 2 } }));
 
         [TestMethod, TestCategory("Gated")]
-        public void GroupByClassPastTheLimit()
-            => Check(StructKeyHelpers.EachAlone(), () => StructKeyHelpers.Groups(e => new ClassByMembersPastLimit { A = new ClassByMembersThree { A = e.V % 2 } }));
+        public void GroupByClassPastTheOldLimit()
+            => Check(StructKeyHelpers.ByParity(), () => StructKeyHelpers.Groups(e => new ClassByMembersPastLimit { A = new ClassByMembersThree { A = e.V % 2 } }));
 
         // A key declared as the base class that holds a derived object: only the base class's members are compared, so
         // rows whose derived members differ still fall under one key.
@@ -1209,6 +1209,1182 @@ namespace SimpleTesting
     public class ClassByMembersLargeStructTestsColumnarStrict : ClassByMembersLargeStructTestsBase
     {
         public ClassByMembersLargeStructTestsColumnarStrict() : base(true, true) { }
+    }
+
+    // A struct of one int laid out at 48 KB.
+    [StructLayout(LayoutKind.Sequential, Size = 48 << 10)]
+    public struct ClassByMembersPad48K
+    {
+        public int A;
+    }
+
+    // A struct of one int laid out at 64 KB.
+    [StructLayout(LayoutKind.Sequential, Size = 64 << 10)]
+    public struct ClassByMembersPad64K
+    {
+        public int A;
+    }
+
+    // A struct of one int laid out at 1 MB.
+    [StructLayout(LayoutKind.Sequential, Size = 1 << 20)]
+    public struct ClassByMembersPad1M
+    {
+        public int A;
+    }
+
+    // A struct of 100 ints laid out at 64 KB.
+    [StructLayout(LayoutKind.Sequential, Size = 64 << 10)]
+    public struct ClassByMembersPad100x64K
+    {
+        public int A0;
+        public int A1;
+        public int A2;
+        public int A3;
+        public int A4;
+        public int A5;
+        public int A6;
+        public int A7;
+        public int A8;
+        public int A9;
+        public int A10;
+        public int A11;
+        public int A12;
+        public int A13;
+        public int A14;
+        public int A15;
+        public int A16;
+        public int A17;
+        public int A18;
+        public int A19;
+        public int A20;
+        public int A21;
+        public int A22;
+        public int A23;
+        public int A24;
+        public int A25;
+        public int A26;
+        public int A27;
+        public int A28;
+        public int A29;
+        public int A30;
+        public int A31;
+        public int A32;
+        public int A33;
+        public int A34;
+        public int A35;
+        public int A36;
+        public int A37;
+        public int A38;
+        public int A39;
+        public int A40;
+        public int A41;
+        public int A42;
+        public int A43;
+        public int A44;
+        public int A45;
+        public int A46;
+        public int A47;
+        public int A48;
+        public int A49;
+        public int A50;
+        public int A51;
+        public int A52;
+        public int A53;
+        public int A54;
+        public int A55;
+        public int A56;
+        public int A57;
+        public int A58;
+        public int A59;
+        public int A60;
+        public int A61;
+        public int A62;
+        public int A63;
+        public int A64;
+        public int A65;
+        public int A66;
+        public int A67;
+        public int A68;
+        public int A69;
+        public int A70;
+        public int A71;
+        public int A72;
+        public int A73;
+        public int A74;
+        public int A75;
+        public int A76;
+        public int A77;
+        public int A78;
+        public int A79;
+        public int A80;
+        public int A81;
+        public int A82;
+        public int A83;
+        public int A84;
+        public int A85;
+        public int A86;
+        public int A87;
+        public int A88;
+        public int A89;
+        public int A90;
+        public int A91;
+        public int A92;
+        public int A93;
+        public int A94;
+        public int A95;
+        public int A96;
+        public int A97;
+        public int A98;
+        public int A99;
+    }
+
+    // A struct of 100 ints laid out at 128 KB.
+    [StructLayout(LayoutKind.Sequential, Size = 128 << 10)]
+    public struct ClassByMembersPad100x128K
+    {
+        public int A0;
+        public int A1;
+        public int A2;
+        public int A3;
+        public int A4;
+        public int A5;
+        public int A6;
+        public int A7;
+        public int A8;
+        public int A9;
+        public int A10;
+        public int A11;
+        public int A12;
+        public int A13;
+        public int A14;
+        public int A15;
+        public int A16;
+        public int A17;
+        public int A18;
+        public int A19;
+        public int A20;
+        public int A21;
+        public int A22;
+        public int A23;
+        public int A24;
+        public int A25;
+        public int A26;
+        public int A27;
+        public int A28;
+        public int A29;
+        public int A30;
+        public int A31;
+        public int A32;
+        public int A33;
+        public int A34;
+        public int A35;
+        public int A36;
+        public int A37;
+        public int A38;
+        public int A39;
+        public int A40;
+        public int A41;
+        public int A42;
+        public int A43;
+        public int A44;
+        public int A45;
+        public int A46;
+        public int A47;
+        public int A48;
+        public int A49;
+        public int A50;
+        public int A51;
+        public int A52;
+        public int A53;
+        public int A54;
+        public int A55;
+        public int A56;
+        public int A57;
+        public int A58;
+        public int A59;
+        public int A60;
+        public int A61;
+        public int A62;
+        public int A63;
+        public int A64;
+        public int A65;
+        public int A66;
+        public int A67;
+        public int A68;
+        public int A69;
+        public int A70;
+        public int A71;
+        public int A72;
+        public int A73;
+        public int A74;
+        public int A75;
+        public int A76;
+        public int A77;
+        public int A78;
+        public int A79;
+        public int A80;
+        public int A81;
+        public int A82;
+        public int A83;
+        public int A84;
+        public int A85;
+        public int A86;
+        public int A87;
+        public int A88;
+        public int A89;
+        public int A90;
+        public int A91;
+        public int A92;
+        public int A93;
+        public int A94;
+        public int A95;
+        public int A96;
+        public int A97;
+        public int A98;
+        public int A99;
+    }
+
+    public sealed class ClassByMembersPadHolder<TS>
+        where TS : struct
+    {
+        public TS S;
+        public int X;
+    }
+
+    // A struct member of any size keeps #254's answer: a class holding one compares by its members, and an anonymous
+    // type holding one of 64 KB or more still runs. A comparer that calls MemberEquality for such a struct passes it by
+    // reference, never by value. Every key's struct is all zero, so the keys are equal within each parity; the tests
+    // whose names end in ByItsMember vary a member of the struct instead.
+    public abstract class ClassByMembersLargeMemberTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
+    {
+        internal ClassByMembersLargeMemberTestsBase(bool columnar, bool strict)
+            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict)) { }
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassHoldingStruct48K() => Check(() => StructKeyHelpers.Groups(e => new ClassByMembersPadHolder<ClassByMembersPad48K> { X = e.V % 2 }));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassHoldingStruct64K() => Check(() => StructKeyHelpers.Groups(e => new ClassByMembersPadHolder<ClassByMembersPad64K> { X = e.V % 2 }));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassHoldingStruct1M() => Check(() => StructKeyHelpers.Groups(e => new ClassByMembersPadHolder<ClassByMembersPad1M> { X = e.V % 2 }));
+
+        // An anonymous type's members are properties, and generated code cannot name it, so PropertyEquality does not
+        // apply: its comparer calls MemberEquality for the struct, passing a copy read through the property. Columnar
+        // mode cannot ungroup an anonymous key, so Ungroup runs in row mode, in strict columnar mode too. Under #254, which copied the struct for each of its
+        // fields compared, they needed a stack of several MB; they keep the 64 MB stack.
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByAnonymousTypeHoldingStruct100x64K()
+            => Check(() => StructKeyHelpers.Groups(e => new { S = default(ClassByMembersPad100x64K), X = e.V % 2 }), ungroupFallback: true, stack: 64 << 20);
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByAnonymousTypeHoldingStruct100x128K()
+            => Check(() => StructKeyHelpers.Groups(e => new { S = default(ClassByMembersPad100x128K), X = e.V % 2 }), ungroupFallback: true, stack: 64 << 20);
+
+        private static void Check(Func<string> query, bool ungroupFallback = false, int stack = 0)
+        {
+            string rows = null;
+            List<RowModeReport> reports = null;
+            Exception error = null;
+            void Run()
+            {
+                try
+                {
+                    reports = StructKeyHelpers.Fallbacks(() => rows = query());
+                }
+                catch (Exception e)
+                {
+                    error = e;
+                }
+            }
+
+            if (stack > 0)
+            {
+                var thread = new Thread(Run, stack);
+                thread.Start();
+                thread.Join();
+            }
+            else
+            {
+                Run();
+            }
+
+            Assert.IsNull(error, error?.ToString());
+            Assert.AreEqual(StructKeyHelpers.ByParity(), rows);
+            var fallbacks = string.Join("; ", reports.Select(r => r.Operator.GetType().Name + " " + r.Reason));
+            if (ungroupFallback)
+            {
+                Assert.IsTrue(reports.All(r => r.Operator.GetType().Name.StartsWith("UngroupStreamable", StringComparison.Ordinal)), fallbacks);
+            }
+            else
+            {
+                Assert.AreEqual(0, reports.Count, fallbacks);
+            }
+        }
+    }
+
+    [TestClass]
+    public class ClassByMembersLargeMemberTestsRow : ClassByMembersLargeMemberTestsBase
+    {
+        public ClassByMembersLargeMemberTestsRow() : base(false, false) { }
+    }
+
+    [TestClass]
+    public class ClassByMembersLargeMemberTestsColumnar : ClassByMembersLargeMemberTestsBase
+    {
+        public ClassByMembersLargeMemberTestsColumnar() : base(true, false) { }
+    }
+
+    [TestClass]
+    public class ClassByMembersLargeMemberTestsColumnarStrict : ClassByMembersLargeMemberTestsBase
+    {
+        public ClassByMembersLargeMemberTestsColumnarStrict() : base(true, true) { }
+    }
+
+    // A struct of 100 ints laid out at 1 MB.
+    [StructLayout(LayoutKind.Sequential, Size = 1 << 20)]
+    public struct ClassByMembersPad100x1M
+    {
+        public int A0;
+        public int A1;
+        public int A2;
+        public int A3;
+        public int A4;
+        public int A5;
+        public int A6;
+        public int A7;
+        public int A8;
+        public int A9;
+        public int A10;
+        public int A11;
+        public int A12;
+        public int A13;
+        public int A14;
+        public int A15;
+        public int A16;
+        public int A17;
+        public int A18;
+        public int A19;
+        public int A20;
+        public int A21;
+        public int A22;
+        public int A23;
+        public int A24;
+        public int A25;
+        public int A26;
+        public int A27;
+        public int A28;
+        public int A29;
+        public int A30;
+        public int A31;
+        public int A32;
+        public int A33;
+        public int A34;
+        public int A35;
+        public int A36;
+        public int A37;
+        public int A38;
+        public int A39;
+        public int A40;
+        public int A41;
+        public int A42;
+        public int A43;
+        public int A44;
+        public int A45;
+        public int A46;
+        public int A47;
+        public int A48;
+        public int A49;
+        public int A50;
+        public int A51;
+        public int A52;
+        public int A53;
+        public int A54;
+        public int A55;
+        public int A56;
+        public int A57;
+        public int A58;
+        public int A59;
+        public int A60;
+        public int A61;
+        public int A62;
+        public int A63;
+        public int A64;
+        public int A65;
+        public int A66;
+        public int A67;
+        public int A68;
+        public int A69;
+        public int A70;
+        public int A71;
+        public int A72;
+        public int A73;
+        public int A74;
+        public int A75;
+        public int A76;
+        public int A77;
+        public int A78;
+        public int A79;
+        public int A80;
+        public int A81;
+        public int A82;
+        public int A83;
+        public int A84;
+        public int A85;
+        public int A86;
+        public int A87;
+        public int A88;
+        public int A89;
+        public int A90;
+        public int A91;
+        public int A92;
+        public int A93;
+        public int A94;
+        public int A95;
+        public int A96;
+        public int A97;
+        public int A98;
+        public int A99;
+    }
+
+    // A large struct held as a virtual auto-property: a subclass may override the getter, so it is read through the
+    // getter, and each read copies the struct.
+    public class ClassByMembersPadVirtualPropertyHolder<TS>
+        where TS : struct
+    {
+        public virtual TS S { get; set; }
+
+        public int X { get; set; }
+    }
+
+    // One property of each kind PropertyEquality meets, for which it reads in place and which through the getter.
+    public class ClassByMembersReadKinds
+    {
+        private ClassByMembersPad1025 written;
+
+        public ClassByMembersPad1025 Auto { get; set; }
+
+        public ClassByMembersPad1025 InitOnly { get; init; }
+
+        public ClassByMembersPad1025 Written
+        {
+            get => this.written;
+            set => this.written = value;
+        }
+
+        public virtual ClassByMembersPad1025 Virtual { get; set; }
+
+        public ClassByMembersPad1025 FieldKeyword
+        {
+            get => field;
+            set => field = value;
+        }
+    }
+
+    public sealed class ClassByMembersReadKindsSealedAuto : ClassByMembersReadKinds
+    {
+        public sealed override ClassByMembersPad1025 Virtual { get; set; }
+    }
+
+    // A virtual auto-property and an override whose getter ignores what the setter stored: comparing two of them must
+    // call the override, not read the base class's backing field.
+    public class ClassByMembersVirtualPad
+    {
+        public virtual ClassByMembersPad1025 S { get; set; }
+
+        public int X { get; set; }
+    }
+
+    public sealed class ClassByMembersVirtualPadConstant : ClassByMembersVirtualPad
+    {
+        public override ClassByMembersPad1025 S
+        {
+            get => default;
+            set => base.S = value;
+        }
+    }
+
+    // A member type whose own comparer writes its argument: each comparison or hash adds one to A.
+    public struct ClassByMembersWritingMember : IEqualityComparerExpression<ClassByMembersWritingMember>
+    {
+        public int A;
+
+        public int Take() => this.A++;
+
+        public Expression<Func<ClassByMembersWritingMember, ClassByMembersWritingMember, bool>> GetEqualsExpr() => (a, b) => a.Take() == b.Take();
+
+        public Expression<Func<ClassByMembersWritingMember, int>> GetGetHashCodeExpr() => x => x.Take();
+    }
+
+    // Under 1,024 bytes, but past the call thresholds, so a comparer holding it calls MemberEquality.
+    public struct ClassByMembersWideWritingMember
+    {
+        public ClassByMembersWritingMember M;
+        public int A0;
+        public int A1;
+        public int A2;
+        public int A3;
+        public int A4;
+        public int A5;
+        public int A6;
+        public int A7;
+        public int A8;
+        public int A9;
+        public int A10;
+        public int A11;
+        public int A12;
+        public int A13;
+        public int A14;
+        public int A15;
+        public int A16;
+        public int A17;
+        public int A18;
+        public int A19;
+        public int A20;
+        public int A21;
+        public int A22;
+        public int A23;
+        public int A24;
+        public int A25;
+        public int A26;
+        public int A27;
+        public int A28;
+        public int A29;
+        public int A30;
+        public int A31;
+        public int A32;
+        public int A33;
+        public int A34;
+        public int A35;
+        public int A36;
+        public int A37;
+        public int A38;
+        public int A39;
+        public int A40;
+        public int A41;
+        public int A42;
+        public int A43;
+        public int A44;
+        public int A45;
+        public int A46;
+        public int A47;
+        public int A48;
+        public int A49;
+        public int A50;
+        public int A51;
+        public int A52;
+        public int A53;
+        public int A54;
+        public int A55;
+        public int A56;
+        public int A57;
+        public int A58;
+        public int A59;
+        public int A60;
+        public int A61;
+        public int A62;
+        public int A63;
+        public int A64;
+    }
+
+    // A class holding, as an auto-property, a class whose struct goes to PropertyEquality.
+    public sealed class ClassByMembersOuterHolder
+    {
+        public ClassByMembersPadPropertyHolder<ClassByMembersPad1025> Inner { get; set; }
+
+        public int Y { get; set; }
+    }
+
+    public sealed class ClassByMembersPadPropertyHolder<TS>
+        where TS : struct
+    {
+        public TS S { get; set; }
+
+        public int X { get; set; }
+    }
+
+    // A large struct held by a class, as an auto-property and as a field. Each read of the property copies the struct
+    // into the frame that reads it, and columnar code compares the key in many places in one method: a struct of more
+    // than 1,024 bytes read through a property is compared in a function of its own (PropertyEquality). A struct of
+    // 100 ints also makes the class's comparison hold more than 64 member comparisons, so the struct's own comparison is
+    // called (MemberEquality). The keys still compare by their members.
+    public abstract class ClassByMembersPropertyMemberTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
+    {
+        internal ClassByMembersPropertyMemberTestsBase(bool columnar, bool strict)
+            : base(new ConfigModifier().ForceRowBasedExecution(!columnar).DontFallBackToRowBasedExecution(strict)) { }
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassHoldingStruct100x64KAsProperty()
+            => Check(() => StructKeyHelpers.Groups(e => new ClassByMembersPadPropertyHolder<ClassByMembersPad100x64K> { X = e.V % 2 }));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassHoldingStruct100x1MAsProperty()
+            => Check(() => StructKeyHelpers.Groups(e => new ClassByMembersPadPropertyHolder<ClassByMembersPad100x1M> { X = e.V % 2 }));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassHoldingStruct1MAsProperty()
+            => Check(() => StructKeyHelpers.Groups(e => new ClassByMembersPadPropertyHolder<ClassByMembersPad1M> { X = e.V % 2 }));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassHoldingStruct100x64KAsField()
+            => Check(() => StructKeyHelpers.Groups(e => new ClassByMembersPadHolder<ClassByMembersPad100x64K> { X = e.V % 2 }));
+
+        // X is the same for every key and a member of the struct varies, so the keys group by parity only if the comparer
+        // reads the struct: through PropertyEquality alone (1,025 bytes), through PropertyEquality and MemberEquality
+        // (100 ints at 64 KB, its last field), and through MemberEquality from a field.
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassHoldingStruct1025ByItsMemberAsProperty()
+            => Check(() => StructKeyHelpers.Groups(e => new ClassByMembersPadPropertyHolder<ClassByMembersPad1025> { S = new ClassByMembersPad1025 { A = e.V % 2 } }));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassHoldingStruct100x64KByItsMemberAsProperty()
+            => Check(() => StructKeyHelpers.Groups(e => new ClassByMembersPadPropertyHolder<ClassByMembersPad100x64K> { S = new ClassByMembersPad100x64K { A99 = e.V % 2 } }));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassHoldingStruct100x64KByItsMemberAsField()
+            => Check(() => StructKeyHelpers.Groups(e => new ClassByMembersPadHolder<ClassByMembersPad100x64K> { S = new ClassByMembersPad100x64K { A99 = e.V % 2 } }));
+
+        // The same through each route, for a struct that is its own comparer and whose expressions hold lambdas.
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassHoldingClosureStructByItsMemberAsProperty()
+            => Check(() => StructKeyHelpers.Groups(e => new ClassByMembersPadPropertyHolder<ClassByMembersClosurePad1025> { S = new ClassByMembersClosurePad1025 { A = e.V % 2 } }));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassHoldingClosureStructByItsMemberThroughACall()
+            => Check(() => StructKeyHelpers.Groups(e => new ClassByMembersPadHolder<ClassByMembersClosureWide> { S = new ClassByMembersClosureWide { C = new ClassByMembersClosurePad1025 { A = e.V % 2 } } }));
+
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassHoldingStruct100x1MAsField()
+            => Check(() => StructKeyHelpers.Groups(e => new ClassByMembersPadHolder<ClassByMembersPad100x1M> { X = e.V % 2 }));
+
+        // A virtual auto-property is read through its getter, which copies the struct for each read: one comparison
+        // holds two copies. Run on an explicit 8 MiB thread, which master's columnar code overflows.
+        [TestMethod, TestCategory("Gated")]
+        public void GroupByClassHoldingStruct1MAsVirtualProperty()
+            => Check(() => StructKeyHelpers.Groups(e => new ClassByMembersPadVirtualPropertyHolder<ClassByMembersPad1M> { X = e.V % 2 }), 8 << 20);
+
+        private static void Check(Func<string> query, int stack = 0)
+        {
+            string rows = null;
+            List<RowModeReport> reports = null;
+            Exception error = null;
+            void Run()
+            {
+                try
+                {
+                    reports = StructKeyHelpers.Fallbacks(() => rows = query());
+                }
+                catch (Exception e)
+                {
+                    error = e;
+                }
+            }
+
+            if (stack > 0)
+            {
+                var thread = new Thread(Run, stack);
+                thread.Start();
+                thread.Join();
+            }
+            else
+            {
+                Run();
+            }
+
+            Assert.IsNull(error, error?.ToString());
+            Assert.AreEqual(StructKeyHelpers.ByParity(), rows);
+            Assert.AreEqual(0, reports.Count, string.Join("; ", reports.Select(r => r.Operator.GetType().Name + " " + r.Reason)));
+        }
+    }
+
+    [TestClass]
+    public class ClassByMembersPropertyMemberTestsRow : ClassByMembersPropertyMemberTestsBase
+    {
+        public ClassByMembersPropertyMemberTestsRow() : base(false, false) { }
+    }
+
+    [TestClass]
+    public class ClassByMembersPropertyMemberTestsColumnar : ClassByMembersPropertyMemberTestsBase
+    {
+        public ClassByMembersPropertyMemberTestsColumnar() : base(true, false) { }
+    }
+
+    [TestClass]
+    public class ClassByMembersPropertyMemberTestsColumnarStrict : ClassByMembersPropertyMemberTestsBase
+    {
+        public ClassByMembersPropertyMemberTestsColumnarStrict() : base(true, true) { }
+    }
+
+    // One int laid out at the size above which a struct read through a property is compared in a function of its own,
+    // and one byte more.
+    [StructLayout(LayoutKind.Sequential, Size = 1024)]
+    public struct ClassByMembersPad1024
+    {
+        public int A;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Size = 1025)]
+    public struct ClassByMembersPad1025
+    {
+        public int A;
+    }
+
+    // A struct of 1,025 bytes that is its own comparer, whose expressions hold lambdas that use their arguments. (Generated
+    // columnar code holds such a lambda as written, so its parameter is not named like a local of the generated code,
+    // such as i.)
+    [StructLayout(LayoutKind.Sequential, Size = 1025)]
+    public struct ClassByMembersClosurePad1025 : IEqualityComparerExpression<ClassByMembersClosurePad1025>
+    {
+        public int A;
+
+        public Expression<Func<ClassByMembersClosurePad1025, ClassByMembersClosurePad1025, bool>> GetEqualsExpr()
+            => (x, y) => new[] { x.A }.Any(elem => elem == y.A);
+
+        public Expression<Func<ClassByMembersClosurePad1025, int>> GetGetHashCodeExpr()
+            => o => new[] { 1 }.Select(elem => elem + o.A).First();
+    }
+
+    // A struct whose comparison holds more than 64 member comparisons and whose expressions pass the node budget, so that
+    // a comparer holding it calls MemberEquality<ClassByMembersClosureWide>, whose body then holds C's lambdas.
+    public struct ClassByMembersClosureWide
+    {
+        public ClassByMembersClosurePad1025 C;
+        public int A0;
+        public int A1;
+        public int A2;
+        public int A3;
+        public int A4;
+        public int A5;
+        public int A6;
+        public int A7;
+        public int A8;
+        public int A9;
+        public int A10;
+        public int A11;
+        public int A12;
+        public int A13;
+        public int A14;
+        public int A15;
+        public int A16;
+        public int A17;
+        public int A18;
+        public int A19;
+        public int A20;
+        public int A21;
+        public int A22;
+        public int A23;
+        public int A24;
+        public int A25;
+        public int A26;
+        public int A27;
+        public int A28;
+        public int A29;
+        public int A30;
+        public int A31;
+        public int A32;
+        public int A33;
+        public int A34;
+        public int A35;
+        public int A36;
+        public int A37;
+        public int A38;
+        public int A39;
+        public int A40;
+        public int A41;
+        public int A42;
+        public int A43;
+        public int A44;
+        public int A45;
+        public int A46;
+        public int A47;
+        public int A48;
+        public int A49;
+        public int A50;
+        public int A51;
+        public int A52;
+        public int A53;
+        public int A54;
+        public int A55;
+        public int A56;
+        public int A57;
+        public int A58;
+        public int A59;
+        public int A60;
+        public int A61;
+        public int A62;
+        public int A63;
+    }
+
+    // Which members a default comparer reads in a function of its own (PropertyEquality): a struct of more than 1,024
+    // bytes read through a property, unless generated code cannot name the type that holds it.
+    [TestClass]
+    public class ClassByMembersPropertyRouteTests
+    {
+        [TestMethod, TestCategory("Gated")]
+        public void LargeStructPropertyIsComparedInItsOwnFunction()
+            => Assert.AreEqual("1 1", Routed<ClassByMembersPadPropertyHolder<ClassByMembersPad1M>>());
+
+        [TestMethod, TestCategory("Gated")]
+        public void StructOfTheBoundSizeIsInlined()
+            => Assert.AreEqual("0 0", Routed<ClassByMembersPadPropertyHolder<ClassByMembersPad1024>>());
+
+        [TestMethod, TestCategory("Gated")]
+        public void StructOneByteOverTheBoundIsComparedInItsOwnFunction()
+            => Assert.AreEqual("1 1", Routed<ClassByMembersPadPropertyHolder<ClassByMembersPad1025>>());
+
+        [TestMethod, TestCategory("Gated")]
+        public void LargeStructFieldIsInlined()
+            => Assert.AreEqual("0 0", Routed<ClassByMembersPadHolder<ClassByMembersPad1M>>());
+
+        [TestMethod, TestCategory("Gated")]
+        public void LargeStructPropertyOfAnAnonymousTypeIsInlined()
+            => Assert.AreEqual("0 0", RoutedOf(() => new { S = default(ClassByMembersPad1M), X = 0 }));
+
+        // The two routes hash the struct's members: holders whose structs differ in one member hash differently, and
+        // member-equal copies hash alike. Through PropertyEquality (1,025 bytes), then MemberEquality (100 ints, the
+        // last field, held as a field).
+        [TestMethod, TestCategory("Gated")]
+        public void PropertyRouteHashesTheStructsMembers()
+            => AssertHashesMember(a => new ClassByMembersPadPropertyHolder<ClassByMembersPad1025> { S = new ClassByMembersPad1025 { A = a } });
+
+        [TestMethod, TestCategory("Gated")]
+        public void CalledMemberHashesTheStructsMembers()
+            => AssertHashesMember(a => new ClassByMembersPadHolder<ClassByMembersPad100x64K> { S = new ClassByMembersPad100x64K { A99 = a } });
+
+        // MemberEquality takes its arguments by reference. A property is passed as a value, so a comparer that writes its
+        // argument never writes the property back (generated C# never does); a field is passed by reference and written.
+        [TestMethod, TestCategory("Gated")]
+        public void CalledMemberNeverWritesBackAProperty()
+        {
+            var called = typeof(Microsoft.StreamProcessing.Internal.MemberEquality<ClassByMembersWideWritingMember>);
+            var byProperty = EqualityComparerExpression<ClassByMembersPadPropertyHolder<ClassByMembersWideWritingMember>>.Default;
+            Assert.AreEqual("1 1", Calls.In(byProperty.GetEqualsExpr(), called) + " " + Calls.In(byProperty.GetGetHashCodeExpr(), called));
+            var p = new ClassByMembersPadPropertyHolder<ClassByMembersWideWritingMember>();
+            var hash = byProperty.GetGetHashCodeExpr().Compile();
+            Assert.AreEqual(hash(p), hash(p), "hashing wrote the property back");
+            var q = new ClassByMembersPadPropertyHolder<ClassByMembersWideWritingMember>();
+            Assert.IsTrue(byProperty.GetEqualsExpr().Compile()(p, q));
+            Assert.AreEqual("0 0", p.S.M.A + " " + q.S.M.A, "comparing wrote a property back");
+
+            var byField = EqualityComparerExpression<ClassByMembersPadHolder<ClassByMembersWideWritingMember>>.Default;
+            Assert.AreEqual(1, Calls.In(byField.GetGetHashCodeExpr(), called));
+            var f = new ClassByMembersPadHolder<ClassByMembersWideWritingMember>();
+            var fieldHash = byField.GetGetHashCodeExpr().Compile();
+            fieldHash(f);
+            fieldHash(f);
+            Assert.AreEqual(2, f.S.M.A);
+        }
+
+        // PropertyEquality takes its holder by reference too. A holder read from a property of an outer class is passed
+        // as a value, so compiled code never assigns it back. The holder is a class, so that assignment would store the
+        // reference just read; what a test can see is the arguments' form.
+        [TestMethod, TestCategory("Gated")]
+        public void PropertyRouteNeverWritesBackAnOuterProperty()
+        {
+            Assert.AreEqual("1 1", Routed<ClassByMembersOuterHolder>());
+            var comparer = EqualityComparerExpression<ClassByMembersOuterHolder>.Default;
+            Assert.AreEqual(string.Empty, HolderPropertyArguments.In(comparer.GetEqualsExpr()) + HolderPropertyArguments.In(comparer.GetGetHashCodeExpr()));
+            ClassByMembersOuterHolder Make(int a) => new ClassByMembersOuterHolder { Inner = new ClassByMembersPadPropertyHolder<ClassByMembersPad1025> { S = new ClassByMembersPad1025 { A = a } } };
+            var equals = comparer.GetEqualsExpr().Compile();
+            var hash = comparer.GetGetHashCodeExpr().Compile();
+            Assert.IsTrue(equals(Make(1), Make(1)));
+            Assert.IsFalse(equals(Make(1), Make(2)));
+            Assert.AreEqual(hash(Make(1)), hash(Make(1)));
+        }
+
+        // A member type that is its own comparer may hold lambdas that use their arguments; a compiled lambda cannot use a
+        // reference parameter that way. Both routes still compare and hash the struct's member.
+        [TestMethod, TestCategory("Gated")]
+        public void PropertyRouteComparesAStructWhoseComparerHoldsLambdas()
+        {
+            Assert.AreEqual("1 1", Routed<ClassByMembersPadPropertyHolder<ClassByMembersClosurePad1025>>());
+            AssertComparesMember(a => new ClassByMembersPadPropertyHolder<ClassByMembersClosurePad1025> { S = new ClassByMembersClosurePad1025 { A = a } });
+        }
+
+        [TestMethod, TestCategory("Gated")]
+        public void CalledMemberComparesAStructWhoseComparerHoldsLambdas()
+        {
+            Assert.AreEqual(1, Calls.In(EqualityComparerExpression<ClassByMembersPadHolder<ClassByMembersClosureWide>>.Default.GetEqualsExpr(), typeof(Microsoft.StreamProcessing.Internal.MemberEquality<ClassByMembersClosureWide>)));
+            AssertComparesMember(a => new ClassByMembersPadHolder<ClassByMembersClosureWide> { S = new ClassByMembersClosureWide { C = new ClassByMembersClosurePad1025 { A = a } } });
+        }
+
+        // Auto-properties (and init-only ones, and a sealed override) are read in place; a written getter, a virtual one
+        // and a getter that uses the field keyword are read through the getter.
+        [TestMethod, TestCategory("Gated")]
+        public void AutoPropertiesAreReadInPlaceOthersThroughTheirGetter()
+        {
+            static string Kind(Type t, string name)
+            {
+                var x = Expression.Parameter(t.MakeByRefType(), "x");
+                return EqualityComparerExpressionCache.ReadInPlace(x, t.GetProperty(name)) is MemberExpression m && m.Member is FieldInfo ? "field" : "getter";
+            }
+
+            Assert.AreEqual("field field getter getter getter", string.Join(" ", new[] { "Auto", "InitOnly", "Written", "Virtual", "FieldKeyword" }.Select(n => Kind(typeof(ClassByMembersReadKinds), n))));
+            Assert.AreEqual("field", Kind(typeof(ClassByMembersReadKindsSealedAuto), "Virtual"));
+        }
+
+        // The base class's comparer, given two instances of a subclass that overrides the property: it must call the
+        // override (which returns the same value for both), not read the base class's backing field (which differs).
+        [TestMethod, TestCategory("Gated")]
+        public void OverriddenPropertyIsReadThroughTheOverride()
+        {
+            Assert.AreEqual("1 1", Routed<ClassByMembersVirtualPad>());
+            var eq = EqualityComparerExpression<ClassByMembersVirtualPad>.Default.GetEqualsExpr().Compile();
+            ClassByMembersVirtualPad a = new ClassByMembersVirtualPadConstant { S = new ClassByMembersPad1025 { A = 1 } };
+            ClassByMembersVirtualPad b = new ClassByMembersVirtualPadConstant { S = new ClassByMembersPad1025 { A = 2 } };
+            Assert.IsTrue(eq(a, b), "the override returns the same value for both");
+        }
+
+        private static void AssertComparesMember<T>(Func<int, T> make)
+        {
+            var equals = EqualityComparerExpression<T>.Default.GetEqualsExpr().Compile();
+            Assert.IsTrue(equals(make(1), make(1)), "member-equal copies are equal");
+            Assert.IsFalse(equals(make(1), make(2)), "a struct member makes them differ");
+            AssertHashesMember(make);
+        }
+
+        private static void AssertHashesMember<T>(Func<int, T> make)
+        {
+            var hash = EqualityComparerExpression<T>.Default.GetGetHashCodeExpr().Compile();
+            Assert.AreEqual(hash(make(1)), hash(make(1)), "member-equal copies hash alike");
+            Assert.AreNotEqual(hash(make(1)), hash(make(2)), "a struct member changes the hash");
+        }
+
+        // The function is never called: it only names the type.
+        private static string RoutedOf<T>(Func<T> unused) => Routed<T>();
+
+        // The calls to PropertyEquality in T's default equality, then in its hash.
+        private static string Routed<T>()
+        {
+            var comparer = EqualityComparerExpression<T>.Default;
+            return Calls.In(comparer.GetEqualsExpr()) + " " + Calls.In(comparer.GetGetHashCodeExpr());
+        }
+
+        // The arguments of PropertyEquality calls, other than the function number, that are property reads.
+        private sealed class HolderPropertyArguments : ExpressionVisitor
+        {
+            private readonly List<string> found = new List<string>();
+
+            public static string In(Expression e)
+            {
+                var v = new HolderPropertyArguments();
+                v.Visit(e);
+                return string.Join(" ", v.found);
+            }
+
+            protected override Expression VisitMethodCall(MethodCallExpression node)
+            {
+                if (node.Method.DeclaringType.IsGenericType && node.Method.DeclaringType.GetGenericTypeDefinition() == typeof(Microsoft.StreamProcessing.Internal.PropertyEquality<>))
+                {
+                    this.found.AddRange(node.Arguments.OfType<MemberExpression>().Where(a => a.Member is PropertyInfo).Select(a => node.Method.Name + ":" + a.Member.Name));
+                }
+
+                return base.VisitMethodCall(node);
+            }
+        }
+
+        // The calls to a helper in an expression: PropertyEquality unless named; a generic definition counts each of its types.
+        private sealed class Calls : ExpressionVisitor
+        {
+            private readonly Type helper;
+            private int count;
+
+            private Calls(Type helper) => this.helper = helper;
+
+            public static int In(Expression e, Type helper = null)
+            {
+                var v = new Calls(helper ?? typeof(Microsoft.StreamProcessing.Internal.PropertyEquality<>));
+                v.Visit(e);
+                return v.count;
+            }
+
+            protected override Expression VisitMethodCall(MethodCallExpression node)
+            {
+                var t = node.Method.DeclaringType;
+                if (t == this.helper || (t.IsGenericType && t.GetGenericTypeDefinition() == this.helper)) this.count++;
+                return base.VisitMethodCall(node);
+            }
+        }
+    }
+
+    // A struct of 65 int fields: its comparison holds more than 64 member comparisons, so a comparer that holds it calls
+    // MemberEquality instead of copying the comparison. TTag only makes a new type for each test.
+    public struct ClassByMembersFirstUseInner<TTag>
+    {
+        public int A0;
+        public int A1;
+        public int A2;
+        public int A3;
+        public int A4;
+        public int A5;
+        public int A6;
+        public int A7;
+        public int A8;
+        public int A9;
+        public int A10;
+        public int A11;
+        public int A12;
+        public int A13;
+        public int A14;
+        public int A15;
+        public int A16;
+        public int A17;
+        public int A18;
+        public int A19;
+        public int A20;
+        public int A21;
+        public int A22;
+        public int A23;
+        public int A24;
+        public int A25;
+        public int A26;
+        public int A27;
+        public int A28;
+        public int A29;
+        public int A30;
+        public int A31;
+        public int A32;
+        public int A33;
+        public int A34;
+        public int A35;
+        public int A36;
+        public int A37;
+        public int A38;
+        public int A39;
+        public int A40;
+        public int A41;
+        public int A42;
+        public int A43;
+        public int A44;
+        public int A45;
+        public int A46;
+        public int A47;
+        public int A48;
+        public int A49;
+        public int A50;
+        public int A51;
+        public int A52;
+        public int A53;
+        public int A54;
+        public int A55;
+        public int A56;
+        public int A57;
+        public int A58;
+        public int A59;
+        public int A60;
+        public int A61;
+        public int A62;
+        public int A63;
+        public int A64;
+    }
+
+    public sealed class ClassByMembersFirstUseOuter<TTag>
+    {
+        public ClassByMembersFirstUseInner<TTag> A;
+        public int X;
+    }
+
+    // The first use of a type's comparer from two sides at once: one thread builds and uses the outer class's default
+    // comparer, which calls MemberEquality for its struct member; the other makes the first call to that MemberEquality,
+    // whose initializer builds the struct's comparer under the struct's own lock. Both must finish, with the right
+    // answers. Each test uses new types, so each sees a first use.
+    [TestClass]
+    public class ClassByMembersFirstUseTests
+    {
+        [TestMethod, TestCategory("Gated")]
+        public void FirstUseFromBothSidesInt() => FirstUseFromBothSides<int>();
+
+        [TestMethod, TestCategory("Gated")]
+        public void FirstUseFromBothSidesLong() => FirstUseFromBothSides<long>();
+
+        [TestMethod, TestCategory("Gated")]
+        public void FirstUseFromBothSidesShort() => FirstUseFromBothSides<short>();
+
+        [TestMethod, TestCategory("Gated")]
+        public void FirstUseFromBothSidesByte() => FirstUseFromBothSides<byte>();
+
+        [TestMethod, TestCategory("Gated")]
+        public void FirstUseFromBothSidesSbyte() => FirstUseFromBothSides<sbyte>();
+
+        [TestMethod, TestCategory("Gated")]
+        public void FirstUseFromBothSidesUint() => FirstUseFromBothSides<uint>();
+
+        [TestMethod, TestCategory("Gated")]
+        public void FirstUseFromBothSidesUlong() => FirstUseFromBothSides<ulong>();
+
+        [TestMethod, TestCategory("Gated")]
+        public void FirstUseFromBothSidesUshort() => FirstUseFromBothSides<ushort>();
+
+        [TestMethod, TestCategory("Gated")]
+        public void FirstUseFromBothSidesChar() => FirstUseFromBothSides<char>();
+
+        [TestMethod, TestCategory("Gated")]
+        public void FirstUseFromBothSidesBool() => FirstUseFromBothSides<bool>();
+
+        [TestMethod, TestCategory("Gated")]
+        public void FirstUseFromBothSidesFloat() => FirstUseFromBothSides<float>();
+
+        [TestMethod, TestCategory("Gated")]
+        public void FirstUseFromBothSidesDouble() => FirstUseFromBothSides<double>();
+
+        [TestMethod, TestCategory("Gated")]
+        public void FirstUseFromBothSidesDecimal() => FirstUseFromBothSides<decimal>();
+
+        [TestMethod, TestCategory("Gated")]
+        public void FirstUseFromBothSidesString() => FirstUseFromBothSides<string>();
+
+        [TestMethod, TestCategory("Gated")]
+        public void FirstUseFromBothSidesObject() => FirstUseFromBothSides<object>();
+
+        [TestMethod, TestCategory("Gated")]
+        public void FirstUseFromBothSidesGuid() => FirstUseFromBothSides<Guid>();
+
+        private static void FirstUseFromBothSides<TTag>()
+        {
+            var start = new Barrier(2);
+            Exception outerError = null, helperError = null;
+            bool? outerAnswer = null, helperAnswer = null, outerCalls = null;
+            var outer = new Thread(() =>
+            {
+                try
+                {
+                    start.SignalAndWait();
+                    var comparer = EqualityComparerExpression<ClassByMembersFirstUseOuter<TTag>>.Default;
+                    outerCalls = comparer.GetEqualsExpr().ToString().Contains("AreEqual");
+                    var equals = comparer.GetEqualsExpr().Compile();
+                    outerAnswer = equals(new ClassByMembersFirstUseOuter<TTag> { X = 1 }, new ClassByMembersFirstUseOuter<TTag> { X = 1 });
+                }
+                catch (Exception e)
+                {
+                    outerError = e;
+                }
+            });
+            var helper = new Thread(() =>
+            {
+                try
+                {
+                    start.SignalAndWait();
+                    var x = default(ClassByMembersFirstUseInner<TTag>);
+                    var y = default(ClassByMembersFirstUseInner<TTag>);
+                    helperAnswer = Microsoft.StreamProcessing.Internal.MemberEquality<ClassByMembersFirstUseInner<TTag>>.AreEqual(in x, in y);
+                }
+                catch (Exception e)
+                {
+                    helperError = e;
+                }
+            });
+            outer.IsBackground = true;
+            helper.IsBackground = true;
+            outer.Start();
+            helper.Start();
+            var finished = outer.Join(TimeSpan.FromSeconds(60)) & helper.Join(TimeSpan.FromSeconds(60));
+            Assert.IsTrue(finished, "a thread did not finish within 60 s: the two first uses wait on each other");
+            Assert.IsNull(outerError, outerError?.ToString());
+            Assert.IsNull(helperError, helperError?.ToString());
+            Assert.AreEqual(true, outerCalls, "the outer comparer does not call MemberEquality for its struct member");
+            Assert.AreEqual(true, outerAnswer);
+            Assert.AreEqual(true, helperAnswer);
+        }
     }
 
     // Loads Trill and this test assembly afresh and refuses every Microsoft.CodeAnalysis assembly, as the docs site's

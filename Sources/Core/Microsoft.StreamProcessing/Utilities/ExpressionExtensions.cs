@@ -20,6 +20,18 @@ namespace Microsoft.StreamProcessing
 {
     internal static class ExpressionExtensions
     {
+        // Whether a method is one of the comparisons Trill builds to take their arguments by reference, MemberEquality<T>
+        // and PropertyEquality<T>. Generated code passes their in parameters' arguments with no keyword; any other
+        // method's by-reference parameter keeps its keyword. ColumnWriteFinder still counts every by-reference argument,
+        // these included, as a possible write: a compiled comparison may call a member's code that writes its receiver.
+        internal static bool IsComparisonByReference(MethodBase method)
+        {
+            var t = method.DeclaringType;
+            if (t == null || !t.IsGenericType) return false;
+            var d = t.GetGenericTypeDefinition();
+            return d == typeof(MemberEquality<>) || d == typeof(PropertyEquality<>);
+        }
+
         public static Expression<Comparison<TComparison>> InlineCalls<TComparison>(this Expression<Comparison<TComparison>> function)
         {
             Contract.Requires(function != null);
@@ -1043,7 +1055,9 @@ namespace Microsoft.StreamProcessing
             var byRef = new List<bool>();
             foreach (var param in node.Method.GetParameters())
             {
-                byRef.Add(param.ParameterType.IsByRef);
+                // MemberEquality's and PropertyEquality's in parameters take their arguments with no keyword: C# passes
+                // them by reference, through a temporary when the argument is not a variable.
+                byRef.Add(param.ParameterType.IsByRef && !(param.IsIn && ExpressionExtensions.IsComparisonByReference(node.Method)));
             }
 
             var iter = 0;

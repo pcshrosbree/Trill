@@ -113,6 +113,143 @@ namespace Microsoft.StreamProcessing
         public static int MemberComparisons(Type t) => memberComparisonCounts.TryGetValue(t, out var count) ? count : 0;
 
         public static void AddMemberComparisons(Type t, long count) => memberComparisonCounts.TryAdd(t, (int)Math.Min(count, int.MaxValue));
+
+        // A member whose type Trill compares by its members is compared in one of two ways: its comparison is copied into
+        // the comparer that holds the member (inlined), or the comparer calls the type's own compiled functions,
+        // MemberEquality<X>. The choice depends on the member's type and on the holder's count of member comparisons
+        // (see MemberComparisons), never on which type is asked for first, so a type's comparer is the same whichever
+        // type is asked for first. Both ways give the same answers and the same hash values.
+
+        // A type whose equals and hash expressions hold more than this many nodes together is called, not inlined.
+        internal const int NodeBudget = 256;
+
+        // A class of more members than this combines them in groups of this many, then the groups (and so on), so that
+        // the comparison's depth does not grow with the member count. Up to this many members the expressions are the
+        // same either way.
+        internal const int WideChunk = 64;
+
+        // A type's nodes, counted up to NodeBudget + 1: only whether the count passes NodeBudget is used.
+        private static readonly ConcurrentDictionary<Type, int> nodeCounts = new ConcurrentDictionary<Type, int>();
+
+        public static int Nodes(Type t) => nodeCounts.TryGetValue(t, out var nodes) ? nodes : 0;
+
+        public static void AddNodes(Type t, System.Linq.Expressions.Expression equals, System.Linq.Expressions.Expression hash)
+        {
+            var counter = new NodeCounter();
+            counter.Visit(equals);
+            counter.Visit(hash);
+            nodeCounts.TryAdd(t, counter.Nodes);
+        }
+
+        // Stops once it has counted NodeBudget + 1 nodes: a type nested in many others would otherwise be walked again
+        // in the expressions of each type that inlines it.
+        private sealed class NodeCounter : System.Linq.Expressions.ExpressionVisitor
+        {
+            public int Nodes;
+
+            public override System.Linq.Expressions.Expression Visit(System.Linq.Expressions.Expression node)
+            {
+                if (node == null || this.Nodes > NodeBudget) return node;
+                this.Nodes++;
+                return base.Visit(node);
+            }
+        }
+
+        // The types that may be called: a struct compared by its fields and a class compared by its members, each of which
+        // generated code can name.
+        private static readonly ConcurrentDictionary<Type, bool> callableTypes = new ConcurrentDictionary<Type, bool>();
+
+        public static void AddCallable(Type t) => callableTypes.TryAdd(t, true);
+
+        // Whether a comparer that holds a member of type T calls MemberEquality<T>. T's default comparer is built first.
+        // MemberEquality takes its arguments by reference, so a struct of any size may be called.
+        public static bool IsCalled(Type t) => callableTypes.ContainsKey(t) && Nodes(t) > NodeBudget;
+
+        // A struct larger than this, read through a property, is compared in a function of its own (PropertyEquality):
+        // each read copies it into the frame of the method that reads it, and generated code may read it many times in
+        // one method.
+        internal const int PropertyCopyBytes = 1024;
+
+        public static bool IsLargeStruct(Type t)
+            => t.GetTypeInfo().IsValueType && System.Runtime.CompilerServices.RuntimeHelpers.SizeOf(t.TypeHandle) > PropertyCopyBytes;
+
+        // A property's getter returns its struct by value: unless the JIT inlines the getter, each read copies the struct
+        // into the reading frame. The getter of a C# auto-property only returns its backing field, so PropertyEquality
+        // reads that field in place instead, with no copy. Only a getter the compiler wrote and no subclass can override
+        // qualifies, with the backing field C# names for it; any other property (a written getter, a virtual one, an F#
+        // auto-property, whose field has another name) is read through its getter.
+        public static Expression ReadInPlace(Expression holder, PropertyInfo property)
+        {
+            var getter = property.GetMethod;
+            if (getter == null || !getter.IsDefined(typeof(CompilerGeneratedAttribute), false) || (getter.IsVirtual && !getter.IsFinal))
+                return Expression.Property(holder, property);
+            var field = property.DeclaringType.GetTypeInfo().GetField("<" + property.Name + ">k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
+            return field != null ? Expression.Field(holder, field) : Expression.Property(holder, property);
+        }
+
+        // MemberEquality and PropertyEquality take their arguments by reference. Compiled code passes a property through
+        // a temporary and then assigns the temporary back to the property, so a comparer that writes its argument would
+        // write the property. Passed as a value (a conversion to its own type), the property is read once and never
+        // assigned. A field is still passed by reference.
+        public static Expression AsValue(Expression e)
+            => e is MemberExpression m && m.Member is PropertyInfo ? Expression.Convert(e, e.Type) : e;
+
+        // PropertyEquality takes its holder, the comparer's own parameter, by reference. Inlining that comparer into an
+        // outer class's puts the outer class's read of the holder in the parameter's place, so a holder read from a
+        // property is passed as a value too. (MemberEquality's arguments are member reads, wrapped when the call is made.)
+        public static Expression AsValueInHelperCalls(Expression body, params Expression[] substituted)
+            => substituted.Any(s => s is MemberExpression m && m.Member is PropertyInfo) ? new HolderArguments().Visit(body) : body;
+
+        private sealed class HolderArguments : ExpressionVisitor
+        {
+            protected override Expression VisitMethodCall(MethodCallExpression node)
+            {
+                node = (MethodCallExpression)base.VisitMethodCall(node);
+                var type = node.Method.DeclaringType;
+                if (!type.GetTypeInfo().IsGenericType || type.GetGenericTypeDefinition() != typeof(PropertyEquality<>))
+                    return node;
+                var arguments = node.Arguments.Select(AsValue).ToList();
+                return arguments.SequenceEqual(node.Arguments) ? node : node.Update(node.Object, arguments);
+            }
+        }
+
+        // MemberEquality and PropertyEquality compile comparisons whose parameters are references. A compiled lambda
+        // cannot close over a reference parameter, and a type's own IEqualityComparerExpression may hold a lambda that
+        // uses its arguments. When a lambda in the body uses one of the parameters, the body reads copies of the
+        // arguments instead; otherwise it is returned as it is.
+        public static Expression CopyIfClosedOver(Expression body, params ParameterExpression[] byReference)
+        {
+            var finder = new ClosureFinder(byReference);
+            finder.Visit(body);
+            if (!finder.Found) return body;
+            var copies = byReference.Select(p => Expression.Variable(p.Type, p.Name)).ToArray();
+            var reads = ParameterSubstituter.Replace(Array.AsReadOnly(byReference), body, copies);
+            return Expression.Block(copies, copies.Select((c, i) => (Expression)Expression.Assign(c, byReference[i])).Append(reads));
+        }
+
+        private sealed class ClosureFinder : ExpressionVisitor
+        {
+            private readonly ParameterExpression[] parameters;
+            private int depth;
+
+            public ClosureFinder(ParameterExpression[] parameters) => this.parameters = parameters;
+
+            public bool Found { get; private set; }
+
+            protected override Expression VisitLambda<TDelegate>(Expression<TDelegate> node)
+            {
+                this.depth++;
+                base.VisitLambda(node);
+                this.depth--;
+                return node;
+            }
+
+            protected override Expression VisitParameter(ParameterExpression node)
+            {
+                if (this.depth > 0 && Array.IndexOf(this.parameters, node) >= 0) this.Found = true;
+                return node;
+            }
+        }
     }
 
     /// <summary>
@@ -125,10 +262,9 @@ namespace Microsoft.StreamProcessing
         // The most types the walk for a member that can hold its tuple or class visits before it stops and answers yes.
         private const int CanHoldTypeLimit = 256;
 
-        // The most member comparisons a class compared by its members may hold, those of the members it compares by their
-        // own members included (see MemberComparisons). A class past it compares references: its comparer inlines every
-        // such member's comparer, so its size grows with the paths through its member types, not with their number.
-        private const int ClassMemberComparisonLimit = 64;
+        // A type whose comparison holds at most this many member comparisons keeps the comparer it had under #254's limit:
+        // every member inlined. Past it, a member whose type IsCalled is called.
+        private const int CallPastComparisons = 64;
 
         private static readonly object sentinel = new object();
         private static readonly object equalsSentinel = new object();
@@ -473,14 +609,16 @@ namespace Microsoft.StreamProcessing
             var left = Expression.Parameter(t, "left");
             var right = Expression.Parameter(t, "right");
             var a = Expression.Parameter(t, "a");
-            var clauses = properties.Select(p => MakeEqualityAndHashCodeExpressions(left, right, a, p.PropertyType, p.Name));
+            var comparisons = properties.Sum(p => MemberComparisons(p.PropertyType));
+            var mayCall = comparisons > CallPastComparisons;
+            var clauses = properties.Select(p => MakeEqualityAndHashCodeExpressions(left, right, a, p.PropertyType, p.Name, mayCall));
             var equalsClauses = clauses.Select(c => c.Item1);
             var equalsLambdaBody = equalsClauses.Aggregate((e1, e2) => Expression.AndAlso(e1, e2));
             var hashCodeClauses = clauses.Select(c => c.Item2);
             var hashCodeLambdaBody = hashCodeClauses.Aggregate((e1, e2) => Expression.ExclusiveOr(e1, e2));
             var equalsLambda = Expression.Lambda(equalsLambdaBody, left, right) as Expression<Func<T, T, bool>>;
             var hashCodeLambda = Expression.Lambda(hashCodeLambdaBody, a) as Expression<Func<T, int>>;
-            EqualityComparerExpressionCache.AddMemberComparisons(typeof(T), properties.Sum(p => MemberComparisons(p.PropertyType)));
+            EqualityComparerExpressionCache.AddMemberComparisons(typeof(T), comparisons);
             return Tuple.Create(equalsLambda, hashCodeLambda);
         }
 
@@ -500,14 +638,21 @@ namespace Microsoft.StreamProcessing
                     // a => 0
                     Expression.Lambda(Expression.Constant(0, typeof(int)), a) as Expression<Func<T, int>>);
             }
-            var clauses = fields.Select(f => MakeEqualityAndHashCodeExpressions(f.FieldType, Expression.Field(left, f), Expression.Field(right, f), Expression.Field(a, f)));
+            var comparisons = fields.Sum(f => MemberComparisons(f.FieldType));
+            var mayCall = comparisons > CallPastComparisons;
+            var clauses = fields.Select(f => MakeEqualityAndHashCodeExpressions(f.FieldType, Expression.Field(left, f), Expression.Field(right, f), Expression.Field(a, f), mayCall: mayCall));
             var equalsClauses = clauses.Select(c => c.Item1);
             var equalsLambdaBody = equalsClauses.Aggregate((e1, e2) => Expression.AndAlso(e1, e2));
             var hashCodeClauses = clauses.Select(c => c.Item2);
             var hashCodeLambdaBody = hashCodeClauses.Aggregate((e1, e2) => Expression.ExclusiveOr(e1, e2));
             var equalsLambda = Expression.Lambda(equalsLambdaBody, left, right) as Expression<Func<T, T, bool>>;
             var hashCodeLambda = Expression.Lambda(hashCodeLambdaBody, a) as Expression<Func<T, int>>;
-            EqualityComparerExpressionCache.AddMemberComparisons(typeof(T), fields.Sum(f => MemberComparisons(f.FieldType)));
+            EqualityComparerExpressionCache.AddMemberComparisons(typeof(T), comparisons);
+
+            // Generated code names the type it calls MemberEquality for, so a type it cannot name stays inlined.
+            EqualityComparerExpressionCache.AddNodes(t, equalsLambdaBody, hashCodeLambdaBody);
+            if (!t.IsAnonymousType())
+                EqualityComparerExpressionCache.AddCallable(t);
             return Tuple.Create(equalsLambda, hashCodeLambda);
         }
 
@@ -571,8 +716,9 @@ namespace Microsoft.StreamProcessing
         private static Tuple<Expression, Expression> TupleMemberExpressions(Expression left, Expression right, Expression a)
         {
             var types = left.Type.GetTypeInfo().GetGenericArguments();
+            var mayCall = types.Sum(x => MemberComparisons(x)) > CallPastComparisons;
             var clauses = types.Select((type, i) => MakeEqualityAndHashCodeExpressions(
-                type, Expression.PropertyOrField(left, TupleTypes.Members[i]), Expression.PropertyOrField(right, TupleTypes.Members[i]), Expression.PropertyOrField(a, TupleTypes.Members[i]), guardNull: true)).ToList();
+                type, Expression.PropertyOrField(left, TupleTypes.Members[i]), Expression.PropertyOrField(right, TupleTypes.Members[i]), Expression.PropertyOrField(a, TupleTypes.Members[i]), guardNull: true, mayCall: mayCall)).ToList();
             return Tuple.Create(clauses.Select(c => c.Item1).Aggregate(Expression.AndAlso), HashMix.CombineMemberHashes(clauses.Select(c => c.Item2).ToList()));
         }
 
@@ -581,8 +727,8 @@ namespace Microsoft.StreamProcessing
         /// Equals(object) and no column member that can hold the class again, expressions that compare column member by
         /// column member, each member by its own type's default, and combine the member hashes in the ordinal order of the
         /// member names. Null, and a null member of a reference type, equals only null and hashes to 0. Otherwise, when
-        /// a member's default cannot be built, or when the comparison would hold more than ClassMemberComparisonLimit
-        /// member comparisons, null.
+        /// a member's default cannot be built, null. A member whose type is compared by its members is inlined or
+        /// called, as EqualityComparerExpressionCache.IsCalled chooses, so the comparison's size has no limit to keep.
         /// </summary>
         private static Tuple<Expression<Func<T, T, bool>>, Expression<Func<T, int>>> ExpressionsForClassByMembers(TypeInfo type)
         {
@@ -596,11 +742,10 @@ namespace Microsoft.StreamProcessing
             List<Tuple<Expression, Expression>> clauses;
             try
             {
-                // Counted from the member types' own counts, before any member comparer is inlined.
+                // Counted from the member types' own counts, as if every member were inlined.
                 var comparisons = members.Sum(m => MemberComparisons(ColumnMemberType(m)));
-                if (comparisons > ClassMemberComparisonLimit) return null;
                 clauses = members.Select(m => MakeEqualityAndHashCodeExpressions(
-                    ColumnMemberType(m), Expression.MakeMemberAccess(left, m), Expression.MakeMemberAccess(right, m), Expression.MakeMemberAccess(a, m), guardNull: true)).ToList();
+                    ColumnMemberType(m), Expression.MakeMemberAccess(left, m), Expression.MakeMemberAccess(right, m), Expression.MakeMemberAccess(a, m), guardNull: true, mayCall: comparisons > CallPastComparisons)).ToList();
                 EqualityComparerExpressionCache.AddMemberComparisons(t, comparisons);
             }
             catch (TargetInvocationException)
@@ -611,9 +756,27 @@ namespace Microsoft.StreamProcessing
             // The same-object test compares references: as objects, so that generated C# does not call the class's own ==.
             var equals = Expression.OrElse(
                 Expression.ReferenceEqual(Expression.Convert(left, typeof(object)), Expression.Convert(right, typeof(object))),
-                Expression.AndAlso(Expression.AndAlso(Expression.Not(IsNull(left)), Expression.Not(IsNull(right))), clauses.Select(c => c.Item1).Aggregate(Expression.AndAlso)));
-            var hash = Expression.Condition(IsNull(a), Expression.Constant(0), HashMix.CombineMemberHashes(clauses.Select(c => c.Item2).ToList()));
+                Expression.AndAlso(Expression.AndAlso(Expression.Not(IsNull(left)), Expression.Not(IsNull(right))), InGroups(clauses.Select(c => c.Item1).ToList(), g => g.Aggregate(Expression.AndAlso))));
+            var hash = Expression.Condition(IsNull(a), Expression.Constant(0), InGroups(clauses.Select(c => c.Item2).ToList(), HashMix.CombineMemberHashes));
+            EqualityComparerExpressionCache.AddNodes(t, equals, hash);
+            EqualityComparerExpressionCache.AddCallable(t);
             return Tuple.Create(Expression.Lambda<Func<T, T, bool>>(equals, left, right), Expression.Lambda<Func<T, int>>(hash, a));
+        }
+
+        // Combines the parts in order. Past WideChunk parts it combines each run of WideChunk parts, then the results
+        // in the same way, so the expression's depth grows with the logarithm of the count, not with the count: a
+        // chain of a thousand nested calls overflows a 1 MB stack when it is compiled. The parts are still evaluated
+        // from first to last.
+        private static Expression InGroups(IReadOnlyList<Expression> parts, Func<IReadOnlyList<Expression>, Expression> combine)
+        {
+            var size = EqualityComparerExpressionCache.WideChunk;
+            while (parts.Count > size)
+            {
+                var all = parts;
+                parts = Enumerable.Range(0, (all.Count + size - 1) / size).Select(i => combine(all.Skip(i * size).Take(size).ToList())).ToList();
+            }
+
+            return combine(parts);
         }
 
         private static Type ColumnMemberType(MemberInfo m) => m is FieldInfo f ? f.FieldType : ((PropertyInfo)m).PropertyType;
@@ -647,33 +810,69 @@ namespace Microsoft.StreamProcessing
         // member, and those X's default comparer holds when it compares X by its members or parts (a by-field struct, an
         // anonymous type, a class compared by its members, a PartitionKey or a CompoundGroupKey). Each type's count is
         // kept when its default comparer is built, so a count looks at each member type once, not at each path to it.
+        // The count is the same whether the member is then inlined or called: it measures the comparison as if every
+        // member were inlined, and a holder whose count passes CallPastComparisons may call its members.
         private static long MemberComparisons(Type x)
         {
             typeof(EqualityComparerExpression<>).MakeGenericType(x).GetTypeInfo().GetProperty("Default").GetValue(null);
             return 1L + EqualityComparerExpressionCache.MemberComparisons(x);
         }
 
-        private static Tuple<Expression, Expression> MakeEqualityAndHashCodeExpressions(ParameterExpression left, ParameterExpression right, ParameterExpression a, Type pType, string pName)
-            => MakeEqualityAndHashCodeExpressions(pType, Expression.PropertyOrField(left, pName), Expression.PropertyOrField(right, pName), Expression.PropertyOrField(a, pName));
+        private static Tuple<Expression, Expression> MakeEqualityAndHashCodeExpressions(ParameterExpression left, ParameterExpression right, ParameterExpression a, Type pType, string pName, bool mayCall)
+            => MakeEqualityAndHashCodeExpressions(pType, Expression.PropertyOrField(left, pName), Expression.PropertyOrField(right, pName), Expression.PropertyOrField(a, pName), mayCall: mayCall);
 
         // With guardNull, a reference-type member gets the null guard below whatever its comparer, not only when it is
         // compared through IEquatable<T>. A tuple asks for it: a member's default may read the member's own members (an
         // anonymous type's properties, say), and .NET's tuple comparer, which tuples used before, handled a null member.
         // A class compared by its members asks for it too: a member's own comparer may read the member, and the class
         // compared references before, which never read a member.
-        private static Tuple<Expression, Expression> MakeEqualityAndHashCodeExpressions(Type pType, Expression leftMember, Expression rightMember, Expression member, bool guardNull = false)
+        private static Tuple<Expression, Expression> MakeEqualityAndHashCodeExpressions(Type pType, Expression leftMember, Expression rightMember, Expression member, bool guardNull = false, bool mayCall = false)
+        {
+            if (leftMember is MemberExpression l && l.Member is PropertyInfo property && rightMember is MemberExpression r && member is MemberExpression m
+                && EqualityComparerExpressionCache.IsLargeStruct(pType) && !l.Expression.Type.IsAnonymousType())
+            {
+                // Each read of the property would copy the struct into the frame of the code that compares: the
+                // comparison reads it in a function of its own, PropertyEquality<holder>, which generated code names.
+                // There a C# auto-property is read in place (ReadInPlace); any other property through its getter.
+                var holder = l.Expression.Type;
+                var x = Expression.Parameter(holder.MakeByRefType(), "x");
+                var y = Expression.Parameter(holder.MakeByRefType(), "y");
+                var h = Expression.Parameter(holder.MakeByRefType(), "a");
+                var clauses = MemberClauses(pType, EqualityComparerExpressionCache.ReadInPlace(x, property), EqualityComparerExpressionCache.ReadInPlace(y, property), EqualityComparerExpressionCache.ReadInPlace(h, property), guardNull, mayCall);
+                var functions = typeof(PropertyEquality<>).MakeGenericType(holder).GetTypeInfo();
+                var number = Expression.Constant(functions.GetMethod("Add", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { x, y, clauses.Item1, h, clauses.Item2 }));
+                return Tuple.Create<Expression, Expression>(
+                    Expression.Call(functions.GetMethod(nameof(PropertyEquality<T>.AreEqual)), l.Expression, r.Expression, number),
+                    Expression.Call(functions.GetMethod(nameof(PropertyEquality<T>.GetHash)), m.Expression, number));
+            }
+
+            return MemberClauses(pType, leftMember, rightMember, member, guardNull, mayCall);
+        }
+
+        // The member's comparison, inlined or called as IsCalled chooses.
+        private static Tuple<Expression, Expression> MemberClauses(Type pType, Expression leftMember, Expression rightMember, Expression member, bool guardNull, bool mayCall)
         {
             var equalityComparerTypeForPropertyType = typeof(EqualityComparerExpression<>).MakeGenericType(pType);
             var equalityComparerDefaultProperty = equalityComparerTypeForPropertyType.GetTypeInfo().GetProperty("Default");
             var getter = equalityComparerDefaultProperty.GetMethod;
             var equalityComparerExpressionObject = getter.Invoke(null, null);
             var equalityComparerExpressionObjectType = equalityComparerExpressionObject.GetType();
+            if (mayCall && EqualityComparerExpressionCache.IsCalled(pType))
+            {
+                // The member's comparison is not copied here: MemberEquality<pType> compiles it once and is called.
+                // It needs no null guard: a class compared by its members tests for null itself.
+                var functions = typeof(MemberEquality<>).MakeGenericType(pType).GetTypeInfo();
+                return Tuple.Create<Expression, Expression>(
+                    Expression.Call(functions.GetMethod(nameof(MemberEquality<T>.AreEqual)), EqualityComparerExpressionCache.AsValue(leftMember), EqualityComparerExpressionCache.AsValue(rightMember)),
+                    Expression.Call(functions.GetMethod(nameof(MemberEquality<T>.GetHash)), EqualityComparerExpressionCache.AsValue(member)));
+            }
+
             var equalityComparerExpression = (LambdaExpression)equalityComparerExpressionObjectType.GetTypeInfo()
                 .GetMethod("GetEqualsExpr").Invoke(equalityComparerExpressionObject, null);
             var hashCodeExpression = (LambdaExpression)equalityComparerExpressionObjectType.GetTypeInfo()
                 .GetMethod("GetGetHashCodeExpr").Invoke(equalityComparerExpressionObject, null);
-            var inlinedEqualityExpression = equalityComparerExpression.ReplaceParametersInBody(leftMember, rightMember);
-            var inlinedHashCodeExpression = hashCodeExpression.ReplaceParametersInBody(member);
+            var inlinedEqualityExpression = EqualityComparerExpressionCache.AsValueInHelperCalls(equalityComparerExpression.ReplaceParametersInBody(leftMember, rightMember), leftMember, rightMember);
+            var inlinedHashCodeExpression = EqualityComparerExpressionCache.AsValueInHelperCalls(hashCodeExpression.ReplaceParametersInBody(member), member);
             if (!pType.GetTypeInfo().IsValueType && (guardNull || (equalityComparerExpressionObjectType.GetTypeInfo().IsGenericType
                 && equalityComparerExpressionObjectType.GetGenericTypeDefinition() == typeof(ComparerExpressionForIEquatable<>))))
             {
