@@ -10,6 +10,6 @@ In the diagram (amount 2), `a:1 [1,5)` becomes `[3,7)`, `b:2 [3,9)` becomes `[5,
 
 A second overload, `ShiftEventLifetime(start => ...)`, takes a function of each event's start time, so each event can move by its own amount.
 
-**Definition:** none in verification snapshot 1.
+**Definition:** none in verification snapshot 2.
 
 **See also:** [AlterEventLifetime](alter-event-lifetime.md), [AlterEventDuration](alter-event-duration.md)

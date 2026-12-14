@@ -10,6 +10,6 @@ In the diagram, the new start is `start + 1` and the new duration is `start`. So
 
 Two other overloads take a duration function of the original start and end times, `(start, end) => ...`, or a fixed duration.
 
-**Definition:** none in verification snapshot 1.
+**Definition:** none in verification snapshot 2.
 
 **See also:** [ShiftEventLifetime](shift-event-lifetime.md), [AlterEventDuration](alter-event-duration.md), [ExtendLifetime](extend-lifetime.md)

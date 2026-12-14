@@ -12,6 +12,6 @@ In the diagram (size 4, period 4, progress 2), `a:1 [1,5)` becomes `[0,8)`, `b:2
 
 `progress` must divide `period` exactly and be smaller than it. Otherwise the call throws `ArgumentException`.
 
-**Definition:** none in verification snapshot 1.
+**Definition:** none in verification snapshot 2.
 
 **See also:** [QuantizeLifetime](quantize-lifetime.md), [HoppingWindowLifetime](hopping-window.md)

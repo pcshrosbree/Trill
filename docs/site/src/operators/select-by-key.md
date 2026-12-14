@@ -10,6 +10,6 @@ The diagram uses `GroupApply` to make each event's `Key` field the stream key th
 
 Two related forms take the start time as well, `(start, key, payload)`. [SelectManyByKey](select-many-by-key.md) is the same for [SelectMany](select-many.md), with `(key, payload)` or `(start, key, payload)`.
 
-**Definition:** [Select](https://github.com/pcshrosbree/Trill/blob/bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b/verification/definitions/Select.md) in verification snapshot 1.
+**Definition:** [Select](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Select.md), forms K1 and K2, in verification snapshot 2.
 
 **See also:** [GroupApply](group-apply.md), [Select](select.md), [SelectMany](select-many.md), [SelectManyByKey](select-many-by-key.md)

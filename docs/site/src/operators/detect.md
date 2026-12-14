@@ -12,6 +12,6 @@ Drag the `b` at 7 to 9 and the second match disappears: a match starting with th
 
 > **Columnar mode differs on comparing the payload with itself:** within one evaluation, a lambda's argument is one object, so for a class payload `ReferenceEquals(e, e)` is `true` in C#, and row mode agrees. Columnar mode stores a class payload with fields as one column per field, and builds a new object from those columns at each use of `e`. So in columnar mode the comparison is `false`: a step whose condition is `e => ReferenceEquals(e, e)` matches nothing, and a step's aggregator such as `(e, r) => ReferenceEquals(e, e) ? 1 : 2` gives `2` instead of `1`. Run such queries in row mode ([`Config.ForceRowBasedExecution = true`](../row-mode.md#forcing-row-mode)) until this is fixed. (#111)
 
-**Definition:** [Detect](https://github.com/pcshrosbree/Trill/blob/bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b/verification/definitions/Detect.md) in verification snapshot 1.
+**Definition:** [Detect](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Detect.md) in verification snapshot 2.
 
 **See also:** [DefinePattern](define-pattern.md), [FollowedByImmediate](followed-by-immediate.md), [AlterEventDuration](alter-event-duration.md), [Join](join.md)

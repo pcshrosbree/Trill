@@ -2,7 +2,7 @@
 
 Each operator has a page with an interactive diagram computed by Trill. It covers filtering and projection, joins, pattern detection, windows and aggregates, and the operators they build on, as well as caching and stream properties.
 
-Most operator pages link to written definitions in [verification snapshot 1](https://github.com/pcshrosbree/Trill/blob/bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b/verification/README.md), an independent verification of Trill's operators published on this fork. Some also link to its Haskell model. The snapshot is not a proof of Trill. No result in it says a Trill run is right or wrong; those records are held back. Its definitions are rulings made for that work where the sources leave a point open. They are not Microsoft's specification.
+Most operator pages link to written definitions in [verification snapshot 2](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/README.md), an independent verification of Trill's operators published on this fork. Some also link to its Haskell model. The snapshot is not a proof of Trill. No result in it says a Trill run is right or wrong; those records are held back. Its definitions are rulings made for that work where the sources leave a point open. They are not Microsoft's specification.
 
 ## Filtering and projection
 

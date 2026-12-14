@@ -1,11 +1,11 @@
 {
   "snapshot": {
     "repository": "https://github.com/pcshrosbree/Trill",
-    "commit": "bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b",
-    "tag": "verification-snapshot-1",
+    "commit": "3ce586f8c6d21640c0e5cfb45255dbdea751adbb",
+    "tag": "verification-snapshot-2",
     "readme": {
       "path": "verification/README.md",
-      "sha256": "8c5ad8576b21e32e82af1832c239155ed1026b4debe03fcc80955675ae5c3db4"
+      "sha256": "90ad8925552e7874925de38ef4f32ce8c50ed4df614c4495b8852942cad74c28"
     }
   },
   "pages": {
@@ -20,7 +20,49 @@
       "haskell": [
         {
           "path": "verification/formal/src/Trill/Formal/Aggregate.hs",
-          "sha256": "a815da6223969a968bc96fb4b57bb672948cc604d01b4a0903f453d3e953063f"
+          "sha256": "a815da6223969a968bc96fb4b57bb672948cc604d01b4a0903f453d3e953063f",
+          "cites": {
+            "ambiguities": [
+              "A1",
+              "A2",
+              "A3",
+              "A4",
+              "A5",
+              "A6"
+            ],
+            "rules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R9",
+              "R10",
+              "R11",
+              "R12",
+              "R13"
+            ],
+            "forms": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9",
+              "G10",
+              "G11",
+              "G12",
+              "G13",
+              "G14",
+              "G15"
+            ]
+          }
         }
       ]
     },
@@ -91,7 +133,25 @@
       "haskell": [
         {
           "path": "verification/formal/src/Trill/Formal/Count.hs",
-          "sha256": "0b37ac69a7d1b5611a4fae765e809672ba9275722979ba5ad6a130ec60d6b075"
+          "sha256": "0b37ac69a7d1b5611a4fae765e809672ba9275722979ba5ad6a130ec60d6b075",
+          "cites": {
+            "ambiguities": [
+              "A1",
+              "A2",
+              "A5"
+            ],
+            "rules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R11",
+              "R13"
+            ]
+          }
         }
       ]
     },
@@ -103,7 +163,8 @@
         "path": "verification/definitions/Detect.md",
         "sha256": "6f824f8d027cba8d44be2319b36b8866dac4d67677eeaa3b55f7361f16937f08"
       },
-      "haskell": []
+      "haskell": [],
+      "at": "rule R24"
     },
     "detect": {
       "state": "defined",
@@ -131,23 +192,25 @@
     },
     "followed-by-immediate": {
       "state": "defined",
-      "name": "Detect",
+      "name": "Detect, FollowedByImmediate",
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Detect.md",
         "sha256": "6f824f8d027cba8d44be2319b36b8866dac4d67677eeaa3b55f7361f16937f08"
       },
-      "haskell": []
+      "haskell": [],
+      "anchor": "followedbyimmediate"
     },
     "followed-by-immediate-two-streams": {
       "state": "defined",
-      "name": "Detect",
+      "name": "Detect, FollowedByImmediate",
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Detect.md",
         "sha256": "6f824f8d027cba8d44be2319b36b8866dac4d67677eeaa3b55f7361f16937f08"
       },
-      "haskell": []
+      "haskell": [],
+      "anchor": "followedbyimmediate"
     },
     "full-outer-join": {
       "state": "none",
@@ -157,10 +220,25 @@
       "state": "none"
     },
     "group-aggregate": {
-      "state": "deferred"
+      "state": "defined",
+      "name": "GroupApply",
+      "pinned": true,
+      "definition": {
+        "path": "verification/definitions/GroupApply.md",
+        "sha256": "c877c8d08a84c7c17521ac62b7d4342c41d215b29db7a671c2963c6def5961b7"
+      },
+      "haskell": [],
+      "at": "rule R17"
     },
     "group-apply": {
-      "state": "deferred"
+      "state": "defined",
+      "name": "GroupApply",
+      "pinned": true,
+      "definition": {
+        "path": "verification/definitions/GroupApply.md",
+        "sha256": "c877c8d08a84c7c17521ac62b7d4342c41d215b29db7a671c2963c6def5961b7"
+      },
+      "haskell": []
     },
     "hopping-window": {
       "state": "defined",
@@ -173,7 +251,14 @@
       "haskell": []
     },
     "join": {
-      "state": "deferred"
+      "state": "defined",
+      "name": "Join",
+      "pinned": true,
+      "definition": {
+        "path": "verification/definitions/Join.md",
+        "sha256": "66348c6f3d6ce2d17230dc7f1240b79ea9b599ebf476532a4998eacceea8394f"
+      },
+      "haskell": []
     },
     "left-outer-join": {
       "state": "none",
@@ -187,7 +272,8 @@
         "path": "verification/definitions/Reduce.md",
         "sha256": "5aad869b4047ba1da747b4b17a64c0a0463b1b277e8c3acb01c16513d1551079"
       },
-      "haskell": []
+      "haskell": [],
+      "at": "forms MP1 and MP2"
     },
     "max": {
       "state": "defined",
@@ -282,7 +368,12 @@
       "haskell": [
         {
           "path": "verification/formal/src/Trill/Formal/Select.hs",
-          "sha256": "a727721ce82ba3aec494cf9f5daa77a784acd39fd78c0ac91f91c30a246cff5f"
+          "sha256": "a727721ce82ba3aec494cf9f5daa77a784acd39fd78c0ac91f91c30a246cff5f",
+          "covers": "form S1, a selector of the payload only, on interval input",
+          "evidence": [
+            "(S1)",
+            "Owner's scope: Nothing means edge input is outside this formal slice."
+          ]
         }
       ]
     },
@@ -294,7 +385,8 @@
         "path": "verification/definitions/Select.md",
         "sha256": "b8fefb51ca33d4fadfa1e1a42f8cf8b26f9ecbc6d0f3c6f50370d5bed662caac"
       },
-      "haskell": []
+      "haskell": [],
+      "at": "forms K1 and K2"
     },
     "select-many": {
       "state": "none"
@@ -310,7 +402,8 @@
         "path": "verification/definitions/Select.md",
         "sha256": "b8fefb51ca33d4fadfa1e1a42f8cf8b26f9ecbc6d0f3c6f50370d5bed662caac"
       },
-      "haskell": []
+      "haskell": [],
+      "at": "form S2"
     },
     "session-timeout-window": {
       "state": "defined",
@@ -355,11 +448,52 @@
       "haskell": [
         {
           "path": "verification/formal/src/Trill/Formal/Sum.hs",
-          "sha256": "6af86b4a7b531e48c34b6da28f2104d071f8b4bd147d578386af20af2ff490f9"
+          "sha256": "6af86b4a7b531e48c34b6da28f2104d071f8b4bd147d578386af20af2ff490f9",
+          "cites": {
+            "ambiguities": [
+              "A1",
+              "A2",
+              "A3",
+              "A4",
+              "A7",
+              "A8"
+            ],
+            "rules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R9",
+              "R11",
+              "R15",
+              "R16"
+            ],
+            "conventions": [
+              "C3"
+            ]
+          }
         },
         {
           "path": "verification/formal/src/Trill/Formal/SumNumeric.hs",
-          "sha256": "4c1a321471550e152c84fc42d35ad51109bef4d1ddf5dbe9743840f7b54d2167"
+          "sha256": "4c1a321471550e152c84fc42d35ad51109bef4d1ddf5dbe9743840f7b54d2167",
+          "cites": {
+            "ambiguities": [
+              "A3",
+              "A4",
+              "A5"
+            ],
+            "conventions": [
+              "C3"
+            ],
+            "rules": [
+              "R1",
+              "R3"
+            ]
+          }
         }
       ]
     },
@@ -384,7 +518,28 @@
       "haskell": [
         {
           "path": "verification/formal/src/Trill/Formal/TumblingWindowLifetime.hs",
-          "sha256": "e34ad1dd92950789ef25e1d202d23f957c351bd04f6a635bb94319e910b4b90d"
+          "sha256": "e34ad1dd92950789ef25e1d202d23f957c351bd04f6a635bb94319e910b4b90d",
+          "cites": {
+            "ambiguities": [
+              "A3",
+              "A4",
+              "A5"
+            ],
+            "rules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R8",
+              "R9"
+            ],
+            "conventions": [
+              "C1"
+            ]
+          }
         }
       ]
     },
@@ -419,7 +574,26 @@
       "haskell": [
         {
           "path": "verification/formal/src/Trill/Formal/Where.hs",
-          "sha256": "0c8883ae04beac65dde658b267df44ba7b37b3ba9157f0e9cac96362a3935a43"
+          "sha256": "0c8883ae04beac65dde658b267df44ba7b37b3ba9157f0e9cac96362a3935a43",
+          "cites": {
+            "ambiguities": [
+              "A1",
+              "A2",
+              "A3",
+              "A4"
+            ],
+            "rules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4",
+              "R5",
+              "R6",
+              "R7",
+              "R9",
+              "R10"
+            ]
+          }
         }
       ]
     },

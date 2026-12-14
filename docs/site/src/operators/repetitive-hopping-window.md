@@ -12,6 +12,6 @@ In the diagram (size 4, period 2), HoppingWindowLifetime gives `a:1` and `b:2` t
 
 After HoppingWindowLifetime, an aggregate reports only when its result changes. After this operator, it reports at every hop, even when the result is the same.
 
-**Definition:** [RepetitiveHoppingWindowLifetime](https://github.com/pcshrosbree/Trill/blob/bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b/verification/definitions/RepetitiveHoppingWindowLifetime.md) in verification snapshot 1, not pinned by the snapshot's latest agreed pin ([README](https://github.com/pcshrosbree/Trill/blob/bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b/verification/README.md)).
+**Definition:** [RepetitiveHoppingWindowLifetime](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/RepetitiveHoppingWindowLifetime.md) in verification snapshot 2, not pinned by the snapshot's latest agreed pin ([README](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/README.md)).
 
 **See also:** [HoppingWindowLifetime](hopping-window.md), [Chop](chop.md), [Sum (hopping window)](sum.md)

@@ -60,10 +60,10 @@ jobs:
           tar -xzf mdbook.tar.gz -C "$RUNNER_TEMP/bin"
           rm mdbook.tar.gz
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      - name: Fetch verification snapshot 1
+      - name: Fetch verification snapshot 2
         # The pages' Definition lines link to this snapshot by commit; DefinitionLinksTests reads the linked files'
         # bytes from it with git, so nothing from the snapshot is copied into the site.
-        run: git fetch --no-tags --depth=1 origin +refs/tags/verification-snapshot-1:refs/tags/verification-snapshot-1
+        run: git fetch --no-tags --depth=1 origin +refs/tags/verification-snapshot-2:refs/tags/verification-snapshot-2
       - name: Diagram tests
         # Run the Microsoft.Testing.Platform executable directly: `dotnet test`
         # on this project needs the SDK's MTP opt-in, which the repository's

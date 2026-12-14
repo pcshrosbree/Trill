@@ -10,6 +10,6 @@ In the diagram, the mapper passes the input through, the key is `Key`, and the r
 
 `GroupApply(keySelector, apply, resultSelector)` is built on these operators: it is `Map(keySelector)` followed by `Reduce(apply, resultSelector)`, with a mapper that passes the input through. `Reduce()` with no arguments passes the mapper's output through and merges it back into one stream, as on the [Map](map.md) page. After a `Map` with a key selector it does the same. Another overload reduces the groups of two `Map`s with the same key type together.
 
-**Definition:** [Reduce](https://github.com/pcshrosbree/Trill/blob/bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b/verification/definitions/Reduce.md) in verification snapshot 1.
+**Definition:** [Reduce](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Reduce.md) in verification snapshot 2.
 
 **See also:** [Map](map.md), [GroupApply](group-apply.md), [Count (tumbling window)](count.md)

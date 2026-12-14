@@ -23,6 +23,6 @@ For example, take a timeout of 3 and a `maxDuration` of 4. With events at every 
 
 The timeout must be positive, and `maxDuration` must be greater than the timeout. A `maxDuration` of 0, the default, sets no limit, and so does a negative one: either stands for `StreamEvent.InfinitySyncTime`, so the timeout must then be less than that. `SessionTimeoutWindow` throws an `ArgumentException` naming the parameter when it is called with any other values, before the query runs.
 
-**Definition:** [SessionTimeoutWindow](https://github.com/pcshrosbree/Trill/blob/bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b/verification/definitions/SessionTimeoutWindow.md) in verification snapshot 1, not pinned by the snapshot's latest agreed pin ([README](https://github.com/pcshrosbree/Trill/blob/bb3aff25b8fb9b8e4d84831c755ac8ebd034c60b/verification/README.md)).
+**Definition:** [SessionTimeoutWindow](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/SessionTimeoutWindow.md) in verification snapshot 2, not pinned by the snapshot's latest agreed pin ([README](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/README.md)).
 
 **See also:** [TumblingWindowLifetime](tumbling-window.md), [HoppingWindowLifetime](hopping-window.md), [AlterEventDuration](alter-event-duration.md), [GroupApply](group-apply.md)
