@@ -1850,6 +1850,43 @@ public sealed class PageClaimTests
 
     static IStreamable<Empty, T> One<T>(StreamEvent<T> e) => new[] { e }.ToObservable().ToStreamable();
 
+    // alter-event-duration.md (#267): with a very large d, fused (directly after ToStreamable()) and unfused (after a
+    // Union) can differ; when start + d overflows long, both emit a punctuation or an end edge.
+    [TestMethod]
+    [DoNotParallelize]
+    public void AlterEventDurationVeryLargeDurationsByPath()
+    {
+        var inf = StreamEvent.InfinitySyncTime;
+        static IStreamable<Empty, Ev> Input() => new[]
+        {
+            StreamEvent.CreateInterval(100, 200, new Ev { Key = "a", Value = 7 }), StreamEvent.CreatePunctuation<Ev>(1000),
+        }.ToObservable().ToStreamable();
+        static string Run(long d, bool fused) => ByMode(() => AllEvents((fused
+            ? Input()
+            : Input().Union(new[] { StreamEvent.CreatePunctuation<Ev>(1000) }.ToObservable().ToStreamable())).AlterEventDuration(d)));
+        Assert.AreEqual("row: Start[100,inf)a:7 Punctuation[1000,inf) Punctuation[3155378975999999999,inf) | columnar: Start[100,inf)a:7 Punctuation[1000,inf) Punctuation[3155378975999999999,inf)", Run(inf, fused: true), "fused, d = inf");
+        Assert.AreEqual("row: Start[100,inf)a:7 Punctuation[1000,inf) Punctuation[3155378975999999999,inf) | columnar: Start[100,inf)a:7 Punctuation[1000,inf) Punctuation[3155378975999999999,inf)", Run(inf, fused: false), "unfused, d = inf");
+        Assert.AreEqual("row: Start[100,inf)a:7 Punctuation[1000,inf) Punctuation[3155378975999999999,inf) | columnar: Start[100,inf)a:7 Punctuation[1000,inf) Punctuation[3155378975999999999,inf)", Run(inf - 100, fused: true), "fused, d = inf - 100");
+        Assert.AreEqual("row: throws ArgumentOutOfRangeException: Specified argument was out of the range of valid values. | columnar: throws ArgumentOutOfRangeException: Specified argument was out of the range of valid values.", Run(inf - 100, fused: false), "unfused, d = inf - 100");
+        Assert.AreEqual("row: Interval[100,3155378976000000000)a:7 Punctuation[1000,inf) Punctuation[3155378975999999999,inf) | columnar: Interval[100,3155378976000000000)a:7 Punctuation[1000,inf) Punctuation[3155378975999999999,inf)", Run(inf - 99, fused: true), "fused, d = inf - 99");
+        Assert.AreEqual("row: throws ArgumentOutOfRangeException: Specified argument was out of the range of valid values. | columnar: throws ArgumentOutOfRangeException: Specified argument was out of the range of valid values.", Run(inf - 99, fused: false), "unfused, d = inf - 99");
+        Assert.AreEqual("row: Punctuation[100,inf) Punctuation[1000,inf) Punctuation[3155378975999999999,inf) | columnar: Punctuation[100,inf) Punctuation[1000,inf) Punctuation[3155378975999999999,inf)", Run(long.MaxValue - 99, fused: true), "fused, d = long.MaxValue - 99");
+        Assert.AreEqual("row: Punctuation[100,inf) Punctuation[1000,inf) Punctuation[3155378975999999999,inf) | columnar: Punctuation[100,inf) Punctuation[1000,inf) Punctuation[3155378975999999999,inf)", Run(long.MaxValue - 99, fused: false), "unfused, d = long.MaxValue - 99");
+        Assert.AreEqual("row: End[100,-9223372036854775709)null (not data) Punctuation[1000,inf) Punctuation[3155378975999999999,inf) | columnar: End[100,-9223372036854775709)null (not data) Punctuation[1000,inf) Punctuation[3155378975999999999,inf)", Run(long.MaxValue, fused: true), "fused, d = long.MaxValue");
+        Assert.AreEqual("row: End[100,-9223372036854775709)null (not data) Punctuation[1000,inf) Punctuation[3155378975999999999,inf) | columnar: End[100,-9223372036854775709)null (not data) Punctuation[1000,inf) Punctuation[3155378975999999999,inf)", Run(long.MaxValue, fused: false), "unfused, d = long.MaxValue");
+    }
+
+    // Every event, punctuations and events that are not data (IsData false) included.
+    static List<EventDto> AllEvents(IStreamable<Empty, Ev> query)
+    {
+        var list = new List<EventDto>();
+        query.ToStreamEventObservable().ForEachAsync(e => list.Add(e.Kind == StreamEventKind.Punctuation
+            ? new EventDto("Punctuation", e.StartTime, null, null, "")
+            : new EventDto(e.Kind.ToString(), e.StartTime, e.EndTime == StreamEvent.InfinitySyncTime ? null : e.EndTime,
+                e.Payload?.Key, (e.Payload?.Value.ToString() ?? "null") + (e.IsData ? "" : " (not data)")))).Wait();
+        return list;
+    }
+
     // a:1 over [1,7) and b:2 over [4,9), as start and end edges; each end edge carries its start edge's object.
     static IStreamable<Empty, T> Edges<T>(Func<string, int, T> make)
     {
