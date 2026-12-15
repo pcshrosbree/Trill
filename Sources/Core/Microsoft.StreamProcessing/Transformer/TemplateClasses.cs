@@ -165,11 +165,14 @@ namespace Microsoft.StreamProcessing
                 .Concat(uniqueReferences.Where(r => Path.IsPathRooted(r.Location)).Select(r => MetadataReference.CreateFromFile(r.Location)))
                 .Concat(uniqueReferences.Where(reference => metadataReferenceCache.ContainsKey(reference)).Select(reference => metadataReferenceCache[reference]));
 
-            var options = new CSharpCompilationOptions(
-                OutputKind.DynamicallyLinkedLibrary,
-                metadataImportOptions: MetadataImportOptions.All,
-                allowUnsafe: true,
-                optimizationLevel: (includeDebugInfo ? OptimizationLevel.Debug : OptimizationLevel.Release));
+            // Built with the With* methods, not the constructor: a constructor call binds to the overload with every
+            // optional parameter, whose parameter types differ between Roslyn versions, so code compiled against one
+            // Roslyn throws MissingMethodException on another and code generation falls back to row mode.
+            var options = CSharpCompilation.Create(assemblyName).Options
+                .WithOutputKind(OutputKind.DynamicallyLinkedLibrary)
+                .WithMetadataImportOptions(MetadataImportOptions.All)
+                .WithAllowUnsafe(true)
+                .WithOptimizationLevel(includeDebugInfo ? OptimizationLevel.Debug : OptimizationLevel.Release);
 
             var topLevelBinderFlagsProperty = typeof(CSharpCompilationOptions).GetTypeInfo().GetProperty("TopLevelBinderFlags", BindingFlags.Instance | BindingFlags.NonPublic);
             var binderFlagsType = typeof(CSharpCompilationOptions).GetTypeInfo().Assembly.GetType("Microsoft.CodeAnalysis.CSharp.BinderFlags");

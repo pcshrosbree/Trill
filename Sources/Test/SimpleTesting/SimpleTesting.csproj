@@ -160,4 +160,12 @@
       <DependentUpon>ShuffleStreamableTests.tt</DependentUpon>
     </Compile>
   </ItemGroup>
+
+  <!--
+    Run the tests on a newer Roslyn than the library was built against (.github/workflows/ci.yml, the newer-Roslyn job):
+    the library still compiles against its own Roslyn version, and this reference makes the test host load the newer one.
+  -->
+  <ItemGroup Condition="'$(TrillTestRoslynVersion)' != ''">
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="$(TrillTestRoslynVersion)" />
+  </ItemGroup>
 </Project>
