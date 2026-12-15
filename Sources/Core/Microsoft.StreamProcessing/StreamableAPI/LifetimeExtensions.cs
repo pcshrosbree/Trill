@@ -244,8 +244,23 @@ namespace Microsoft.StreamProcessing
         /// <summary>
         /// Changes the Ve of each event according to the duration provided
         /// </summary>
+        /// <remarks>
+        /// In this version, results can differ by path for very large durations (#267). Trill either fuses the operator
+        /// into the ingress, as directly after <c>ToStreamable()</c> on an observable of stream events, or runs it as its
+        /// own operator, as after a <c>Union</c>. If <paramref name="duration"/> is exactly
+        /// <see cref="StreamEvent.InfinitySyncTime"/>, both paths give a start edge. For other durations, if the event's
+        /// start plus <paramref name="duration"/> equals <see cref="StreamEvent.InfinitySyncTime"/>, the fused path gives a
+        /// start edge. If the sum is larger but still fits in <c>long</c>, the fused path gives an interval ending past
+        /// <see cref="StreamEvent.InfinitySyncTime"/>. In both cases the unfused path throws
+        /// <see cref="ArgumentOutOfRangeException"/>. If the sum overflows <c>long</c>, both paths turn the event into a
+        /// punctuation or an end edge, with no error. Row and columnar modes agree.
+        /// </remarks>
+        /// <typeparam name="TKey">Type of (mapping) key in the stream</typeparam>
+        /// <typeparam name="TPayload">Type of payload in the stream</typeparam>
         /// <param name="source">Source stream</param>
-        /// <param name="duration"></param>
+        /// <param name="duration">The new duration of each event, in ticks: each event keeps its start time, and its lifetime
+        /// becomes [start, start + duration). With <see cref="StreamEvent.InfinitySyncTime"/>, every event's lifetime has no end.</param>
+        /// <returns>Result (output) stream</returns>
         public static IStreamable<TKey, TPayload> AlterEventDuration<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             long duration)
@@ -261,8 +276,11 @@ namespace Microsoft.StreamProcessing
         /// <summary>
         /// Shifts the lifetime by the shiftSelector, which is a function of the event start time
         /// </summary>
+        /// <typeparam name="TKey">Type of (mapping) key in the stream</typeparam>
+        /// <typeparam name="TPayload">Type of payload in the stream</typeparam>
         /// <param name="source">Source stream</param>
         /// <param name="shiftSelector">Function which computes the amount to shift the Vs by</param>
+        /// <returns>Result (output) stream</returns>
         public static IStreamable<TKey, TPayload> ShiftEventLifetime<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             Expression<Func<long, long>> shiftSelector)
@@ -286,8 +304,11 @@ namespace Microsoft.StreamProcessing
         /// <summary>
         /// Shifts the lifetime by the specified amount of time
         /// </summary>
+        /// <typeparam name="TKey">Type of (mapping) key in the stream</typeparam>
+        /// <typeparam name="TPayload">Type of payload in the stream</typeparam>
         /// <param name="source">Source stream</param>
         /// <param name="shiftAmount">The amount to shift the Vs by</param>
+        /// <returns>Result (output) stream</returns>
         public static IStreamable<TKey, TPayload> ShiftEventLifetime<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             long shiftAmount)
@@ -299,9 +320,12 @@ namespace Microsoft.StreamProcessing
         /// <summary>
         /// Changes the Vs and Ve of each event according to the startTimeSelector, and the durationSelector, which is a function of start time
         /// </summary>
+        /// <typeparam name="TKey">Type of (mapping) key in the stream</typeparam>
+        /// <typeparam name="TPayload">Type of payload in the stream</typeparam>
         /// <param name="source">Source stream</param>
         /// <param name="startTimeSelector">Function which recomputes the event start time</param>
         /// <param name="durationSelector">Function which recomputes the event duration</param>
+        /// <returns>Result (output) stream</returns>
         public static IStreamable<TKey, TPayload> AlterEventLifetime<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             Expression<Func<long, long>> startTimeSelector,
@@ -317,9 +341,12 @@ namespace Microsoft.StreamProcessing
         /// <summary>
         /// Changes the Vs and Ve of each event according to the startTimeSelector, and the durationSelector, which is a function of start and end times
         /// </summary>
+        /// <typeparam name="TKey">Type of (mapping) key in the stream</typeparam>
+        /// <typeparam name="TPayload">Type of payload in the stream</typeparam>
         /// <param name="source">Source stream</param>
         /// <param name="startTimeSelector">Function which recomputes the event start time</param>
         /// <param name="durationSelector">Function which recomputes the event duration</param>
+        /// <returns>Result (output) stream</returns>
         public static IStreamable<TKey, TPayload> AlterEventLifetime<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             Expression<Func<long, long>> startTimeSelector,
@@ -358,7 +385,7 @@ namespace Microsoft.StreamProcessing
         /// <typeparam name="TPayload">Data type of the stream</typeparam>
         /// <param name="source">source stream</param>
         /// <param name="startTimeSelector">Function which recomputes the event start time</param>
-        /// <param name="duration">Amount to alter the durations by</param>
+        /// <param name="duration">The new duration of each event, in ticks</param>
         /// <returns>The altered stream</returns>
         public static IStreamable<TKey, TPayload> AlterEventLifetime<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
