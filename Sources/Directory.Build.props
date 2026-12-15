@@ -15,10 +15,6 @@
   <!-- Global defines for all Trill projects -->
   <PropertyGroup>
     <DefineConstants>$(DefineConstants);BINARYMERGE;COLUMNAR;BITVECTOR;MULTICORE_GA</DefineConstants>
-    <!-- This incantation calculates build number in format YMMDD, where Y is last digit of the year -->
-    <VersionBuild>$([System.String]::Format('{0}{1,2}{2,2}', '$([System.DateTime]::Now.Year.ToString().Substring(3))', '$([System.DateTime]::Now.Month)', '$([System.DateTime]::Now.Day)'))</VersionBuild>
-    <VersionBuild>$(_VersionTemp_Build.Replace(' ','0'))</VersionBuild>
-    <VersionFull>fullfullfull</VersionFull>
   </PropertyGroup>
   
   <PropertyGroup>
@@ -30,11 +26,11 @@
     <OutputPath>$(EnlistmentRoot)\bin\$(Platform)\$(Configuration)\</OutputPath>
   </PropertyGroup>
 
-  <!-- Signing -->
+  <!-- Signing: the full key pair is in the repository, so every operating system signs fully and the output does
+       not depend on where it was built. -->
   <PropertyGroup>
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>$(EnlistmentRoot)\Sources\TrillKey.snk</AssemblyOriginatorKeyFile>
-    <PublicSign Condition="'$(OS)' != 'Windows_NT'">true</PublicSign>
   </PropertyGroup>
 
   <PropertyGroup>

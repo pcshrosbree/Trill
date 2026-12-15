@@ -1,0 +1,104 @@
+name: Package
+
+# Packs Rydra.Trill and checks the package works where users install it: each operating system installs it
+# into a new console project and runs .github/package-install/Program.cs, which requires a columnar query
+# to run without falling back to row mode. docs/packaging.md describes the package.
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  pack:
+    name: pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # MinVer reads the version from tags, so it needs the whole history.
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        id: setup
+        with:
+          dotnet-version: '10.0.x'
+      - name: Pin the installed SDK
+        run: dotnet new globaljson --sdk-version ${{ steps.setup.outputs.dotnet-version }} --roll-forward disable --force
+      - name: Pack
+        run: dotnet pack Sources/Core/Microsoft.StreamProcessing/Microsoft.StreamProcessing.csproj -c Release -o artifacts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: artifacts/
+          if-no-files-found: error
+
+  install:
+    name: install and run (${{ matrix.os }})
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/package-install
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: artifacts
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install the package into a new project and run it
+        shell: bash
+        env:
+          # A private package cache, so no other copy of Rydra.Trill can stand in for the one just packed.
+          NUGET_PACKAGES: ${{ runner.temp }}/nuget-packages
+        run: |
+          set -euo pipefail
+          feed="$GITHUB_WORKSPACE/artifacts"
+          version=$(ls "$feed" | sed -n 's/^Rydra\.Trill\.\(.*\)\.nupkg$/\1/p')
+          test -n "$version"
+          app="$RUNNER_TEMP/PackageInstall"
+          dotnet new console --framework net10.0 --name PackageInstall --output "$app"
+          cat > "$app/nuget.config" <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="local" value="$feed" />
+              <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+            </packageSources>
+            <!-- Rydra.Trill only from the package just packed, never a published copy of the same version. -->
+            <packageSourceMapping>
+              <packageSource key="local">
+                <package pattern="Rydra.Trill" />
+              </packageSource>
+              <packageSource key="nuget.org">
+                <package pattern="*" />
+              </packageSource>
+            </packageSourceMapping>
+          </configuration>
+          EOF
+          dotnet add "$app/PackageInstall.csproj" package Rydra.Trill --version "$version"
+          dotnet add "$app/PackageInstall.csproj" package System.Reactive --version 6.0.1
+          cp .github/package-install/Program.cs "$app/Program.cs"
+          dotnet run --project "$app/PackageInstall.csproj" -c Release
