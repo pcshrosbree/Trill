@@ -24,15 +24,12 @@ namespace Microsoft.StreamProcessing
 
             this.LeftComparer = left.Properties.PayloadEqualityComparer;
 
-            // This operator uses the equality method on payloads from the left side, to match each left end edge
-            // to its start edge. Columnar code cannot use an equality that uses the payload objects themselves.
-            // Row mode on columnar input may not be able to either: each edge read from a columnar batch is a new
-            // object, which breaks an equality that depends on object identity. So such an equality is refused,
-            // as before, unless the left input has only start edges, which need no matching, and fallback to row
-            // mode is allowed.
+            // Left payloads rebuilt from columns are new objects, so fall back to row mode (in CanGenerateColumnar) only for
+            // a comparer expected to compare values, or for a left input with only start edges, which needs no matching.
             if (left.Properties.IsColumnar
-                && (!left.Properties.IsStartEdgeOnly || Config.CodegenOptions.DontFallBackToRowBasedExecution)
-                && !this.LeftComparer.CanUsePayloadEquality())
+                && !this.LeftComparer.CanUsePayloadEquality()
+                && (Config.CodegenOptions.DontFallBackToRowBasedExecution
+                    || (!left.Properties.IsStartEdgeOnly && Extensions.MayCompareReferences(this.LeftComparer))))
             {
                 throw new InvalidOperationException(EqualityErrorMessage());
             }
@@ -59,8 +56,6 @@ namespace Microsoft.StreamProcessing
 
         protected override bool CanGenerateColumnar()
         {
-            // The constructor has refused such an equality unless the left input has only start edges and fallback
-            // is allowed. Then the row pipe never compares payloads, so run in row mode.
             if (!this.LeftComparer.CanUsePayloadEquality())
             {
                 this.errorMessages = EqualityErrorMessage();

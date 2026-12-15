@@ -18,10 +18,13 @@ namespace Microsoft.StreamProcessing
         {
             Contract.Requires(source != null);
 
-            // This operator uses the equality method on payloads
-            if (this.Properties.IsColumnar && !this.Properties.PayloadEqualityComparer.CanUsePayloadEquality())
+            // Payloads rebuilt from columns are new objects, so fall back to row mode (in CanGenerateColumnar) only for a
+            // comparer expected to compare values.
+            var comparer = this.Properties.PayloadEqualityComparer;
+            if (this.Properties.IsColumnar && !comparer.CanUsePayloadEquality()
+                && (Config.CodegenOptions.DontFallBackToRowBasedExecution || Extensions.MayCompareReferences(comparer)))
             {
-                throw new InvalidOperationException($"Type of payload, '{typeof(TPayload).FullName}', to EndEdgeFreeOutputStreamable does not have a valid equality operator for columnar mode.");
+                throw new InvalidOperationException(EqualityErrorMessage());
             }
 
             Initialize();
@@ -51,6 +54,8 @@ namespace Microsoft.StreamProcessing
 
         protected override bool CanGenerateColumnar()
         {
+            if (!this.Properties.PayloadEqualityComparer.CanUsePayloadEquality()) return RefuseUnsupported(EqualityErrorMessage());
+
             var typeOfTKey = typeof(TKey);
             var typeOfTPayload = typeof(TPayload);
 
@@ -63,6 +68,9 @@ namespace Microsoft.StreamProcessing
 
             return Generated(generatedPipeType);
         }
+
+        private static string EqualityErrorMessage()
+            => $"Type of payload, '{typeof(TPayload).FullName}', to EndEdgeFreeOutputStreamable does not have a valid equality operator for columnar mode.";
 
         private UnaryPipe<TKey, TPayload, TPayload> GetPipe(IStreamObserver<TKey, TPayload> observer)
         {

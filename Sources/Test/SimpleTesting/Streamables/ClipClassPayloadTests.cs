@@ -11,7 +11,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace SimpleTesting
 {
-    // A class payload with default (reference) equality. Columnar code cannot use that equality.
+    // A class payload with no Equals of its own: Trill compares it by its members, which columnar code cannot use.
     public sealed class ClipPayload
     {
         public string Key;
@@ -166,25 +166,24 @@ namespace SimpleTesting
             Assert.AreEqual(0, reports.Count(r => r.Operator.GetType().Name.StartsWith("ClipJoinStreamable", StringComparison.Ordinal)), string.Join("; ", reports));
         }
 
-        // A left end edge read from a columnar batch is a new object, so default equality could not match it to its
-        // start edge in row mode either: Clip still refuses the query when it is built.
+        // A left end edge read from a columnar batch is a new object, but Trill compares this class by its members, so
+        // row mode matches it to its start edge: Clip falls back and gives row mode's rows.
         [TestMethod, TestCategory("Gated")]
-        public void ClipThrowsOnEdgesOfAClassWithDefaultEquality()
+        public void ClipFallsBackOnEdgesOfAClassWithDefaultEquality()
         {
             var right = new[] { Point(5, "x", 0) }.ToObservable().ToStreamable();
 
-            var thrown = Assert.ThrowsException<InvalidOperationException>(() => LeftEdges().ClipEventDuration(right));
-            StringAssert.Contains(thrown.Message, "PayloadEqualityComparer");
+            Assert.AreEqual("End 1 3 a; Start 1 a", Events(LeftEdges().ClipEventDuration(right).Select(e => e.Key), sorted: true));
         }
 
         // The same when only the left input is columnar: Clip then converts it to rows without generating code.
         [TestMethod, TestCategory("Gated")]
-        public void ClipThrowsOnEdgesWhenOnlyTheLeftInputIsColumnar()
+        public void ClipFallsBackOnEdgesWhenOnlyTheLeftInputIsColumnar()
         {
             var right = new[] { StreamEvent.CreatePoint(5, new ClipRowOnlyPayload { Value = 0 }) }.ToObservable().ToStreamable();
             Assert.IsFalse(right.Properties.IsColumnar);
 
-            Assert.ThrowsException<InvalidOperationException>(() => LeftEdges().ClipEventDuration(right));
+            Assert.AreEqual("End 1 3 a; Start 1 a", Events(LeftEdges().ClipEventDuration(right).Select(e => e.Key), sorted: true));
         }
     }
 

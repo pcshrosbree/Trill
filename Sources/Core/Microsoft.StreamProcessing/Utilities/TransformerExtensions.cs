@@ -77,7 +77,8 @@ namespace Microsoft.StreamProcessing
             && MayCompareReferences(input.Properties.PayloadEqualityComparer)
             && !new ColumnarRepresentation(typeof(TPayload)).noFields;
 
-        private static bool MayCompareReferences<T>(IEqualityComparerExpression<T> comparer)
+        // Shared by LosesPayloadIdentity and the operators that refuse a payload comparer when the query is built.
+        internal static bool MayCompareReferences<T>(IEqualityComparerExpression<T> comparer)
             => comparer is GenericEqualityComparerExpression<T>
                 ? !OverridesObjectEquals(typeof(T))
                 : !comparer.CanUsePayloadEquality() && !BuiltByTrillToCompareValues(comparer);
