@@ -92,15 +92,23 @@ namespace Microsoft.StreamProcessing
         }
 
         /// <summary>
-        ///
+        /// Gives a stream whose payloads have the new type <typeparamref name="TNew"/>, with the grouping key type
+        /// unchanged. Its expressions take the old payload or no argument. None receives the event's start time or
+        /// grouping key as an argument.
         /// </summary>
-        /// <typeparam name="TKey"></typeparam>
-        /// <typeparam name="TOld"></typeparam>
-        /// <typeparam name="TNew"></typeparam>
-        /// <param name="source"></param>
-        /// <param name="initializer"></param>
-        /// <param name="newColumnFormulas"></param>
-        /// <returns></returns>
+        /// <remarks>
+        /// In this version, for example, when <paramref name="newColumnFormulas"/> has a single entry naming an <c>int</c>
+        /// field that only <typeparamref name="TNew"/> has, with an <c>int</c> formula, that field gets the formula's
+        /// value for the old payload, and the public fields that the two types share by name, each with the same type in
+        /// both, are copied from the old payload.
+        /// </remarks>
+        /// <typeparam name="TKey">Type of (mapping) key in the stream</typeparam>
+        /// <typeparam name="TOld">Type of the old payload</typeparam>
+        /// <typeparam name="TNew">Type of the new payload</typeparam>
+        /// <param name="source">Source streamable for the operation.</param>
+        /// <param name="initializer">An expression with no arguments that returns a <typeparamref name="TNew"/>. It must be a constructor call alone, with no object initializer, such as <c>() =&gt; new Reading()</c></param>
+        /// <param name="newColumnFormulas">Expressions over the old payload, keyed by string</param>
+        /// <returns>A stream with the same grouping key type and the payload type <typeparamref name="TNew"/></returns>
         public static IStreamable<TKey, TNew> Select<TKey, TOld, TNew>(
             this IStreamable<TKey, TOld> source,
             Expression<Func<TNew>> initializer,
@@ -125,17 +133,25 @@ namespace Microsoft.StreamProcessing
         }
 
         /// <summary>
-        ///
+        /// Gives a stream whose payloads have the new type <typeparamref name="TNew"/>, with the grouping key type
+        /// unchanged. <paramref name="initializer"/> takes no arguments. <paramref name="fieldInitializer1"/> takes
+        /// the old payload. Neither receives the event's start time or grouping key as an argument.
         /// </summary>
-        /// <typeparam name="TKey"></typeparam>
-        /// <typeparam name="TOld"></typeparam>
-        /// <typeparam name="TNew"></typeparam>
-        /// <typeparam name="TField1"></typeparam>
-        /// <param name="source"></param>
-        /// <param name="initializer"></param>
-        /// <param name="fieldSelector1"></param>
-        /// <param name="fieldInitializer1"></param>
-        /// <returns></returns>
+        /// <remarks>
+        /// In this version, for example, when <paramref name="fieldSelector1"/> selects an <c>int</c> field that only
+        /// <typeparamref name="TNew"/> has and <paramref name="fieldInitializer1"/> gives an <c>int</c>, that field
+        /// gets its value for the old payload, and the other public fields that the two types share by name, each with
+        /// the same type in both, are copied from the old payload.
+        /// </remarks>
+        /// <typeparam name="TKey">Type of (mapping) key in the stream</typeparam>
+        /// <typeparam name="TOld">Type of the old payload</typeparam>
+        /// <typeparam name="TNew">Type of the new payload</typeparam>
+        /// <typeparam name="TField1">Type of the field and of its expression's result</typeparam>
+        /// <param name="source">Source streamable for the operation.</param>
+        /// <param name="initializer">An expression with no arguments that returns a <typeparamref name="TNew"/>. It must be a constructor call alone, with no object initializer, such as <c>() =&gt; new Reading()</c></param>
+        /// <param name="fieldSelector1">An expression that must select a field or property of <typeparamref name="TNew"/> directly, such as <c>n =&gt; n.Twice</c></param>
+        /// <param name="fieldInitializer1">An expression over the old payload</param>
+        /// <returns>A stream with the same grouping key type and the payload type <typeparamref name="TNew"/></returns>
         public static IStreamable<TKey, TNew> Select<TKey, TOld, TNew, TField1>(
             this IStreamable<TKey, TOld> source,
             Expression<Func<TNew>> initializer,

@@ -17,22 +17,46 @@ namespace Microsoft.StreamProcessing
     public static partial class Streamable
     {
         /// <summary>
-        ///
+        /// Groups the events by <paramref name="keySelector"/> and aggregates, with <paramref name="aggregate"/>,
+        /// the values that <paramref name="valueSelector"/> gives. Events that differ in the input stream's grouping
+        /// key or in the group key are never aggregated together.
         /// </summary>
-        /// <typeparam name="TKey"></typeparam>
-        /// <typeparam name="TInput"></typeparam>
-        /// <typeparam name="TOutput"></typeparam>
-        /// <typeparam name="TGroupKey"></typeparam>
-        /// <typeparam name="TValue"></typeparam>
-        /// <typeparam name="TAggValue"></typeparam>
-        /// <typeparam name="TState"></typeparam>
-        /// <param name="inputStreamable"></param>
-        /// <param name="initializer"></param>
-        /// <param name="keySelector"></param>
-        /// <param name="attributeSelector"></param>
-        /// <param name="valueSelector"></param>
-        /// <param name="aggregate"></param>
-        /// <returns></returns>
+        /// <remarks>
+        /// <para>
+        /// In this version, Pivot gives one payload for each group that has live events. With Sum, when the group's sum
+        /// changes, an end edge closes the previous payload and a start edge opens the next. When the group's last live
+        /// event ends, only the end edge comes.
+        /// </para>
+        /// <para>
+        /// In this version, the string that <paramref name="attributeSelector"/> returns names a public field or
+        /// property of <typeparamref name="TOutput"/> that can hold the aggregate's result. For example, with an
+        /// <c>int</c> Sum and the attributes <c>Odd</c> and <c>Even</c>, the two are summed separately, and the
+        /// <c>Even</c> field comes out as 0 when the group has no live event whose attribute is <c>Even</c>.
+        /// </para>
+        /// <para>
+        /// In this version, with an <c>int</c> Sum and <c>e =&gt; e.Key</c>, a <c>string</c> key comes out in the
+        /// <c>string</c> output field or property named <c>Key</c>, and an <c>int</c> or <c>object</c> key can be
+        /// lost, even when no event's attribute is <c>Key</c>. For example, an <c>int</c> key of 7 comes out as 0.
+        /// </para>
+        /// <para>
+        /// In this version, Pivot throws <see cref="NotImplementedException"/> for the computed key selector
+        /// <c>e =&gt; e.Key + "x"</c>.
+        /// </para>
+        /// </remarks>
+        /// <typeparam name="TKey">Type of (mapping) key in the stream</typeparam>
+        /// <typeparam name="TInput">Type of input payload in the stream</typeparam>
+        /// <typeparam name="TOutput">Type of output payload in the stream</typeparam>
+        /// <typeparam name="TGroupKey">Type of the group key</typeparam>
+        /// <typeparam name="TValue">Type of the value that is aggregated</typeparam>
+        /// <typeparam name="TAggValue">Type of the aggregate's result</typeparam>
+        /// <typeparam name="TState">Type of the aggregate's state</typeparam>
+        /// <param name="inputStreamable">Input stream</param>
+        /// <param name="initializer">An expression with no arguments that returns a <typeparamref name="TOutput"/>. It must be a constructor call alone, with no object initializer, such as <c>() =&gt; new Totals()</c></param>
+        /// <param name="keySelector">Selector that gives each event its group key, such as <c>e =&gt; e.Key</c></param>
+        /// <param name="attributeSelector">Selector that gives each event a string</param>
+        /// <param name="valueSelector">Selector for the value that is aggregated</param>
+        /// <param name="aggregate">Picks the aggregate over the values from a window, such as <c>w =&gt; w.Sum(v =&gt; v)</c></param>
+        /// <returns>A stream with the input's grouping key type and the payload type <typeparamref name="TOutput"/></returns>
         public static IStreamable<TKey, TOutput> Pivot<TKey, TInput, TOutput, TGroupKey, TValue, TAggValue, TState>(
             this IStreamable<TKey, TInput> inputStreamable,
             Expression<Func<TOutput>> initializer,
