@@ -1,1 +1,20 @@
 @import url('../marbles/marbles.css');
+
+/* Shown inside the search box while the search index loads, or if it fails
+   to load (see main.js). */
+.navbar #navbar form > .search-status {
+  position: absolute;
+  right: .8rem;
+  font-size: .8rem;
+  color: var(--bs-secondary-color);
+  pointer-events: none;
+}
+.navbar #navbar form[data-search-state="failed"] > .search-status {
+  color: var(--bs-danger-text-emphasis);
+}
+.navbar #navbar form[data-search-state="loading"] > input {
+  padding-right: 7.5rem;
+}
+.navbar #navbar form[data-search-state="failed"] > input {
+  padding-right: 14rem;
+}

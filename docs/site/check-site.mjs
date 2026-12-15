@@ -3,8 +3,9 @@
 // menus link to every article, the 404 page works at a nested address, every
 // diagram goes live with no
 // console error (a live output that differs from catalog.json is reported as
-// one), the index page lists the catalogue's operators, a real pointer drag
-// on the Join page changes its output, and the diagrams' palette follows the
+// one), the index page lists the catalogue's operators, search loads only once
+// a reader uses the search box and then finds pages, a real pointer drag on
+// the Join page changes its output, and the diagrams' palette follows the
 // theme picked in the top bar, with the OS preference light and dark.
 //
 // Usage: node check-site.mjs <site dir> [chrome binary] [profile dir] [screenshot dir]
@@ -36,8 +37,22 @@ const fileFor = pathname => {
   if (path !== root && !path.startsWith(root + sep)) return null;
   return path.endsWith(sep) || path === root ? join(path, 'index.html') : path;
 };
+// Every path the server is asked for, in order, so a check can count what a
+// page fetched, its workers included.
+const served = [];
+// While this is a promise, the server holds the search index back until it
+// settles, so a check can act while search is loading. held counts the
+// requests it is holding.
+let indexHold = null, held = 0;
+// While set, the server answers the search worker's script with 404, so a
+// check can see search fail to start.
+let failWorker = false;
 const server = createServer(async (req, res) => {
-  const path = fileFor(new URL(req.url, 'http://x').pathname);
+  const pathname = new URL(req.url, 'http://x').pathname;
+  served.push(pathname);
+  if (failWorker && pathname === `${prefix}public/search-worker.min.js`) { res.writeHead(404).end(); return; }
+  if (indexHold && pathname === `${prefix}index.json`) { held++; await indexHold; held--; }
+  const path = fileFor(pathname);
   if (!path) { res.writeHead(404).end(); return; }
   let body;
   try { body = await readFile(path); } catch {
@@ -69,24 +84,70 @@ if (!target) { console.error(`could not start ${chromeBin}`); chrome.kill('SIGTE
 const ws = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise(r => ws.addEventListener('open', r));
 let id = 0; const waiting = new Map(); let errors = []; let requests = []; const requestUrls = new Map();
-ws.addEventListener('message', m => {
+// Each console error and exception is tagged with the document that raised it,
+// so one that arrives after the check has moved on is reported against its own
+// page, not the next one. Each main-frame navigation starts a new document
+// (doc); an execution context belongs to the document current when it was
+// created, and a worker to the document current when it started.
+let doc = 0; const docUrl = new Map(); const contextDoc = new Map(); const sessionDoc = new Map();
+// Every worker Chrome started, with its document. Chrome attaches the check to
+// each one before it runs (Target.setAutoAttach below), so the check sees the
+// worker's own requests and errors too.
+const workers = [];
+ws.addEventListener('message', async m => {
   const msg = JSON.parse(m.data);
   if (msg.id && waiting.has(msg.id)) { waiting.get(msg.id)(msg); waiting.delete(msg.id); }
+  const session = msg.sessionId;
+  if (msg.method === 'Page.frameNavigated' && !session && !msg.params.frame.parentId) { doc++; docUrl.set(doc, msg.params.frame.url); }
+  if (msg.method === 'Runtime.executionContextCreated' && !session) contextDoc.set(msg.params.context.id, doc);
+  const errorDoc = context => session ? sessionDoc.get(session) ?? doc : contextDoc.get(context) ?? doc;
   // Every response and failed load since the last visit, for the 404 check.
   // Each is tagged with the loader (the navigation) that made it.
+  const key = `${session ?? ''}|${msg.params?.requestId}`;
   if (msg.method === 'Network.requestWillBeSent')
-    requestUrls.set(msg.params.requestId, { url: msg.params.request.url, loader: msg.params.loaderId });
+    requestUrls.set(key, { url: msg.params.request.url, loader: msg.params.loaderId });
   if (msg.method === 'Network.responseReceived')
     requests.push({ url: msg.params.response.url, type: msg.params.type, status: msg.params.response.status, loader: msg.params.loaderId });
   if (msg.method === 'Network.loadingFailed') {
-    const sent = requestUrls.get(msg.params.requestId);
+    const sent = requestUrls.get(key);
     requests.push({ url: sent?.url ?? msg.params.requestId, type: msg.params.type, status: msg.params.errorText, loader: sent?.loader });
   }
-  if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description ?? 'exception');
+  if (msg.method === 'Runtime.exceptionThrown')
+    errors.push({ doc: errorDoc(msg.params.exceptionDetails.executionContextId), text: msg.params.exceptionDetails.exception?.description ?? 'exception' });
   if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error')
-    errors.push(msg.params.args.map(a => a.value ?? a.description).join(' '));
+    errors.push({ doc: errorDoc(msg.params.executionContextId), text: msg.params.args.map(a => a.value ?? a.description).join(' ') });
+  if (msg.method === 'Target.attachedToTarget') {
+    const s = msg.params.sessionId;
+    sessionDoc.set(s, doc);
+    workers.push({ type: msg.params.targetInfo.type, url: msg.params.targetInfo.url, doc });
+    // The worker waits until it is told to run, so nothing it does is missed.
+    await cdp('Network.enable', {}, s);
+    await cdp('Network.setCacheDisabled', { cacheDisabled: true }, s);
+    await cdp('Runtime.enable', {}, s);
+    await cdp('Runtime.runIfWaitingForDebugger', {}, s);
+  }
 });
-const cdp = (method, params = {}) => new Promise(r => { const i = ++id; waiting.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const cdp = (method, params = {}, sessionId) => new Promise(r => { const i = ++id; waiting.set(i, r);
+  ws.send(JSON.stringify(sessionId ? { id: i, method, params, sessionId } : { id: i, method, params })); });
+// The console errors that the current page raised since the last reset. Any
+// that an earlier page raised (one the check had already left) fail here,
+// against that page.
+const docName = d => (docUrl.get(d) ?? 'an earlier page').replace(`${base}/`, '');
+const pageErrors = () => {
+  const own = [];
+  for (const e of errors) {
+    if (e.doc === doc) own.push(e.text);
+    else fail(`${docName(e.doc)}: console error after the check left the page: ${e.text}`);
+  }
+  errors = [];
+  return own;
+};
+// Before a navigation: any error not yet checked fails here, against the
+// page that raised it, instead of being dropped.
+const resetErrors = () => {
+  for (const e of errors) fail(`${docName(e.doc)}: console error: ${e.text}`);
+  errors = [];
+};
 const evaluate = async expr => (await cdp('Runtime.evaluate', { expression: expr, returnByValue: true })).result?.result?.value;
 async function shot(name) {
   if (!shotDir) return;
@@ -96,7 +157,7 @@ async function shot(name) {
   await writeFile(join(shotDir, `${name}.png`), Buffer.from(r.result.data, 'base64'));
 }
 async function visit(path) {
-  errors = []; requests = [];
+  resetErrors(); requests = [];
   await cdp('Page.navigate', { url: `${base}/${path}` });
   let state = {};
   for (let i = 0; i < 300; i++) {
@@ -105,6 +166,13 @@ async function visit(path) {
       live: document.querySelectorAll('.trill-marbles[data-ready=live]').length })`) ?? {};
     if (state.total > 0 && state.live === state.total) break;
   }
+  return state;
+}
+
+// visit(), failing if not every diagram on the page went live.
+async function visitLive(path) {
+  const state = await visit(path);
+  if (!state.total || state.live !== state.total) fail(`${path}: ${state.live ?? 0} of ${state.total ?? 0} diagrams went live`);
   return state;
 }
 
@@ -147,16 +215,120 @@ async function drag(target, units, beforeRelease) {
 // error or exception raised during the drags is a failure, and the diagram
 // must still be live.
 async function scenarioErrors(name) {
-  for (const e of errors) fail(`${name}: console error: ${e}`);
+  for (const e of pageErrors()) fail(`${name}: console error: ${e}`);
   const states = await evaluate("[...document.querySelectorAll('.trill-marbles')].map(d => d.dataset.ready)") ?? [];
   if (!states.length || states.some(s => s !== 'live')) fail(`${name}: not every diagram is still live (${states.join(', ')})`);
 }
+
+// Runs in the page: scrolls an element into view as a reader could. Chrome's
+// scrollIntoView also scrolls a container whose overflow is hidden, which a
+// reader cannot scroll, so each such container (and the viewport, if the page
+// hides its overflow) is put back where it was, axis by axis. The viewport and
+// containers a reader can scroll stay scrolled.
+const reveal = `(el => {
+  const root = document.documentElement, rootStyle = getComputedStyle(root), bodyStyle = getComputedStyle(document.body);
+  // The body's overflow applies to the viewport when the root's is visible.
+  const hidden = (p, axis) => {
+    const own = getComputedStyle(p)['overflow' + axis];
+    if (p === document.body) return rootStyle['overflow' + axis] !== 'visible' && own === 'hidden';
+    return (p === root && own === 'visible' ? bodyStyle['overflow' + axis] : own) === 'hidden';
+  };
+  const kept = [];
+  for (let p = el.parentElement; p; p = p.parentElement) kept.push([p, hidden(p, 'X'), hidden(p, 'Y'), p.scrollLeft, p.scrollTop]);
+  // Instant, so that the page can be measured at once, even where it scrolls smoothly.
+  el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+  for (const [p, x, y, left, top] of kept)
+    if (x || y) p.scrollTo({ left: x ? left : p.scrollLeft, top: y ? top : p.scrollTop, behavior: 'instant' });
+})`;
+
+// Runs in the page: whether some part of an element shows, scrolled into view
+// as a reader could scroll it (scroll true; see reveal) or where it is (scroll
+// false). An element under an opacity(0) filter, its own or an ancestor's,
+// does not show. Each of its client rects (one per line of a wrapped link) is cut
+// down to the viewport, to the padding box of every ancestor that clips its
+// overflow (such as a collapsed list with max-height 0 and overflow hidden),
+// on each axis it clips, and to the clip-path of the element and of each
+// ancestor; the element shows if any rect keeps some area. Only a clip-path
+// inset() without rounded corners is measured; any other clip-path, a rounded
+// inset() included, counts as hiding everything, since the check cannot
+// measure it. Rounded corners (border-radius) of a clipping ancestor are not
+// measured either. Nor is a clip under a transform other than a translation,
+// on the clipping element or an ancestor: its lengths are taken before the
+// transform and its box after. Nor is a clip with a rotation or skew between
+// it and the element, which makes the element's client rects bounding boxes
+// larger than what it draws. Such clips also count as hiding everything (the
+// sidebar's failure message names the transform). The check measures boxes,
+// not pixels: a positive intersection can be empty padding. (A hit test
+// is not used: it skips an element with pointer-events: none, as the
+// template's link to the current page is, and misses a link whose text wraps.)
+const visibleArea = `((el, scroll) => {
+  if (!el?.checkVisibility({ checkOpacity: true, visibilityProperty: true })) return false;
+  // checkVisibility does not see an opacity(0) filter on the element or an ancestor.
+  for (let p = el; p; p = p.parentElement) if (/opacity\\(0(\\.0*)?\\)/.test(getComputedStyle(p).filter)) return false;
+  if (scroll) (${reveal})(el);
+  // Whether the element or an ancestor has a transform other than a translation.
+  const transformed = e => {
+    for (; e; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if (s.scale !== 'none' || s.rotate !== 'none'
+        || (s.transform !== 'none' && !/^matrix\\(1, 0, 0, 1, [^,]+, [^,]+\\)$/.test(s.transform))) return true;
+    }
+    return false;
+  };
+  // Whether any element from e up to (not including) the clipping element
+  // rotates or skews: then e's client rects are bounding boxes of a turned
+  // shape, larger than what it draws. A scale or translation keeps them exact.
+  const turned = (e, clip) => {
+    for (; e && e !== clip; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      const m = s.transform.match(/^matrix\\(([^,]+), ([^,]+), ([^,]+), ([^,]+), [^,]+, [^,]+\\)$/);
+      if (s.rotate !== 'none' || (s.transform !== 'none' && !(m && parseFloat(m[2]) === 0 && parseFloat(m[3]) === 0))) return true;
+    }
+    return false;
+  };
+  // The rectangle an inset() clip-path without rounded corners leaves of an
+  // element's border box, or null for any other clip-path.
+  const inset = (e, clip) => {
+    const m = clip.match(/^inset\\(([^()]*)\\)( border-box)?$/);
+    const parts = m && !m[1].includes('round') ? m[1].trim().split(/\\s+/) : [];
+    if (!parts.length || parts.length > 4) return null;
+    const [t, r = t, b = t, l = r] = parts, q = e.getBoundingClientRect();
+    const px = (v, size) => /^-?[\\d.]+%$/.test(v) ? parseFloat(v) / 100 * size : /^-?[\\d.]+(px)?$/.test(v) ? parseFloat(v) : NaN;
+    const d = [px(t, q.height), px(r, q.width), px(b, q.height), px(l, q.width)];
+    return d.some(Number.isNaN) ? null : { left: q.left + d[3], top: q.top + d[0], right: q.right - d[1], bottom: q.bottom - d[2] };
+  };
+  const clips = [];
+  // The root's overflow clips to the viewport, cut below.
+  for (let p = el; p; p = p.parentElement) {
+    const s = getComputedStyle(p);
+    // Overflow is clipped at the padding edge (inside borders and scroll
+    // bars), on each axis that does not show it. It does not apply to inline boxes.
+    if (p !== el && p !== document.documentElement && s.display !== 'inline' && (s.overflowX !== 'visible' || s.overflowY !== 'visible')) {
+      if (transformed(p) || turned(el, p)) return false;
+      const q = p.getBoundingClientRect(), left = q.left + p.clientLeft, top = q.top + p.clientTop;
+      clips.push({ left: s.overflowX === 'visible' ? -Infinity : left, right: s.overflowX === 'visible' ? Infinity : left + p.clientWidth,
+        top: s.overflowY === 'visible' ? -Infinity : top, bottom: s.overflowY === 'visible' ? Infinity : top + p.clientHeight });
+    }
+    if (s.clipPath !== 'none') {
+      if (transformed(p) || (p !== el && turned(el, p))) return false;
+      const q = inset(p, s.clipPath);
+      if (!q) return false;
+      clips.push(q);
+    }
+  }
+  return [...el.getClientRects()].some(r => {
+    let l = Math.max(r.left, 0), t = Math.max(r.top, 0), rt = Math.min(r.right, innerWidth), b = Math.min(r.bottom, innerHeight);
+    for (const q of clips) { l = Math.max(l, q.left); t = Math.max(t, q.top); rt = Math.min(rt, q.right); b = Math.min(b, q.bottom); }
+    return rt - l > 0 && b - t > 0;
+  });
+})`;
 
 let failures = 0;
 const fail = msg => { failures++; console.log(`FAIL ${msg}`); };
 try {
   await cdp('Runtime.enable'); await cdp('Page.enable'); await cdp('Network.enable');
   await cdp('Network.setCacheDisabled', { cacheDisabled: true });
+  await cdp('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
 
   // Every URL in urls.txt (beside this script) must still be served: links in
   // the README, in issues and elsewhere point at them. Add to the list; never
@@ -202,6 +374,7 @@ try {
     const end = `${base}/introduction.html`;
     // The 3 seconds run from just before the navigation, on the monotonic clock.
     const deadline = performance.now() + 3000;
+    resetErrors();
     await cdp('Page.navigate', { url: `${base}/${u}` });
     let at = '';
     let seenAt = Infinity;
@@ -210,8 +383,9 @@ try {
       at = await evaluate('location.href') ?? '';
       if (at === end) seenAt = performance.now();
     }
-    // The arrival counts only if it was seen before the deadline.
-    if (at !== end || seenAt > deadline) fail(`${u}: Chrome is at ${at || 'nothing'} 3 seconds after opening it, not ${end}`);
+    // The arrival counts only if it was seen within the 3 seconds.
+    if (at !== end) fail(`${u}: Chrome did not reach ${end} within 3 seconds; last URL: ${at || 'unknown'}`);
+    else if (seenAt > deadline) fail(`${u}: Chrome first reported ${end} after the 3-second deadline`);
     else console.log(`ok   ${u}: Chrome arrives at introduction.html`);
   }
   // The check-only page is removed before publishing, and the 404 page is no
@@ -221,16 +395,38 @@ try {
   if (!indexed.includes('introduction.html')) fail('the search index does not list the introduction, so the next check proves nothing');
   else if (unwanted.length) fail(`the search index lists ${[...new Set(unwanted)].join(', ')}`);
   else console.log('ok   the search index lists neither the check-only page nor the 404 page');
+  // main.js finds the search box by its id, search-query, and DocFX's script
+  // takes any element with that id for the box: no built page may give the id
+  // to anything else, such as a heading titled "Search query". Each page is
+  // parsed by the browser's own HTML parser (DOMParser), so the id is found
+  // however its markup is spelled (an upper-case attribute name, a character
+  // reference) and not inside a comment. On a page with the search form, the
+  // only element with the id must be the form's search input; on any other
+  // page, no element may have it.
+  const idClash = [];
+  for (const f of (await readdir(root, { recursive: true })).filter(f => f.endsWith('.html'))) {
+    const html = await readFile(join(root, f), 'utf8');
+    const ok = await evaluate(`(() => {
+      const d = new DOMParser().parseFromString(${JSON.stringify(html)}, 'text/html');
+      const owners = [...d.querySelectorAll('[id]')].filter(e => e.id === 'search-query');
+      const input = d.querySelector('form#search input[type=search]');
+      return owners.length === 0 || (owners.length === 1 && owners[0] === input);
+    })()`);
+    if (ok !== true) idClash.push(f);
+  }
+  if (idClash.length) fail(`the id search-query is used other than by the search box, on ${idClash.join(', ')}`);
+  else console.log('ok   no built page uses the id search-query for anything but the search box');
 
   // Every operator page; operators/toc.html is DocFX's contents page for the operators' sidebar, not an operator.
   const pages = ['introduction.html', ...(await readdir(join(root, 'operators'))).filter(f => f.endsWith('.html') && f !== 'toc.html').map(f => `operators/${f}`)];
   for (const page of pages) {
     const { total, live } = await visit(page);
     if (!total || live !== total) fail(`${page}: ${live ?? 0} of ${total ?? 0} diagrams went live`);
-    for (const e of errors) fail(`${page}: console error: ${e}`);
+    const pageErrs = pageErrors();
+    for (const e of pageErrs) fail(`${page}: console error: ${e}`);
     const clipped = await geometryProblems();
     for (const c of clipped) fail(`${page}: ${c}`);
-    if (total && live === total && !errors.length && !clipped.length) console.log(`ok   ${page}`);
+    if (total && live === total && !pageErrs.length && !clipped.length) console.log(`ok   ${page}`);
   }
 
   // The index page must list exactly the catalogue's operators, in catalogue
@@ -373,8 +569,24 @@ try {
     }
     return { linked: out, unsupported };
   }
+  // Waits up to 10 seconds, on the monotonic clock, for a condition in the
+  // page. A reply that arrives after that, as from a page whose main thread was
+  // blocked, does not count. If the condition never holds and a failure message
+  // is given, that is a failure. Returns whether it held.
+  const settle = async (ready, failure) => {
+    const deadline = performance.now() + 10000;
+    for (;;) {
+      const ok = await evaluate(ready);
+      if (performance.now() > deadline) break;
+      if (ok) return true;
+      await sleep(100);
+    }
+    if (failure) fail(failure);
+    return false;
+  };
+  resetErrors();
   await cdp('Page.navigate', { url: `${base}/operators.html` });
-  for (let i = 0; i < 100 && await evaluate("document.readyState") !== 'complete'; i++) await sleep(100);
+  await settle("document.readyState === 'complete'", 'index: operators.html did not finish loading within 10 seconds');
   const { linked = [], unsupported = [] } = await evaluate(`(${indexLinks})()`) ?? {};
   // A link is an entry when the server would serve operators/<id>.html for it.
   const operatorDir = join(root, 'operators');
@@ -400,20 +612,57 @@ try {
   // At operators/missing.html the page must still say what happened, and load
   // its styles, scripts, top bar and search: every request but the page itself
   // succeeds, every stylesheet has rules, the top bar has the same links as on
-  // the introduction, and the search box is enabled, which the template does
-  // once the search index has loaded.
+  // the introduction, the search box is enabled, which the template's script
+  // does on start-up, and a query typed into it finds the Join page.
   // The template's menu toggles link to "#" (this page), so only page links are compared.
   const topBar = "[...document.querySelectorAll('#navbar a[href]')].filter(a => !a.getAttribute('href').startsWith('#')).map(a => a.href).sort().join(' ')";
-  const settle = async ready => { for (let i = 0; i < 100 && !await evaluate(ready); i++) await sleep(100); };
+  // The search box. main.js takes its id off until a reader first uses it.
+  const box = "document.querySelector('#search input')";
   const navReady = `document.readyState === 'complete' && document.querySelectorAll('#navbar a[href]').length > 0
-    && !document.querySelector('#search-query')?.disabled`;
-  errors = []; requests = [];
+    && ${box}?.disabled === false`;
+  // Typing as a reader does: a key press for each character.
+  const press = async (key, text = '', keyCode = 0) => {
+    await cdp('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code: key.length > 1 ? key : undefined, text, windowsVirtualKeyCode: keyCode });
+    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key.length > 1 ? key : undefined, windowsVirtualKeyCode: keyCode });
+  };
+  const type = async s => { for (const ch of s) await press(ch, ch, ch.toUpperCase().charCodeAt(0)); };
+  // The box's state, and the pages its visible search results link to (as
+  // full URLs without the query). The status counts only if some of it shows
+  // where it is, next to the box; a result, if some of it shows once scrolled
+  // into view as a reader could (visibleArea, as for the sidebar's links).
+  const boxState = `(() => { const b = ${box}, st = document.querySelector('#search [role=status]');
+    return { enabled: b?.disabled === false, focused: !!b && document.activeElement === b, busy: b?.getAttribute('aria-busy') ?? null,
+      status: (${visibleArea})(st, false) ? st.textContent.trim() : '', value: b?.value ?? null, state: b?.form?.dataset.searchState ?? null,
+      results: (() => { const x = scrollX, y = scrollY;
+        const shown = [...document.querySelectorAll('#search-results .sr-item a[href]')].filter(a => (${visibleArea})(a, true))
+          .map(a => { const u = new URL(a.href); return u.origin + u.pathname; });
+        scrollTo({ left: x, top: y, behavior: 'instant' });
+        return shown; })() }; })()`;
+  // Waits up to 10 seconds for the results to list a page; returns the last state.
+  const resultsWith = async url => {
+    let s = {};
+    for (let i = 0; i < 100; i++) { s = await evaluate(boxState) ?? {}; if (s.results?.includes(url)) break; await sleep(100); }
+    return s;
+  };
+  const joinPage = `${base}/operators/join.html`;
+  // The search files the server was asked for since `from`, and the workers
+  // Chrome started since `workersFrom`. One use of the box must start one
+  // worker, which asks for its script and the index once each.
+  const searchFiles = from => served.slice(from).filter(p => p === `${prefix}public/search-worker.min.js` || p === `${prefix}index.json`);
+  const countProblems = (from, workersFrom, where) => {
+    const files = served.slice(from);
+    const n = { 'worker script': files.filter(p => p === `${prefix}public/search-worker.min.js`).length,
+      'index': files.filter(p => p === `${prefix}index.json`).length, 'worker': workers.length - workersFrom };
+    return Object.entries(n).filter(([, k]) => k !== 1).map(([what, k]) => `${where}: one use of the box gave ${k} ${what} requests or starts, not 1`);
+  };
+  resetErrors(); requests = [];
   await cdp('Page.navigate', { url: `${base}/introduction.html` });
-  await settle(navReady);
+  await settle(navReady, 'introduction.html: the top bar and the search box did not load within 10 seconds');
   const introBar = await evaluate(topBar);
-  errors = []; requests = [];
+  resetErrors(); requests = [];
+  const from404 = served.length, workers404 = workers.length;
   const loader404 = (await cdp('Page.navigate', { url: `${base}/operators/missing.html` })).result?.loaderId;
-  await settle(navReady);
+  const loaded404 = await settle(navReady);
   // Only this navigation's requests count: a request the previous page left
   // unfinished may fail after the navigation and must not be blamed on this page.
   const own = requests.filter(r => r.loader === loader404);
@@ -421,8 +670,18 @@ try {
     heading: await evaluate("document.querySelector('article h1')?.textContent.trim()"),
     sheets: await evaluate("[...document.styleSheets].map(s => { try { return s.cssRules.length; } catch { return 0; } })") ?? [],
     bar: await evaluate(topBar),
-    search: await evaluate("document.querySelector('#search-query')?.disabled === false"),
+    search: await evaluate(`${box}?.disabled === false`),
+    early: searchFiles(from404),
   };
+  // Search loads on the first click in the box; once it is ready, a query
+  // typed into the box (clicked again, to be sure it has focus) must find the
+  // Join page. The checks below on equality.html cover the loading itself.
+  await click(box);
+  const ready404 = await settle('window.docfx?.searchReady === true');
+  await click(box);
+  await type('join');
+  const found404 = await resultsWith(joinPage);
+  const counts404 = countProblems(from404, workers404, 'search');
   const page = own.find(r => r.type === 'Document');
   const failed = own.filter(r => r !== page && r.status !== 200).map(r => `${r.url} (${r.status})`);
   if (own.length < 3) failed.push(`only ${own.length} requests were tied to the page, so this check proves little`);
@@ -433,11 +692,16 @@ try {
     ...failed.map(f => `request failed: ${f}`),
     ...(missing.sheets.length >= 2 && missing.sheets.every(n => n > 0) ? [] : [`stylesheet rules ${JSON.stringify(missing.sheets)}`]),
     ...(introBar && missing.bar === introBar ? [] : [`top bar "${missing.bar}", on the introduction "${introBar}"`]),
-    ...(missing.search ? [] : ['the search box is still disabled']),
-    ...errors.map(e => `console error: ${e}`),
+    ...(missing.search ? [] : ['the search box is disabled']),
+    ...(loaded404 ? [] : ['the top bar and the search box did not load within 10 seconds']),
+    ...missing.early.map(f => `before the box was used, the server was asked for ${f}`),
+    ...(ready404 ? [] : ['search was not ready 10 seconds after a click in the box']),
+    ...counts404,
+    ...(found404.results?.includes(joinPage) ? [] : [`search for "join" lists ${JSON.stringify(found404.results ?? [])}, not ${joinPage}`]),
+    ...pageErrors().map(e => `console error: ${e}`),
   ];
   for (const p of problems404) fail(`404 page at operators/missing.html: ${p}`);
-  if (!problems404.length) console.log('ok   404 page at operators/missing.html: styles, top bar and search load');
+  if (!problems404.length) console.log('ok   404 page at operators/missing.html: styles, top bar and search work');
 
   // The navigation readers get is drawn by the template's script; each menu is
   // checked on its own, as drawn. The top bar on the introduction must link to
@@ -464,30 +728,16 @@ try {
   // navigated to. The sidebar is checked both on operators.html and on an
   // operator page one folder down (where.html), and on each the link to the
   // page itself must be visible.
-  // A link counts as visible only if some of it shows once it is scrolled into
-  // view: its box, cut down to the viewport and to every ancestor that clips
-  // its overflow (such as a collapsed list with max-height 0 and overflow
-  // hidden), must keep some area. (A hit test is not used: it skips an element
-  // with pointer-events: none, as the template's link to the current page is,
-  // and misses a link whose text wraps.)
-  const shown = `a => {
-    if (!a.checkVisibility({ checkOpacity: true, visibilityProperty: true })) return false;
-    a.scrollIntoView({ block: 'center', inline: 'nearest' });
-    const r = a.getBoundingClientRect();
-    let l = Math.max(r.left, 0), t = Math.max(r.top, 0), rt = Math.min(r.right, innerWidth), b = Math.min(r.bottom, innerHeight);
-    for (let p = a.parentElement; p && p !== document.documentElement; p = p.parentElement) {
-      const s = getComputedStyle(p);
-      if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
-      const q = p.getBoundingClientRect();
-      l = Math.max(l, q.left); t = Math.max(t, q.top); rt = Math.min(rt, q.right); b = Math.min(b, q.bottom);
-    }
-    return rt - l > 0 && b - t > 0;
-  }`;
+  // A link counts as visible only if some of it shows once scrolled into view
+  // as a reader could (see visibleArea).
+  const shown = `a => (${visibleArea})(a, true)`;
   const visibleLinks = sel => evaluate(`[...document.querySelectorAll('${sel}')].filter(${shown}).map(a => a.href)`);
   async function click(expr) {
-    await evaluate(`(${expr}).scrollIntoView({ block: 'center' })`);
+    await evaluate(`(${reveal})(${expr})`);
     await sleep(150);
     const p = await evaluate(`(() => { const r = (${expr}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    // No such element: there is nothing to click, and the caller's own check fails.
+    if (!p) return;
     for (const type of ['mousePressed', 'mouseReleased'])
       await cdp('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 });
     await sleep(300);
@@ -499,15 +749,23 @@ try {
   const hitInfo = href => evaluate(`(() => {
     const a = [...document.querySelectorAll('#toc a[href]')].find(x => x.href === ${JSON.stringify(href)});
     if (!a) return 'no such link';
-    a.scrollIntoView({ block: 'center', inline: 'nearest' });
+    (${reveal})(a);
     const r = a.getBoundingClientRect();
     const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     const name = h ? h.localName + (h.id ? '#' + h.id : '') + (typeof h.className === 'string' && h.className ? '.' + h.className.trim().replace(/ +/g, '.') : '') : 'nothing';
+    const clips = [], moves = [];
+    for (let p = a; p; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if (s.clipPath !== 'none') clips.push('<' + p.localName + '> ' + s.clipPath);
+      if (s.transform !== 'none' || s.scale !== 'none' || s.rotate !== 'none') moves.push('<' + p.localName + '> ' + [s.transform, s.scale, s.rotate].join(' '));
+    }
     return 'rect ' + [r.left, r.top, r.width, r.height].map(Math.round).join(',') + ' in ' + innerWidth + 'x' + innerHeight
-      + ', ' + a.getClientRects().length + ' line box(es); the hit test lands on <' + name + '> "' + (h?.textContent ?? '').trim().slice(0, 40) + '"';
+      + ', ' + a.getClientRects().length + ' line box(es); the hit test lands on <' + name + '> "' + (h?.textContent ?? '').trim().slice(0, 40) + '"'
+      + (clips.length ? '; clip-path on ' + clips.join(', ') : '') + (moves.length ? '; transform on ' + moves.join(', ') : '');
   })()`);
   const sidebar = async (page, expandAll) => {
-    await settle(`document.readyState === 'complete' && document.querySelectorAll('#toc a[href]').length > 0`);
+    await settle(`document.readyState === 'complete' && document.querySelectorAll('#toc a[href]').length > 0`,
+      `navigation: operators' sidebar on ${page}: the sidebar did not appear within 10 seconds`);
     const found = await links('#toc a[href]') ?? [];
     const visible = new Set(await visibleLinks('#toc a[href]') ?? []);
     const problems = [...menuProblems(`operators' sidebar on ${page}`, found, wantSide),
@@ -525,9 +783,9 @@ try {
     }
     return problems;
   };
-  errors = []; requests = [];
+  resetErrors(); requests = [];
   await cdp('Page.navigate', { url: `${base}/introduction.html` });
-  await settle(navReady);
+  await settle(navReady, 'navigation: introduction.html: the top bar and the search box did not load within 10 seconds');
   const barLinks = await links('#navbar a[href]') ?? [];
   const seen = new Set(await visibleLinks('#navbar a[href]') ?? []);
   const toggles = await evaluate("document.querySelectorAll('#navbar [data-bs-toggle=dropdown]').length") ?? 0;
@@ -542,20 +800,248 @@ try {
   const operatorsLink = `[...document.querySelectorAll('#navbar a[href]')].find(a => a.href === '${base}/operators.html')`;
   if (await evaluate(`!!${operatorsLink}`)) {
     await click(operatorsLink);
-    await settle(`location.href === '${base}/operators.html'`);
+    await settle(`location.href === '${base}/operators.html'`, `navigation: clicking the top bar's Operators link did not open operators.html within 10 seconds`);
     const at = await evaluate('location.href');
     if (at !== `${base}/operators.html`) navProblems.push(`clicking the top bar's Operators link leads to ${at}`);
     else navProblems.push(...await sidebar('operators.html', true));
   } else navProblems.push('the top bar has no Operators link to click');
+  resetErrors();
   await cdp('Page.navigate', { url: `${base}/operators/where.html` });
   navProblems.push(...await sidebar('operators/where.html'));
+  // Let where.html's diagram finish loading before leaving, so that none of
+  // its requests is cut off by the next navigation.
+  let whereLive = false;
+  for (let i = 0; i < 300 && !whereLive; i++) {
+    whereLive = !!await evaluate("[...document.querySelectorAll('.trill-marbles')].some(d => d) && [...document.querySelectorAll('.trill-marbles')].every(d => d.dataset.ready === 'live')");
+    if (!whereLive) await sleep(100);
+  }
+  if (!whereLive) navProblems.push('operators/where.html: its diagram did not go live within 30 seconds');
   for (const p of navProblems) fail(`navigation: ${p}`);
+  for (const e of pageErrors()) fail(`operators/where.html: console error: ${e}`);
   if (!navProblems.length)
     console.log(`ok   navigation: the top bar shows its ${wantBar.length} pages; clicking Operators opens the sidebar of all ${wantSide.length}, on operators.html and on where.html`);
 
+  // Search starts only when a reader first uses the search box (main.js in
+  // template/public). A cold load of operators/join.html, waited on until its
+  // diagram is live and for 3 seconds more, must fetch neither the search
+  // worker nor the search index: the server counts every request, a worker's
+  // included, and Chrome must start no worker at all (the diagram uses none).
+  // The template's start-up must have finished, with the box enabled.
+  {
+    const from = served.length, workersFrom = workers.length;
+    const { total, live } = await visit('operators/join.html');
+    await sleep(3000);
+    const started = await evaluate(`window.docfx?.ready === true && ${box}?.disabled === false`);
+    const early = [...searchFiles(from).map(p => `the server was asked for ${p}`),
+      ...workers.slice(workersFrom).map(w => `Chrome started a ${w.type}, ${w.url}`)];
+    if (!total || live !== total) fail(`search: on operators/join.html only ${live ?? 0} of ${total ?? 0} diagrams went live`);
+    if (!started) fail("search: on operators/join.html the template's start-up did not finish with the search box enabled");
+    for (const p of early) fail(`search: the cold load of operators/join.html, before the box was used: ${p}`);
+    const joinErrors = pageErrors();
+    for (const e of joinErrors) fail(`search: on operators/join.html: console error: ${e}`);
+    if (total && live === total && started && !early.length && !joinErrors.length)
+      console.log('ok   search: a cold load of operators/join.html fetches no search worker or index and starts no worker');
+  }
+  // The rest runs on equality.html, which has no diagram, each scenario on a
+  // fresh load of it. The server can hold the search index back until the
+  // check releases it, so the check can act while search loads. While it
+  // loads, the box must stay enabled and keep focus, be marked busy, and show
+  // a visible status that says so. Before the release, the server must be
+  // holding exactly one index request; one use of the box must start exactly
+  // one worker.
+  const holdIndex = () => { let release; indexHold = new Promise(r => { release = r; }); return () => { indexHold = null; release(); }; };
+  const loadingProblems = (s, where, after) => [
+    ...(s.enabled ? [] : ['the box is disabled']),
+    ...(s.focused ? [] : ['the box does not have focus']),
+    ...(s.busy === 'true' ? [] : [`the box is not marked aria-busy (${s.busy})`]),
+    ...(/loading/i.test(s.status ?? '') ? [] : [`no visible status says search is loading ("${s.status ?? ''}")`]),
+  ].map(p => `${where}: while the index loads, after ${after}: ${p}`);
+  const pendingProblems = (from, where) => {
+    const asked = served.slice(from).filter(p => p === `${prefix}index.json`).length;
+    return asked === 1 && held === 1 ? []
+      : [`${where}: before the index was released, the server had ${asked} index requests and was holding ${held}, not 1 and 1`];
+  };
+  const openFresh = async (page, where) => {
+    resetErrors();
+    const from = served.length, workersFrom = workers.length;
+    await cdp('Page.navigate', { url: `${base}/${page}` });
+    const problems = [];
+    if (!await settle(`document.readyState === 'complete' && window.docfx?.ready === true`))
+      problems.push(`${where}: on ${page} the template's start-up did not finish within 10 seconds`);
+    if (!await evaluate(`${box}?.disabled === false`)) problems.push(`${where}: on ${page} the box is disabled before first use`);
+    problems.push(...searchFiles(from).map(p => `${where}: ${page}, before the box was used: the server was asked for ${p}`));
+    return { problems, from, workersFrom };
+  };
+  const tabIntoBox = async () => { for (let i = 0; i < 40 && !(await evaluate(boxState))?.focused; i++) await press('Tab', '', 9); };
+  const scenarioEnd = (where, problems, ok, expectedError) => {
+    for (const e of pageErrors()) if (!expectedError?.test(e)) problems.push(`${where}: console error: ${e}`);
+    for (const p of problems) fail(p);
+    if (!problems.length) console.log(`ok   ${where}: ${ok}`);
+  };
+  const tumbling = `${base}/operators/tumbling-window.html`;
+  // Ctrl+A, as a reader selects the box's text from the keyboard.
+  const selectAll = async () => {
+    await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2, commands: ['selectAll'] });
+    await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
+  };
+  // The box must have focus and hold the query.
+  const holds = (s, where, when, query = 'join') => [
+    ...(s.focused ? [] : [`${where}: ${when}, the box does not have focus`]),
+    ...(s.value === query ? [] : [`${where}: ${when}, the box holds "${s.value}", not "${query}"`]),
+  ];
+  {
+    // Keyboard only: Tab moves focus into the box, then a query is typed
+    // before the index is ready. It must be kept and run once the index is,
+    // with focus still in the box. Then Ctrl+A and a second query, typed once
+    // the index is ready, must change the results.
+    const where = 'search (keyboard)';
+    const release = holdIndex();
+    const { problems, from, workersFrom } = await openFresh('equality.html', where);
+    await tabIntoBox();
+    await sleep(300);
+    problems.push(...loadingProblems(await evaluate(boxState) ?? {}, where, 'Tab moved focus into the box'));
+    await type('join');
+    await sleep(300);
+    const typed = await evaluate(boxState) ?? {};
+    problems.push(...loadingProblems(typed, where, 'typing "join"'));
+    problems.push(...pendingProblems(from, where));
+    await shot('search-loading');
+    release();
+    const done = await resultsWith(joinPage);
+    if (typed.value !== 'join' || !done.results?.includes(joinPage))
+      problems.push(`${where}: the query typed while the index loaded was "${typed.value}" in the box and listed ${JSON.stringify(done.results ?? [])}, not "join" and ${joinPage}`);
+    else if (done.busy !== null || done.status || done.state)
+      problems.push(`${where}: once the index was ready the box still shows it loading (aria-busy ${done.busy}, status "${done.status}")`);
+    problems.push(...holds(done, where, 'once the first results showed'));
+    if (done.results?.includes(tumbling)) problems.push(`${where}: "join" already lists ${tumbling}, so the second query proves nothing`);
+    await selectAll();
+    await type('tumbling');
+    const later = await resultsWith(tumbling);
+    if (later.value !== 'tumbling' || !later.results?.includes(tumbling) || JSON.stringify(later.results) === JSON.stringify(done.results))
+      problems.push(`${where}: the second query, typed after Ctrl+A once the index was ready, is "${later.value}" in the box and listed ${JSON.stringify(later.results ?? [])}, not "tumbling" and ${tumbling}`);
+    problems.push(...countProblems(from, workersFrom, where));
+    scenarioEnd(where, problems, 'Tab and a query typed while the index loads: the box keeps focus, says it is loading, and runs the query once ready; Ctrl+A and a second query run too');
+  }
+  {
+    // A click in the box starts search too. Enter while the index loads must
+    // not submit the form, which would reload the page; once the index is
+    // released, the query typed before must run, and Enter must keep it.
+    // Before and after each Enter, the box must have focus and hold the query.
+    const where = 'search (click)';
+    const release = holdIndex();
+    const { problems, from, workersFrom } = await openFresh('equality.html', where);
+    await click(box);
+    problems.push(...loadingProblems(await evaluate(boxState) ?? {}, where, 'a click in the box'));
+    await type('join');
+    await evaluate('window.searchCheckMark = true');
+    const stays = async when => {
+      const a = await evaluate("({ href: location.href, same: window.searchCheckMark === true })") ?? {};
+      return a.same && a.href === `${base}/equality.html` ? [] : [`${where}: Enter ${when} left the page for ${a.href}`];
+    };
+    problems.push(...holds(await evaluate(boxState) ?? {}, where, 'before Enter while the index loads'));
+    await press('Enter', '\r', 13);
+    await sleep(500);
+    problems.push(...await stays('while the index loads'));
+    problems.push(...holds(await evaluate(boxState) ?? {}, where, 'after Enter while the index loads'));
+    problems.push(...pendingProblems(from, where));
+    release();
+    if (!await settle('window.docfx?.searchReady === true')) problems.push(`${where}: search was not ready 10 seconds after the index was released`);
+    const done = await resultsWith(joinPage);
+    if (!done.results?.includes(joinPage))
+      problems.push(`${where}: the query typed while the index loaded was "${done.value}" in the box and listed ${JSON.stringify(done.results ?? [])}, not "join" and ${joinPage}`);
+    problems.push(...holds(done, where, 'before Enter once the index was ready'));
+    await press('Enter', '\r', 13);
+    await sleep(500);
+    problems.push(...await stays('once the index was ready'));
+    const after = await evaluate(boxState) ?? {};
+    problems.push(...holds(after, where, 'after Enter once the index was ready'));
+    if (done.results?.includes(joinPage) && !after.results?.includes(joinPage)) problems.push(`${where}: after Enter the results no longer list ${joinPage}`);
+    problems.push(...countProblems(from, workersFrom, where));
+    scenarioEnd(where, problems, 'a click starts it; Enter keeps the page, the focus and the query while the index loads and once it is ready; the query runs');
+  }
+  // When search fails to start, the box must keep the query, stay enabled,
+  // stop being busy, and show a visible message that asks the reader to reload.
+  const failedProblems = (s, where, ok) => ok && /reload/i.test(s.status ?? '') && s.busy === null && s.value === 'join' && s.enabled ? []
+    : [`${where}: the box should keep "join", stay enabled, drop aria-busy and show a visible message to reload; it holds "${s.value}", enabled ${s.enabled}, aria-busy ${s.busy}, status "${s.status}", state ${s.state}`];
+  // Records, in the page, when the box first gets focus (the first use in
+  // these scenarios), and reads the time since then with the box's state.
+  const markFirstFocus = `(${box}).addEventListener('focus', () => { window.searchCheckFocusAt ??= performance.now(); })`;
+  const sinceFocus = `({ s: ${boxState}, t: performance.now() - window.searchCheckFocusAt })`;
+  const definiteFailure = 'Search failed. Reload the page.';
+  {
+    // The worker's script fails to load (the server answers it with 404): the
+    // message must come within 5 seconds of first use, well before main.js's
+    // 10-second wait. 12 seconds after first use, when that wait would have ended, the
+    // box must still hold the query, enabled and not busy, and still show the
+    // message that search failed.
+    const where = 'search (worker fails)';
+    failWorker = true;
+    const { problems, from } = await openFresh('equality.html', where);
+    await evaluate(markFirstFocus);
+    await tabIntoBox();
+    await type('join');
+    // The 5 seconds run from first focus, timed in the page.
+    let first = {};
+    for (let i = 0; i < 100; i++) { first = await evaluate(sinceFocus) ?? {}; if (first.s?.state === 'failed' || !(first.t < 5000)) break; await sleep(100); }
+    const ok = first.s?.state === 'failed' && first.t <= 5000;
+    if (!ok) problems.push(`${where}: the box's state was ${first.s?.state} when read ${((first.t ?? NaN) / 1000).toFixed(1)} s after first focus; it must be failed within 5 s`);
+    problems.push(...failedProblems(first.s ?? {}, where, true));
+    await shot('search-failed');
+    let later = {};
+    for (let i = 0; i < 200; i++) { later = await evaluate(sinceFocus) ?? {}; if (later.t >= 12000) break; await sleep(100); }
+    failWorker = false;
+    problems.push(...failedProblems(later.s ?? {}, `${where}, 12 seconds after first use`, true));
+    if (later.s?.status !== definiteFailure)
+      problems.push(`${where}: 12 seconds after first use the status reads "${later.s?.status}", not "${definiteFailure}"`);
+    const asked = served.slice(from).filter(p => p === `${prefix}public/search-worker.min.js`).length;
+    if (asked !== 1) problems.push(`${where}: the server was asked for the worker script ${asked} times, not once, so the failure proves little`);
+    // The template logs the worker's failure itself, with exactly this text;
+    // any other console error or exception fails.
+    scenarioEnd(where, problems, 'when the worker fails to load, the box keeps the query and keeps asking the reader to reload',
+      /^Error occurred at search-worker\. message: undefined$/);
+  }
+  {
+    // The index is held back until main.js's message appears. The first
+    // visible instruction to reload must not come before 9 seconds after first
+    // focus, timed in the page, and must come by 12 seconds (main.js waits 10
+    // seconds). Until then, the server must hold the one index request. Once
+    // the server releases the index, the query must still run, and the
+    // scenario must have started one worker and fetched the index once.
+    const where = 'search (delayed index)';
+    const release = holdIndex();
+    const { problems, from, workersFrom } = await openFresh('equality.html', where);
+    await evaluate(markFirstFocus);
+    await tabIntoBox();
+    await type('join');
+    let shownAt = null, notHeld = 0, s = {};
+    // The worker's index request reaches the server shortly after first use.
+    for (let i = 0; i < 50 && held !== 1; i++) await sleep(100);
+    for (let i = 0; i < 200; i++) {
+      const now = await evaluate(sinceFocus) ?? {};
+      s = now.s ?? {};
+      if (/reload/i.test(s.status ?? '')) { shownAt = now.t; break; }
+      if (held !== 1) notHeld++;
+      if (now.t > 16000) break;
+      await sleep(100);
+    }
+    if (shownAt === null || shownAt < 9000 || shownAt > 12000)
+      problems.push(`${where}: the message to reload came ${shownAt === null ? 'not at all within 16 s' : `${(shownAt / 1000).toFixed(1)} s`} after first focus, not between 9 and 12 s`);
+    if (shownAt !== null && s.state !== 'failed') problems.push(`${where}: when the message to reload showed, the box's state was ${s.state}, not failed`);
+    if (notHeld) problems.push(`${where}: the server was not holding exactly one index request at ${notHeld} checks before the message`);
+    problems.push(...failedProblems(s, where, shownAt !== null));
+    // The polls stop at the message, so check the held request here too.
+    problems.push(...pendingProblems(from, where));
+    release();
+    const done = await resultsWith(joinPage);
+    if (!done.results?.includes(joinPage) || done.state || done.status)
+      problems.push(`${where}: once the index arrived late, the query listed ${JSON.stringify(done.results ?? [])}, state ${done.state}, status "${done.status}"; want ${joinPage} and no message`);
+    problems.push(...countProblems(from, workersFrom, where));
+    scenarioEnd(where, problems, 'the box asks the reader to reload after 10 seconds, and the query runs when the index arrives');
+  }
+
   // A drag that moves output past the inputs' 0..16 range must widen the axis,
   // not clip: move the last one-tick input of the tumbling window to the end.
-  await visit('operators/tumbling-window.html');
+  await visitLive('operators/tumbling-window.html');
   // Input marbles carry a <title>; legend swatches do not. The last one is the event at 9.
   // Moving it 5 ticks (9 to 14) takes its output past 16. The axis must stay
   // frozen during the drag, so the circle is still under the pointer just
@@ -580,7 +1066,7 @@ try {
   // must widen for the label too. Shorten LeftOuterJoin's a:3 [6,8) to one
   // tick, then move it to [15,16): its output a:3+none [15,16) has a label
   // wider than its bar.
-  await visit('operators/left-outer-join.html');
+  await visitLive('operators/left-outer-join.html');
   const a3 = "[...document.querySelectorAll('.trill-marbles g.ev')].find(g => g.querySelector('title')?.textContent.startsWith('[6, 8)  a:3'))";
   await drag(`${a3}.querySelector('.grip')`, -1);
   await drag("[...document.querySelectorAll('.trill-marbles g.ev')].find(g => g.querySelector('title')?.textContent.startsWith('[6, 7)  a:3')).querySelector('.fill')", 9);
@@ -594,7 +1080,7 @@ try {
   // The check-only page holds two diagrams. Widening one diagram's axis must
   // not change another's drag scale: widen Tumbling's axis, then a 3-tick drag
   // of Join's first input must move it from [1,5) to [4,8).
-  await visit('check/two-diagrams.html');
+  await visitLive('check/two-diagrams.html');
   const onPage = id => `document.querySelector('.trill-marbles[data-op=${id}]')`;
   await drag(`[...${onPage('tumbling-window')}.querySelectorAll('g.ev')].filter(g => g.querySelector('title') && g.querySelector('circle')).at(-1)`, 5);
   // Without this precondition the scenario proves nothing: Join's drag can
@@ -613,7 +1099,7 @@ try {
   else console.log('ok   two-diagram page: one diagram\'s axis does not change another\'s drag');
   await scenarioErrors('two-diagram page drags');
 
-  await visit('operators/join.html');
+  await visitLive('operators/join.html');
   await shot('join');
   const before = await evaluate("document.querySelector('.trill-marbles').dataset.output");
   await drag("document.querySelector('.trill-marbles .ev .fill')", 3);
@@ -622,8 +1108,9 @@ try {
   await scenarioErrors('join drag');
   await shot('join-after-drag');
   await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
-  await visit('operators/left-outer-join.html');
+  await visitLive('operators/left-outer-join.html');
   await shot('left-outer-join-dark');
+  for (const e of pageErrors()) fail(`operators/left-outer-join.html (dark): console error: ${e}`);
 
   // The diagrams' palette must follow the site's theme, whatever the OS
   // prefers. With the OS preference emulated light and then dark, each theme
