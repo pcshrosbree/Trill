@@ -332,7 +332,6 @@ namespace SimpleTesting
         internal static readonly (string Cell, int Issue, string Reason)[] Exclusions =
         {
             ("ShardedPartitionedInt", 154, "after ReDistribute, a partition punctuation carries the default partition key"),
-            ("GroupAggregateCountRecordClassOrNull", 206, "the default comparer throws on a null key whose class implements IEquatable<T>"),
             (null, 149, "not written: the generated Shuffle runs only with reduce arity above 1, and every selector here is total"),
             (null, 145, "not written: columnar partitioned array ingress; the partitioned input here is an observable with int keys"),
         };

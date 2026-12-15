@@ -820,7 +820,7 @@ namespace SimpleTesting
         public void NullTestIsAReferenceTestInCSharp()
             => StringAssert.Contains(
                 EqualityComparerExpression<StructKeyPrivateThrowingEquality>.Default.GetEqualsExpr().ExpressionToCSharp(),
-                "((((System.Object)left.c) == null) ? (((System.Object)right.c) == null) : ((((System.Object)right.c) == null) ? false : left.c.Equals(right.c)))");
+                "((((System.Object)left.c) == null) ? (((System.Object)right.c) == null) : ((((System.Object)right.c) == null) ? false : System.Collections.Generic.EqualityComparer<SimpleTesting.StructKeyThrowingEquality>.Default.Equals(left.c, right.c)))");
 
         // KEY(0) holds null; KEY(N) holds a member with value N.
         private static string NullAnswers<TKey>(Func<int, TKey> key)

@@ -1,7 +1,6 @@
 /// F# values as grouping keys over int payloads, each checked against the same count grouped by an int key.
 module FSharpTesting.KeyTests
 
-open System
 open Microsoft.StreamProcessing
 open Microsoft.VisualStudio.TestTools.UnitTesting
 open FSharpTesting.Harness
@@ -45,32 +44,6 @@ let private countByValueOption (values: int list) =
     )
     |> List.sort
 
-/// The first two frames of a stack trace, without file names.
-let private topFrames (e: exn) =
-    if isNull e.StackTrace then
-        []
-    else
-        e.StackTrace.Split('\n')
-        |> Array.map (fun l -> l.Trim())
-        |> Array.truncate 2
-        |> Array.map (fun l -> l.Split(" in ").[0])
-        |> List.ofArray
-
-/// #206 shows as a NullReferenceException from the grouping operator's work on the option key: in row mode in a
-/// compiled lambda over the option that GroupNestedPipe calls, in the columnar modes in the generated group class.
-let private issue206 =
-    let shows (e: System.NullReferenceException) =
-        match topFrames e with
-        | first :: _ when Text.RegularExpressions.Regex.IsMatch(first, @"^at GeneratedGroupStreamable_\d+\.OnNext\(") ->
-            true
-        | [ first; second ] ->
-            first.StartsWith "at lambda_method"
-            && first.EndsWith "FSharpOption`1)"
-            && second.StartsWith "at Microsoft.StreamProcessing.GroupNestedPipe`3.OnNext("
-        | _ -> false
-
-    Some { Issue = "#206"; Modes = allModes; Shows = raised<System.NullReferenceException, _> shows }
-
 [<TestClass>]
 type KeyTests() =
 
@@ -87,4 +60,4 @@ type KeyTests() =
     [<TestMethod>]
     member _.``An option key, None included, counts as an int key does``() =
         let expected = countByInt [ 1; 0; 0 ]
-        expect issue206 (returned expected) (fun () -> countByOption [ 1; 0; 0 ])
+        expect None (returned expected) (fun () -> countByOption [ 1; 0; 0 ])

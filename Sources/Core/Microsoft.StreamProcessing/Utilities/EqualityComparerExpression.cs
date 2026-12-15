@@ -356,11 +356,11 @@ namespace Microsoft.StreamProcessing
                     if (type.ImplementsIEquatable())
                     {
                         // then fall back to using lambdas of the form:
-                        // (x,y) => x.IEquatable<T>.Equals(y)
-                        // (x) => x.GetHashCode()
+                        // (x,y) => EqualityComparer<T>.Default.Equals(x, y)
+                        // (x) => EqualityComparer<T>.Default.GetHashCode(x)
                         var genericInstanceOfComparerExpressionForIEquatable = typeof(ComparerExpressionForIEquatable<>).MakeGenericType(type);
-                        var ctorForComparerExpressionForIEquatable = genericInstanceOfComparerExpressionForIEquatable.GetTypeInfo().GetConstructor(Type.EmptyTypes);
-                        var comparerExpression = ctorForComparerExpressionForIEquatable.Invoke(Array.Empty<object>());
+                        var ctorForComparerExpressionForIEquatable = genericInstanceOfComparerExpressionForIEquatable.GetTypeInfo().GetConstructor(new[] { typeof(bool) });
+                        var comparerExpression = ctorForComparerExpressionForIEquatable.Invoke(new object[] { true });
                         comparer = (IEqualityComparerExpression<T>)comparerExpression;
                         EqualityComparerExpressionCache.Add(comparer);
                         return comparer;
@@ -974,10 +974,18 @@ namespace Microsoft.StreamProcessing
 
     internal sealed class ComparerExpressionForIEquatable<T> : PrimitiveEqualityComparerExpression<T> where T : IEquatable<T>
     {
-        public ComparerExpressionForIEquatable()
+        // For the types registered above, whose Equals(T) and GetHashCode() nothing hides.
+        public ComparerExpressionForIEquatable() : this(throughDefaultComparer: false) { }
+
+        // throughDefaultComparer is for any other type that implements IEquatable<T>. Compiled, x.Equals(y) calls
+        // IEquatable<T>.Equals and obj.GetHashCode() the virtual method, but generated C# binds them on the type itself,
+        // which can pick a public Equals(T) beside an explicit IEquatable<T>.Equals, or a GetHashCode that hides the
+        // override. Through EqualityComparer<T>.Default, compiled and generated code call the same methods, and a null
+        // equals only null and hashes to 0.
+        public ComparerExpressionForIEquatable(bool throughDefaultComparer)
             : base(
-                equalsExpr: (x, y) => x.Equals(y),
-                getHashCodeExpr: (obj) => obj.GetHashCode())
+                equalsExpr: throughDefaultComparer ? (x, y) => EqualityComparer<T>.Default.Equals(x, y) : (Expression<Func<T, T, bool>>)((x, y) => x.Equals(y)),
+                getHashCodeExpr: throughDefaultComparer ? obj => EqualityComparer<T>.Default.GetHashCode(obj) : (Expression<Func<T, int>>)(obj => obj.GetHashCode()))
         { }
     }
 
