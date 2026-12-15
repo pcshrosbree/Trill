@@ -16,15 +16,6 @@ public sealed class BothModesTests
     /// <summary>Entries whose two modes differ because of an open issue: entry id to issue number.</summary>
     static readonly Dictionary<string, int> KnownDifferences = new()
     {
-        // Columnar mode throws while the query is built: Ev is a class with default equality.
-        ["clip-event-duration"] = 159,
-        // FollowedByImmediate clips with the same operator, so it throws the same way.
-        ["followed-by-immediate"] = 159,
-        ["followed-by-immediate-two-streams"] = 159,
-        // Chop (Beat) refuses Ev in columnar mode; RepetitiveHoppingWindowLifetime ends with a Chop.
-        ["repetitive-hopping-window"] = 164,
-        ["chop"] = 164,
-        ["stitch"] = 164,
         // Columnar mode throws NullReferenceException while the query runs.
         ["quantize-lifetime"] = 163,
         ["progressive-quantize-lifetime"] = 163,
@@ -45,6 +36,16 @@ public sealed class BothModesTests
         // Clip falls back when its left input is start-edge-only (#41), as both operators make it.
         ["consecutive-pairs"] = ClipNeedsComparer,
         ["sessionize"] = ClipNeedsComparer,
+        // Ev's default comparer compares its members, which Trill expects to compare values, so Clip, and the clip inside
+        // FollowedByImmediate, fall back on other inputs too; the pages say so.
+        ["clip-event-duration"] = ClipNeedsComparer,
+        ["followed-by-immediate"] = ClipNeedsComparer,
+        ["followed-by-immediate-two-streams"] = ClipNeedsComparer,
+        // For the same reason Beat falls back: Chop uses it, RepetitiveHoppingWindowLifetime ends with a Chop, and in
+        // stitch's query the Chop's Beat is the only fallback reported.
+        ["chop"] = BeatNeedsComparer,
+        ["repetitive-hopping-window"] = BeatNeedsComparer,
+        ["stitch"] = BeatNeedsComparer,
         // Payloads that columnar mode cannot hold in columns.
         ["distinct"] = "TypeNotColumnar String: field _stringLength is not public",
         ["pivot"] = "TypeNotColumnar Int32[]: the type has no public parameterless constructor",
@@ -61,6 +62,8 @@ public sealed class BothModesTests
 
     const string ClipNeedsComparer = "NotSupported : Type of payload, 'TrillDocs.Ev', to Clip does not have a valid equality operator for columnar mode. "
         + "Its equality and hash expressions may use the payload only to read its fields or properties; set such a comparer on the left input with SetProperty().PayloadEqualityComparer.";
+
+    const string BeatNeedsComparer = "NotSupported : Type of payload, 'TrillDocs.Ev', to Beat does not have a valid equality operator for columnar mode.";
 
     const string GeneratedCodeDoesNotCompile = "CodeGenerationFailed : code generation threw NullReferenceException: Object reference not set to an instance of an object.";
 
