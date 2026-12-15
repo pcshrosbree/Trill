@@ -1,6 +1,6 @@
-# Meshner's fork of Trill
+# Rydra's fork of Trill
 
-This is a fork of [microsoft/Trill](https://github.com/microsoft/Trill). I maintain it for Meshner, a .NET profiler. Microsoft last released Trill in 2021. That release misidentifies .NET 7 and later as .NET Framework. On .NET 10, batch input failed in my tests. Per-event input appeared to run without generated code, with no warning about the fallback.
+This is a fork of [microsoft/Trill](https://github.com/microsoft/Trill). I maintain it for Rydra Inc. Microsoft last released Trill in 2021. That release misidentifies .NET 7 and later as .NET Framework. On .NET 10, batch input failed in my tests. Per-event input appeared to run without generated code, with no warning about the fallback.
 
 The fork starts from Microsoft's `master` at commit `b3d6b9bb48`. Each change is kept small and separate, so that it can be offered back to microsoft/Trill as its own pull request.
 
@@ -29,7 +29,7 @@ The [merged pull requests](https://github.com/pcshrosbree/Trill/pulls?q=is%3Apr+
 Still to do:
 
 - more engine fixes, including hash mixing in `FastDictionary`;
-- publish the result as the NuGet package `Meshner.Trill`, keeping the namespace `Microsoft.StreamProcessing`.
+- publish the result as the NuGet package `Rydra.Trill`, keeping the namespace `Microsoft.StreamProcessing`.
 
 Some changes come from Amir Burbea's modernisation fork ([amirburbea/Trill](https://github.com/amirburbea/Trill), branch `modernize-net10`), with him as their author.
 
