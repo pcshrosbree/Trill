@@ -873,10 +873,13 @@ namespace Microsoft.StreamProcessing
                 .GetMethod("GetGetHashCodeExpr").Invoke(equalityComparerExpressionObject, null);
             var inlinedEqualityExpression = EqualityComparerExpressionCache.AsValueInHelperCalls(equalityComparerExpression.ReplaceParametersInBody(leftMember, rightMember), leftMember, rightMember);
             var inlinedHashCodeExpression = EqualityComparerExpressionCache.AsValueInHelperCalls(hashCodeExpression.ReplaceParametersInBody(member), member);
-            if (!pType.GetTypeInfo().IsValueType && (guardNull || (equalityComparerExpressionObjectType.GetTypeInfo().IsGenericType
+            if (!pType.GetTypeInfo().IsValueType && (guardNull || pType.IsAnonymousTypeName() || (equalityComparerExpressionObjectType.GetTypeInfo().IsGenericType
                 && equalityComparerExpressionObjectType.GetGenericTypeDefinition() == typeof(ComparerExpressionForIEquatable<>))))
             {
                 // x.Equals(y), x.GetHashCode() and x.A would throw on a null member: null equals only null and hashes to 0.
+                // An anonymous type's comparer reads its properties, so a member of anonymous type always gets the guard.
+                // (An anonymous value that is itself the key or payload gets none: that test would read the value itself,
+                // and CanUsePayloadEquality refuses such a comparer for a class payload held in columns.)
                 // The null tests compare references, so they never call the member type's own == operator.
                 var leftIsNull = IsNull(leftMember);
                 var rightIsNull = IsNull(rightMember);
