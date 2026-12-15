@@ -23,6 +23,10 @@ reviews:
         using ConfigModifier to set ForceRowBasedExecution and DontFallBackToRowBasedExecution,
         and use Config.RowModeReporter where it checks which operators fall back to row mode.
         Each test should isolate one guard, with a control that passes before the change.
+        The F# project in Sources/Test/FSharpTesting sets the mode once per process from
+        TRILL_FSHARP_MODE, and CI runs it once per mode, so its tests compare with fixed expected
+        results, such as rows recorded from a row-mode run, rather than with a query run under
+        ConfigModifier in the same process.
     - path: "docs/site/**"
       instructions: |
         When a change affects a diagram's agreement between the modes or its row-mode fallbacks,
