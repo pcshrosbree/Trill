@@ -27,7 +27,5 @@
          keeps it out of the browser download (3.3 MB instead of about 11 MB). -->
     <BlazorWebAssemblyLazyLoad Include="Microsoft.CodeAnalysis.wasm" />
     <BlazorWebAssemblyLazyLoad Include="Microsoft.CodeAnalysis.CSharp.wasm" />
-    <BlazorWebAssemblyLazyLoad Include="Microsoft.CodeAnalysis.Scripting.wasm" />
-    <BlazorWebAssemblyLazyLoad Include="Microsoft.CodeAnalysis.CSharp.Scripting.wasm" />
   </ItemGroup>
 </Project>

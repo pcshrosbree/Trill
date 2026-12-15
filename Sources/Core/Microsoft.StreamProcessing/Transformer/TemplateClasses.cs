@@ -19,7 +19,6 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Emit;
-using Microsoft.CodeAnalysis.Scripting.Hosting;
 using Microsoft.StreamProcessing.Internal.Collections;
 
 namespace Microsoft.StreamProcessing
@@ -210,7 +209,6 @@ namespace Microsoft.StreamProcessing
         }
 
         public static ConcurrentDictionary<Assembly, MetadataReference> metadataReferenceCache = new ConcurrentDictionary<Assembly, MetadataReference>();
-        private static readonly InteractiveAssemblyLoader loader = new InteractiveAssemblyLoader();
 
         internal static Assembly EmitCompilationAndLoadAssembly(CSharpCompilation compilation, bool makeAssemblyDebuggable, out string errorMessages)
         {
@@ -247,7 +245,6 @@ namespace Microsoft.StreamProcessing
                         stream.Position = 0;
                         assembly = AssemblyFromMemoryStream(stream);
 
-                        loader.RegisterDependency(assembly);
                         var aref = MetadataReference.CreateFromStream(stream);
                         metadataReferenceCache.TryAdd(assembly, aref);
                     }

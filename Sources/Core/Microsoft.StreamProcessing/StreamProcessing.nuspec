@@ -14,7 +14,7 @@
     <tags>Streaming Temporal Data</tags>
     <dependencies>
       <group targetFramework="net10.0">
-        <dependency id="Microsoft.CodeAnalysis.Scripting" version="3.1.0" />
+        <dependency id="Microsoft.CodeAnalysis.CSharp" version="3.1.0" />
       </group>
     </dependencies>
   </metadata>
