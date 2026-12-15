@@ -1,4 +1,5 @@
-/// F# values as grouping keys over int payloads, each checked against the same count grouped by an int key.
+/// F# values as grouping keys over int payloads, checked against counts recorded from a row-mode run.
+/// A comparison with a live int-key query would miss a wrong result that every key type shares.
 module FSharpTesting.KeyTests
 
 open Microsoft.StreamProcessing
@@ -44,20 +45,37 @@ let private countByValueOption (values: int list) =
     )
     |> List.sort
 
+/// Expands each (start, end, key * 1000 + count) into the two rows row mode gives for it: an end edge, and a start
+/// edge whose end is StreamEvent.InfinitySyncTime.
+let private rowModeRows (counts: (int64 * int64 * int) list) =
+    counts
+    |> List.collect (fun (s, e, v) -> [ (s, e, v); (s, StreamEvent.InfinitySyncTime, v) ])
+    |> List.sort
+
+/// Counts over [1,10), [2,11) and [3,12) of 1, 0, 0: key 1 once, the empty key once, twice, once.
+let private rows100 =
+    rowModeRows [ (1L, 10L, 1001); (2L, 3L, -999); (3L, 11L, -998); (11L, 12L, -999) ]
+
+/// The same for 1, 2, 2: key 1 once, key 2 once, twice, once.
+let private rows122 =
+    rowModeRows [ (1L, 10L, 1001); (2L, 3L, 2001); (3L, 11L, 2002); (11L, 12L, 2001) ]
+
 [<TestClass>]
 type KeyTests() =
 
     [<TestMethod>]
+    member _.``An int key counts as row mode does``() =
+        expect None (returned rows100) (fun () -> countByInt [ 1; 0; 0 ])
+        expect None (returned rows122) (fun () -> countByInt [ 1; 2; 2 ])
+
+    [<TestMethod>]
     member _.``A value option key, ValueNone included, counts as an int key does``() =
-        let expected = countByInt [ 1; 0; 0 ]
-        expect None (returned expected) (fun () -> countByValueOption [ 1; 0; 0 ])
+        expect None (returned rows100) (fun () -> countByValueOption [ 1; 0; 0 ])
 
     [<TestMethod>]
     member _.``An option key with no None counts as an int key does``() =
-        let expected = countByInt [ 1; 2; 2 ]
-        expect None (returned expected) (fun () -> countByOption [ 1; 2; 2 ])
+        expect None (returned rows122) (fun () -> countByOption [ 1; 2; 2 ])
 
     [<TestMethod>]
     member _.``An option key, None included, counts as an int key does``() =
-        let expected = countByInt [ 1; 0; 0 ]
-        expect None (returned expected) (fun () -> countByOption [ 1; 0; 0 ])
+        expect None (returned rows100) (fun () -> countByOption [ 1; 0; 0 ])
