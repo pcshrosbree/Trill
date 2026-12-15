@@ -3,8 +3,9 @@
 // menus link to every article, the 404 page works at a nested address, every
 // diagram goes live with no
 // console error (a live output that differs from catalog.json is reported as
-// one), the index page lists the catalogue's operators, and a real pointer drag
-// on the Join page changes its output.
+// one), the index page lists the catalogue's operators, a real pointer drag
+// on the Join page changes its output, and the diagrams' palette follows the
+// theme picked in the top bar, with the OS preference light and dark.
 //
 // Usage: node check-site.mjs <site dir> [chrome binary] [profile dir] [screenshot dir]
 // Exit code 0 only if every check passes.
@@ -623,6 +624,63 @@ try {
   await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
   await visit('operators/left-outer-join.html');
   await shot('left-outer-join-dark');
+
+  // The diagrams' palette must follow the site's theme, whatever the OS
+  // prefers. With the OS preference emulated light and then dark, each theme
+  // is chosen as a reader chooses it, with real clicks in the template's theme
+  // menu in the top bar: light, dark, and auto, which follows the OS. The
+  // diagram's colours must then be the palette of that theme (for auto, the
+  // OS's), both at once and after a reload, which applies the stored choice as
+  // the page loads. The template also sets data-bs-theme on <html> to the
+  // theme shown, which the stylesheet keys on; that is required too, so a
+  // template that stops doing it fails here. Last, with the attribute removed
+  // (the stylesheet used where no theme is set), the OS preference decides.
+  const palettes = { light: { surface: '#fcfcfb', ink: '#0b0b0b' }, dark: { surface: '#1a1a19', ink: '#f0efec' } };
+  const rgb = hex => `rgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+  const colours = `(() => { const d = document.querySelector('.trill-marbles'); if (!d) return null;
+    const s = getComputedStyle(d);
+    return { theme: document.documentElement.getAttribute('data-bs-theme'), stored: localStorage.getItem('theme'),
+      surface: s.getPropertyValue('--surface').trim(), ink: s.getPropertyValue('--ink').trim(),
+      background: s.backgroundColor, color: s.color }; })()`;
+  const paletteProblems = [];
+  // want: the palette expected; theme: the data-bs-theme expected (null for none); stored: the stored choice expected.
+  const judge = (label, want, theme, stored, got) => {
+    if (!got) { paletteProblems.push(`${label}: no diagram on the page`); return; }
+    const p = palettes[want];
+    const wrong = [
+      ...(got.theme === theme ? [] : [`data-bs-theme is ${got.theme}, not ${theme}`]),
+      ...(got.stored === stored ? [] : [`the stored choice is ${got.stored}, not ${stored}`]),
+      ...(got.surface === p.surface && got.ink === p.ink && got.background === rgb(p.surface) && got.color === rgb(p.ink) ? []
+        : [`the diagram has --surface ${got.surface}, --ink ${got.ink}, background ${got.background}, colour ${got.color}, not the ${want} palette`]),
+    ];
+    if (wrong.length) paletteProblems.push(`${label}: ${wrong.join('; ')}`);
+  };
+  const themeMenu = "document.querySelector('#navbar form.icons .dropdown > [data-bs-toggle=dropdown]')";
+  // The menu's entries are told apart by their icons: sun, moon and half circle.
+  const themeIcon = choice => `document.querySelector('#navbar form.icons .dropdown-item > i.bi-${{ light: 'sun', dark: 'moon', auto: 'circle-half' }[choice]}')`;
+  for (const os of ['light', 'dark']) {
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: os }] });
+    for (const choice of ['light', 'dark', 'auto']) {
+      const want = choice === 'auto' ? os : choice;
+      await visit('operators/join.html');
+      await settle(`!!${themeMenu}`);
+      if (!await evaluate(`!!${themeMenu} && !!${themeIcon(choice)}`)) {
+        paletteProblems.push(`theme ${choice}, OS ${os}: the top bar has no theme menu with that choice`);
+        continue;
+      }
+      await click(themeMenu);
+      await click(`${themeIcon(choice)}.parentElement`);
+      judge(`theme ${choice} picked in the menu, OS ${os}`, want, want, choice, await evaluate(colours));
+      await visit('operators/join.html');
+      judge(`theme ${choice} after a reload, OS ${os}`, want, want, choice, await evaluate(colours));
+    }
+    await evaluate("document.documentElement.removeAttribute('data-bs-theme')");
+    judge(`no theme set, OS ${os}`, os, null, 'auto', await evaluate(colours));
+  }
+  await evaluate("localStorage.removeItem('theme')");
+  for (const p of paletteProblems) fail(`palette: ${p}`);
+  if (!paletteProblems.length)
+    console.log('ok   palette: the diagrams follow the theme picked (light, dark, auto), also after a reload, with the OS light and dark; with no theme set, the OS decides');
 } finally {
   clearTimeout(watchdog); ws.close(); chrome.kill(); server.close();
 }
