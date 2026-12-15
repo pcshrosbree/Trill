@@ -55,14 +55,14 @@ type CheckpointTests() =
     [<TestMethod>]
     member _.``A value option``() =
         expect
-            (Some { Issue = "#283"; Modes = allModes; Shows = returned [ ValueNone ] })
+            None
             (returned [ ValueSome 2 ])
             (fun () -> acrossCheckpoint (ValueSome 2))
 
     [<TestMethod>]
     member _.``An option is refused``() =
         expect
-            (Some { Issue = "#283"; Modes = allModes; Shows = returned [ Some 0 ] })
+            None
             (raised<SerializationException, _> (fun e ->
                 e.Message.StartsWith "Type 'Microsoft.FSharp.Core.FSharpOption`1[System.Int32]' cannot be serialized"
                 && e.Message.Contains "read-only compiler-generated fields (FSharpOption`1.value)"))

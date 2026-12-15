@@ -170,7 +170,7 @@ namespace Microsoft.StreamProcessing.Serializer.Serializers
             var record = ClassSerializer.Create(type);
             this.seenTypes.Add(type, record);
 
-            var members = type.ResolveMembers();
+            var members = type.ResolveSerializerMembers();
             foreach (var info in members)
             {
                 var fieldSchema = CreateSchema(info.Type, currentDepth + 1);

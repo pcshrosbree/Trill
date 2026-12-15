@@ -863,5 +863,124 @@ namespace Microsoft.StreamProcessing
                 return fields.Concat(properties);
             }
         }
+
+        /// <summary>
+        /// Gets the members the state serializer writes for a type. For an ordinary class or struct, these are the
+        /// members of <see cref="ResolveMembers"/>, followed by the compiler-generated fields that hold state and that
+        /// no written property covers. Columnar code generation keeps using <see cref="ResolveMembers"/>.
+        /// </summary>
+        /// <param name="type">Type whose values are serialized.</param>
+        /// <returns>Serialization information about the fields and properties.</returns>
+        /// <exception cref="SerializationException">
+        /// Such a field is read-only, which the reader cannot assign; or its name matches another field's when case
+        /// is ignored, so the serializer's lookup by name cannot find it.
+        /// </exception>
+        public static IEnumerable<MyFieldInfo> ResolveSerializerMembers(this Type type)
+        {
+            if (type == null) throw new ArgumentNullException(nameof(type));
+            Contract.EndContractBlock();
+
+            var members = type.ResolveMembers().ToList();
+            var typeInfo = type.GetTypeInfo();
+            if (typeInfo.IsPrimitive
+                || type.HasSupportedParameterizedConstructor()
+                || typeInfo.IsDefined(typeof(DataContractAttribute))) return members;
+
+            var written = type.GetAllProperties().Where(p => p.IsFieldOrAutoProp()).ToList();
+            var storage = type.GetCompilerGeneratedStorage()
+                .Where(f => !written.Any(p => f.IsBackingFieldOf(p)))
+                .ToList();
+            var readOnly = storage.Where(f => f.IsInitOnly).ToList();
+            if (readOnly.Count > 0)
+            {
+                throw new SerializationException(
+                    $"Type '{type}' cannot be serialized: it keeps state in read-only compiler-generated fields "
+                    + $"({string.Join(", ", readOnly.Select(f => f.DeclaringType.Name + "." + f.Name))}) that the serializer "
+                    + "cannot restore. A C# get-only auto-property has such a field; give it a setter (it may be private "
+                    + "or init). F# options and reference unions are not supported by the serializer.");
+            }
+
+            var clashes = storage.Where(f => !NameLookupFinds(f)).ToList();
+            if (clashes.Count > 0)
+            {
+                throw new SerializationException(
+                    $"Type '{type}' cannot be serialized: the names of its compiler-generated fields "
+                    + $"({string.Join(", ", clashes.Select(f => f.DeclaringType.Name + "." + f.Name))}) match another "
+                    + "field's name when case is ignored.");
+            }
+
+            return members.Concat(storage.Select(f => new MyFieldInfo(f))).ToList();
+        }
+
+        /// <summary>
+        /// True if looking the field up by name on its declaring type, as the serializer's reader and writer do
+        /// (<c>Expression.Field</c>, which ignores case), finds this field.
+        /// </summary>
+        private static bool NameLookupFinds(FieldInfo field)
+        {
+            try
+            {
+                var instance = System.Linq.Expressions.Expression.Default(field.DeclaringType);
+                return System.Linq.Expressions.Expression.Field(instance, field.DeclaringType, field.Name).Member.Equals(field);
+            }
+            catch (AmbiguousMatchException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Gets the generated C# backing fields and the generated instance fields of F# records and unions, declared
+        /// by the type or its base types.
+        /// </summary>
+        private static IEnumerable<FieldInfo> GetCompilerGeneratedStorage(this Type type)
+        {
+            const BindingFlags Flags =
+                BindingFlags.Public |
+                BindingFlags.NonPublic |
+                BindingFlags.Instance |
+                BindingFlags.DeclaredOnly;
+            for (var current = type; current != null; current = current.GetTypeInfo().BaseType)
+            {
+                var isFSharpRecordOrUnion = current.IsFSharpRecordOrUnion();
+                foreach (var field in current.GetTypeInfo().GetFields(Flags)
+                    .Where(f => f.IsDefined(typeof(CompilerGeneratedAttribute), false))
+                    .Where(f => isFSharpRecordOrUnion || AutoPropertyOf(f) != null)
+                    .OrderBy(f => f.Name, StringComparer.Ordinal))
+                {
+                    yield return field;
+                }
+            }
+        }
+
+        /// <summary>
+        /// True if the field stores the property's value: declared by the same type, and named by C#'s
+        /// (<c>&lt;P&gt;k__BackingField</c>) or F#'s (<c>P@</c>) convention for a property <c>P</c>.
+        /// </summary>
+        private static bool IsBackingFieldOf(this FieldInfo field, PropertyInfo property)
+            => field.DeclaringType == property.DeclaringType
+            && (AutoPropertyOf(field) == property.Name || field.Name == property.Name + "@");
+
+        /// <summary>
+        /// True if F# compiled the type as a record or a union: it carries FSharp.Core's
+        /// <c>CompilationMappingAttribute</c> whose flags give the kind <c>RecordType</c> or <c>SumType</c>. The
+        /// attribute is matched by name, since this assembly does not reference FSharp.Core.
+        /// </summary>
+        private static bool IsFSharpRecordOrUnion(this Type type)
+        {
+            const int SumType = 1;
+            const int RecordType = 2;
+            const int KindMask = 31;
+            foreach (var attribute in type.GetTypeInfo().GetCustomAttributesData())
+            {
+                if (attribute.AttributeType.FullName != "Microsoft.FSharp.Core.CompilationMappingAttribute"
+                    || attribute.ConstructorArguments.Count == 0
+                    || !(attribute.ConstructorArguments[0].Value is int flags)) continue;
+                var kind = flags & KindMask;
+                if (kind == SumType || kind == RecordType) return true;
+            }
+
+            return false;
+        }
     }
 }
