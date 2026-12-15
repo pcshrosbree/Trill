@@ -297,8 +297,8 @@ public sealed class Reading
 }
 
 /// <summary>
-/// where.md's note on #156: a generic method and a non-generic overload with the same name. H&lt;int&gt;(0) is 1 and
-/// H(0) is 0, so a predicate that calls H&lt;int&gt; keeps different values if the overload is called instead. Public,
+/// select.md's and where.md's notes: a generic method and a non-generic overload with the same name. H&lt;int&gt;(0)
+/// is 1 and H(0) is 0, so a lambda that calls H&lt;int&gt; gives other values if the overload is called instead. Public,
 /// so that columnar code generation can name it.
 /// </summary>
 public static class Overloads
@@ -2488,49 +2488,112 @@ public sealed class PageClaimTests
         Assert.AreEqual(all, Show(Run(s => s.SetProperty().PayloadEqualityComparer(comparer), Left())));
     }
 
-    // select.md, #155: checked arithmetic in a selector. Row mode throws OverflowException; columnar mode drops the
-    // check and the sum wraps.
+    // select.md: checked arithmetic in a selector fused into the ingress. Columnar mode runs it in row mode and reports
+    // CodeGenerationFailed, so both modes throw OverflowException; it falls back even when nothing overflows.
     [TestMethod]
     [DoNotParallelize]
-    public void SelectCheckedArithmeticByMode() =>
-        Assert.AreEqual($"row: {Overflow} | columnar: Interval[1,2)a:-2147483648", ByMode(() => Operators.Collect(Operators.Ingress([I(1, 2, "a", 1)])
-            .Select(e => new Ev { Key = e.Key, Value = checked(e.Value + int.MaxValue) }))));
+    public void SelectCheckedArithmeticByMode()
+    {
+        Func<List<EventDto>> overflow = () => Operators.Collect(Operators.Ingress([I(1, 2, "a", 1)])
+            .Select(e => new Ev { Key = e.Key, Value = checked(e.Value + int.MaxValue) }));
+        Assert.AreEqual($"row: {Overflow} | columnar: {Overflow}", ByMode(overflow));
+        Assert.AreEqual(FusedIngressFallsBack, ColumnarFallbacks(IgnoringItsThrow(overflow)));
+        Func<List<EventDto>> noOverflow = () => Operators.Collect(Operators.Ingress([I(1, 2, "a", 1)])
+            .Select(e => new Ev { Key = e.Key, Value = checked(e.Value + 1) }));
+        Assert.AreEqual("row: Interval[1,2)a:2 | columnar: Interval[1,2)a:2", ByMode(noOverflow));
+        Assert.AreEqual(FusedIngressFallsBack, ColumnarFallbacks(noOverflow));
+    }
 
-    // where.md, #155: a checked cast in a predicate. 40000 does not fit a short: row mode throws OverflowException;
-    // columnar mode drops the cast and compares the int.
+    // select.md: a checked cast in a selector fused into the ingress. 40000 does not fit a short. Columnar mode runs it
+    // in row mode and reports CodeGenerationFailed, so both modes throw OverflowException.
     [TestMethod]
     [DoNotParallelize]
-    public void WhereCheckedCastByMode() =>
-        Assert.AreEqual($"row: {Overflow} | columnar: ", ByMode(() => Operators.Collect(Operators.Ingress([I(1, 2, "a", 5), I(3, 4, "b", 40000)])
-            .Where(e => checked((short)e.Value) == -25536))));
+    public void SelectCheckedCastByMode()
+    {
+        Func<List<EventDto>> overflow = () => Operators.Collect(Operators.Ingress([I(1, 2, "a", 40000)])
+            .Select(e => new Ev { Key = e.Key, Value = checked((short)e.Value) }));
+        Assert.AreEqual($"row: {Overflow} | columnar: {Overflow}", ByMode(overflow));
+        Assert.AreEqual(FusedIngressFallsBack, ColumnarFallbacks(IgnoringItsThrow(overflow)));
+    }
+
+    // where.md: a checked cast in a predicate fused into the ingress. 40000 does not fit a short. Columnar mode runs it
+    // in row mode and reports CodeGenerationFailed, so both modes throw OverflowException; it falls back even when
+    // nothing overflows.
+    [TestMethod]
+    [DoNotParallelize]
+    public void WhereCheckedCastByMode()
+    {
+        Func<List<EventDto>> overflow = () => Operators.Collect(Operators.Ingress([I(1, 2, "a", 5), I(3, 4, "b", 40000)])
+            .Where(e => checked((short)e.Value) == -25536));
+        Assert.AreEqual($"row: {Overflow} | columnar: {Overflow}", ByMode(overflow));
+        Assert.AreEqual(FusedIngressFallsBack, ColumnarFallbacks(IgnoringItsThrow(overflow)));
+        Func<List<EventDto>> noOverflow = () => Operators.Collect(Operators.Ingress([I(1, 2, "a", 5), I(3, 4, "b", 6)])
+            .Where(e => checked((short)e.Value) == 5));
+        Assert.AreEqual("row: Interval[1,2)a:5 | columnar: Interval[1,2)a:5", ByMode(noOverflow));
+        Assert.AreEqual(FusedIngressFallsBack, ColumnarFallbacks(noOverflow));
+    }
+
+    // where.md: checked arithmetic in a predicate fused into the ingress. Columnar mode runs it in row mode and reports
+    // CodeGenerationFailed, so both modes throw OverflowException.
+    [TestMethod]
+    [DoNotParallelize]
+    public void WhereCheckedArithmeticByMode()
+    {
+        Func<List<EventDto>> overflow = () => Operators.Collect(Operators.Ingress([I(1, 2, "a", 1)])
+            .Where(e => checked(e.Value + int.MaxValue) < 0));
+        Assert.AreEqual($"row: {Overflow} | columnar: {Overflow}", ByMode(overflow));
+        Assert.AreEqual(FusedIngressFallsBack, ColumnarFallbacks(IgnoringItsThrow(overflow)));
+    }
 
     const string Overflow = "throws OverflowException: Arithmetic operation resulted in an overflow.";
 
-    // where.md, #156: a predicate that calls a generic method with an explicit type argument, when a non-generic
-    // overload has the same name. Row mode calls H<int> and keeps 0; columnar mode calls H(int) and keeps 1.
+    // For ColumnarFallbacks on a query that throws while it runs: the fallback is reported while the query is built,
+    // and the throw, which ByMode pins, is caught here.
+    static Func<List<EventDto>> IgnoringItsThrow(Func<List<EventDto>> run) => () =>
+    {
+        Outcome(run);
+        return null;
+    };
+
+    // What ColumnarFallbacks returns when the Select or Where fused into the ingress runs in row mode because its
+    // columnar code does not compile.
+    const string FusedIngressFallsBack = "CodeGenerationFailed StreamEventIngressStreamableFused`2";
+
+    // where.md: a predicate fused into the ingress that calls a generic method with an explicit type argument, when a
+    // non-generic overload has the same name. Columnar mode runs it in row mode and reports CodeGenerationFailed, so
+    // both modes call H<int> and keep 0.
     [TestMethod]
     [DoNotParallelize]
-    public void WhereGenericMethodWithAnOverloadByMode() =>
-        Assert.AreEqual("row: Interval[1,2)a:0 | columnar: Interval[3,4)b:1", ByMode(() => Operators.Collect(Operators.Ingress([I(1, 2, "a", 0), I(3, 4, "b", 1), I(5, 6, "a", 2)])
-            .Where(e => Overloads.H<int>(e.Value) == 1))));
+    public void WhereGenericMethodWithAnOverloadByMode()
+    {
+        Func<List<EventDto>> generic = () => Operators.Collect(Operators.Ingress([I(1, 2, "a", 0), I(3, 4, "b", 1), I(5, 6, "a", 2)])
+            .Where(e => Overloads.H<int>(e.Value) == 1));
+        Assert.AreEqual("row: Interval[1,2)a:0 | columnar: Interval[1,2)a:0", ByMode(generic));
+        Assert.AreEqual(FusedIngressFallsBack, ColumnarFallbacks(generic));
+    }
 
-    // select.md, #156: the same call in a selector. Row mode gives H<int>(0) = 1; columnar mode calls H(int) and gives 0.
+    // select.md: the same call in a selector fused into the ingress. Columnar mode runs it in row mode and reports
+    // CodeGenerationFailed, so both modes give H<int>(0) = 1.
     [TestMethod]
     [DoNotParallelize]
-    public void SelectGenericMethodWithAnOverloadByMode() =>
-        Assert.AreEqual("row: Interval[1,2)a:1 | columnar: Interval[1,2)a:0", ByMode(() => Operators.Collect(Operators.Ingress([I(1, 2, "a", 0)])
-            .Select(e => new Ev { Key = e.Key, Value = Overloads.H<int>(e.Value) }))));
+    public void SelectGenericMethodWithAnOverloadByMode()
+    {
+        Func<List<EventDto>> generic = () => Operators.Collect(Operators.Ingress([I(1, 2, "a", 0)])
+            .Select(e => new Ev { Key = e.Key, Value = Overloads.H<int>(e.Value) }));
+        Assert.AreEqual("row: Interval[1,2)a:1 | columnar: Interval[1,2)a:1", ByMode(generic));
+        Assert.AreEqual(FusedIngressFallsBack, ColumnarFallbacks(generic));
+    }
 
-    // select.md, #238: an array created with a size. Row mode gives new int[3].GetLength(0) = 3; columnar mode creates
-    // an array holding 3 and gives 1, with no fallback reported.
+    // select.md: an array created with a size, in a selector fused into the ingress. Columnar mode runs it in row mode
+    // and reports CodeGenerationFailed, so both modes give new int[3].GetLength(0) = 3.
     [TestMethod]
     [DoNotParallelize]
     public void SelectSizedArrayByMode()
     {
         Func<List<EventDto>> sized = () => Operators.Collect(Operators.Ingress([I(1, 2, "a", 3)])
             .Select(e => new Ev { Key = e.Key, Value = new int[e.Value].GetLength(0) }));
-        Assert.AreEqual("row: Interval[1,2)a:3 | columnar: Interval[1,2)a:1", ByMode(sized));
-        Assert.AreEqual("", ColumnarFallbacks(sized));
+        Assert.AreEqual("row: Interval[1,2)a:3 | columnar: Interval[1,2)a:3", ByMode(sized));
+        Assert.AreEqual(FusedIngressFallsBack, ColumnarFallbacks(sized));
     }
 
     // select.md, #240: an anonymous object made in the selector, compared with one this assembly made. Row mode finds

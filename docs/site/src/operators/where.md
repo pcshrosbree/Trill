@@ -12,7 +12,11 @@ The predicate must not change the payload it is given: `Where` is defined on the
 
 > **Columnar mode differs on a null payload:** if the payload can be null, guard it in the predicate: write `e != null && e.Value > 1`, not `e.Value > 1`. Without the guard, row mode throws `NullReferenceException`, and columnar mode may return events for the null payload, with no error. A predicate that calls a method on a null payload throws in both modes. (#179)
 
-> **Columnar mode differs on checked arithmetic and generic methods:** in columnar mode, a predicate with a `checked` cast or `checked` arithmetic loses the check. For example, with a value of 40000, `checked((short)e.Value) == -25536` throws `OverflowException` in row mode, but in columnar mode the cast is dropped and the event is not kept, with no error (#155). A predicate that calls a generic method with a type argument, such as `H<int>(e.Value)`, can call a non-generic method of the same name, `H(int)`, instead (#156). Run such queries in row mode ([`Config.ForceRowBasedExecution = true`](../row-mode.md#forcing-row-mode)) until these are fixed.
+In each example below, the `Where` comes directly after an ingress built with `ToStreamable()`, so Trill fuses it into the ingress ([Row mode](../row-mode.md#setting-the-hook)). With fallback to row mode allowed, columnar mode runs each of these predicates in row mode, and [`Config.RowModeReporter`](../row-mode.md#setting-the-hook) reports `CodeGenerationFailed`. Both modes give the same outcome.
+
+- **Checked cast:** with values 5 and 40000, `checked((short)e.Value) == -25536` throws `OverflowException`. With values 5 and 6, `checked((short)e.Value) == 5` falls back too, although neither overflows, and keeps the 5.
+- **Checked arithmetic:** with a value of 1, `checked(e.Value + int.MaxValue) < 0` throws `OverflowException`.
+- **A generic method beside a non-generic one of the same name:** with values 0, 1 and 2, `H<int>(e.Value) == 1` calls `H<int>`, not `H(int)`, and keeps the 0.
 
 **Definition:** [Where](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Where.md) in verification snapshot 2, with its Haskell model [Where.hs](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/formal/src/Trill/Formal/Where.hs), whose comments cite rules R1–R7, R9 and R10, and ambiguities A1–A4.
 
