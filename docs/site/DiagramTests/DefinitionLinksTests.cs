@@ -37,6 +37,8 @@ public sealed class DefinitionLinksTests
 
     static string Optional(JsonElement row, string name) => row.TryGetProperty(name, out var value) ? value.GetString() : null;
 
+    static string BuiltFrom(JsonElement row) => Optional(row, "builtFrom") is { } from ? $" It is built from {from}." : "";
+
     /// <summary>The Definition line a page must carry for its row, or null for a deferred page, which carries none.</summary>
     internal static string ExpectedLine(JsonElement snapshot, JsonElement row)
     {
@@ -45,8 +47,7 @@ public sealed class DefinitionLinksTests
             case "deferred":
                 return null;
             case "none":
-                return $"**Definition:** none in {Label(snapshot)}."
-                    + (row.TryGetProperty("builtFrom", out var from) ? $" It is built from {from.GetString()}." : "");
+                return $"**Definition:** none in {Label(snapshot)}." + BuiltFrom(row);
             case "defined":
                 var definition = row.GetProperty("definition").GetProperty("path").GetString();
                 var line = $"**Definition:** [{row.GetProperty("name").GetString()}]({Url(snapshot, definition, Optional(row, "anchor"))})";
@@ -59,7 +60,7 @@ public sealed class DefinitionLinksTests
                 // A module's clause has commas of its own, so two modules with clauses are separated by "; and".
                 var clauses = modules.Any(m => m.TryGetProperty("covers", out _) || m.TryGetProperty("cites", out _));
                 if (haskell.Count > 0) line += ", with its Haskell model " + string.Join(clauses ? "; and " : " and ", haskell);
-                return line + ".";
+                return line + "." + BuiltFrom(row);
             default:
                 throw new InvalidOperationException($"unknown state {row.GetProperty("state")}");
         }

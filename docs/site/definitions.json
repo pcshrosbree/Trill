@@ -120,7 +120,8 @@
       "haskell": []
     },
     "consecutive-pairs": {
-      "state": "none"
+      "state": "none",
+      "builtFrom": "AlterEventDuration, Multicast, ClipEventDuration, ShiftEventLifetime and Join"
     },
     "count": {
       "state": "defined",
@@ -199,7 +200,8 @@
         "sha256": "6f824f8d027cba8d44be2319b36b8866dac4d67677eeaa3b55f7361f16937f08"
       },
       "haskell": [],
-      "anchor": "followedbyimmediate"
+      "anchor": "followedbyimmediate",
+      "builtFrom": "AlterEventDuration, Multicast, ClipEventDuration, Where, ShiftEventLifetime and Join"
     },
     "followed-by-immediate-two-streams": {
       "state": "defined",
@@ -210,7 +212,8 @@
         "sha256": "6f824f8d027cba8d44be2319b36b8866dac4d67677eeaa3b55f7361f16937f08"
       },
       "haskell": [],
-      "anchor": "followedbyimmediate"
+      "anchor": "followedbyimmediate",
+      "builtFrom": "AlterEventDuration, ClipEventDuration, Multicast, Where, ShiftEventLifetime and Join"
     },
     "full-outer-join": {
       "state": "none",
