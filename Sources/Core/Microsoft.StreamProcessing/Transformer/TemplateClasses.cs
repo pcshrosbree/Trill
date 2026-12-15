@@ -36,6 +36,10 @@ namespace Microsoft.StreamProcessing
         private static readonly Func<string, Assembly> AssemblyFromFile
             = IsNetCore ? (Func<string, Assembly>)AssemblyFromFileNetCore : AssemblyFromFileNetFramework;
 
+        // A named language version, not Latest, so generated code compiles under the same rules whichever Roslyn the
+        // application loads. C# 7.3 is what Latest means on the Roslyn version this library references.
+        private static readonly CSharpParseOptions GeneratedCodeParseOptions = new CSharpParseOptions(LanguageVersion.CSharp7_3);
+
         // used so the compiler has access to the Microsoft.StramProcessing types it needs.
         // Fix this when there is a static location so we don't have to use Reflection to get it each time
         public static Assembly SystemRuntimeSerializationDll = typeof(System.Runtime.Serialization.DataContractAttribute).GetTypeInfo().Assembly;
@@ -144,14 +148,14 @@ namespace Microsoft.StreamProcessing
                     sourceCode,
                     path: Path.GetFullPath(sourceFile),
                     encoding: Encoding.GetEncoding(0),
-                    options: new CSharpParseOptions(LanguageVersion.Latest));
+                    options: GeneratedCodeParseOptions);
             }
             else
             {
                 tree = CSharpSyntaxTree.ParseText(
                     sourceCode,
                     encoding: Encoding.GetEncoding(0),
-                    options: new CSharpParseOptions(LanguageVersion.Latest));
+                    options: GeneratedCodeParseOptions);
             }
 
             if (includeIgnoreAccessChecksAssembly)
