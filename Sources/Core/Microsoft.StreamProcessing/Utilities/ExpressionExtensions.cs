@@ -674,6 +674,12 @@ namespace Microsoft.StreamProcessing
 
         protected override Expression VisitBinary(BinaryExpression node)
         {
+            if (!IsOperatorMethodCSharpBinds(node))
+            {
+                WriteDeclined(node, new[] { node.Left, node.Right });
+                return null;
+            }
+
             if (!node.NodeType.ToString().Contains("Assign"))
             {
                 this.writer.Write("(");
@@ -951,6 +957,12 @@ namespace Microsoft.StreamProcessing
 
         protected override Expression VisitListInit(ListInitExpression node)
         {
+            if (!IsListInitCSharpBinds(node))
+            {
+                WriteDeclined(node, node.NewExpression.Arguments.Concat(node.Initializers.SelectMany(i => i.Arguments)));
+                return null;
+            }
+
             Visit(node.NewExpression);
             this.writer.Write("{");
             int j = 0;
@@ -1031,6 +1043,12 @@ namespace Microsoft.StreamProcessing
 
         protected override Expression VisitMethodCall(MethodCallExpression node)
         {
+            if (!IsMethodCSharpBinds(node))
+            {
+                WriteDeclined(node, node.Object == null ? (IEnumerable<Expression>)node.Arguments : new[] { node.Object }.Concat(node.Arguments));
+                return null;
+            }
+
             var isIndexer = node.Method.IsSpecialName && node.Method.Name.Equals("get_Item");
             if (node.Object != null)
             {
@@ -1079,6 +1097,12 @@ namespace Microsoft.StreamProcessing
 
         protected override Expression VisitNew(NewExpression node)
         {
+            if (!IsConstructorCSharpBinds(node))
+            {
+                WriteDeclined(node, node.Arguments);
+                return null;
+            }
+
             this.writer.Write("new ");
             var isAnon = node.Type.IsAnonymousType();
             List<string> anonymousTypePropertyNames = null;
@@ -1111,6 +1135,12 @@ namespace Microsoft.StreamProcessing
 
         protected override Expression VisitNewArray(NewArrayExpression node)
         {
+            if (DeclinedNodeTypes.Contains(node.NodeType))
+            {
+                WriteDeclined(node, node.Expressions);
+                return null;
+            }
+
             this.writer.Write("new {0} {{ ", GetTypeName(node.Type));
             VisitCommaDelimitedList(node.Expressions);
 
@@ -1158,6 +1188,12 @@ namespace Microsoft.StreamProcessing
 
         protected override Expression VisitUnary(UnaryExpression node)
         {
+            if (!IsOperatorMethodCSharpBinds(node))
+            {
+                WriteDeclined(node, new[] { node.Operand });
+                return null;
+            }
+
             this.writer.Write("(");
 
             if (node.NodeType == ExpressionType.Convert)
@@ -1178,6 +1214,459 @@ namespace Microsoft.StreamProcessing
         }
 
         private static string GetTypeName(Type type) => type.GetCSharpSourceSyntax();
+
+        // Fork issue #155. An operator node is written as its C# token, and C# then picks the operator method by its own
+        // rules. When the node's Method is not the one C# would pick, the node is written as a call to a name that does
+        // not exist instead, so that columnar code fails to compile and the query falls back to row mode, reported.
+        internal const string DeclinedOperatorPrefix = "__trill_declined_operator__";
+
+        private static readonly Dictionary<ExpressionType, string> BinaryOperatorMethodNames = new Dictionary<ExpressionType, string>
+        {
+            { ExpressionType.Add, "op_Addition" },
+            { ExpressionType.Subtract, "op_Subtraction" },
+            { ExpressionType.Multiply, "op_Multiply" },
+            { ExpressionType.Divide, "op_Division" },
+            { ExpressionType.Modulo, "op_Modulus" },
+            { ExpressionType.And, "op_BitwiseAnd" },
+            { ExpressionType.Or, "op_BitwiseOr" },
+            { ExpressionType.ExclusiveOr, "op_ExclusiveOr" },
+            { ExpressionType.LeftShift, "op_LeftShift" },
+            { ExpressionType.RightShift, "op_RightShift" },
+            { ExpressionType.Equal, "op_Equality" },
+            { ExpressionType.NotEqual, "op_Inequality" },
+            { ExpressionType.GreaterThan, "op_GreaterThan" },
+            { ExpressionType.GreaterThanOrEqual, "op_GreaterThanOrEqual" },
+            { ExpressionType.LessThan, "op_LessThan" },
+            { ExpressionType.LessThanOrEqual, "op_LessThanOrEqual" },
+            { ExpressionType.AndAlso, "op_BitwiseAnd" },
+            { ExpressionType.OrElse, "op_BitwiseOr" },
+        };
+
+        private static readonly Dictionary<ExpressionType, string> UnaryOperatorMethodNames = new Dictionary<ExpressionType, string>
+        {
+            { ExpressionType.Negate, "op_UnaryNegation" },
+            { ExpressionType.UnaryPlus, "op_UnaryPlus" },
+            { ExpressionType.Not, "op_LogicalNot" },
+            { ExpressionType.OnesComplement, "op_OnesComplement" },
+        };
+
+        // Node types this visitor cannot write faithfully: the checked forms are written unchecked, TypeAs and ArrayLength
+        // as their bare operand, Increment and Decrement as unary + and -, the postfix assignments as prefix ones, and
+        // NewArrayBounds (new T[n]) as an array holding its bounds.
+        private static readonly HashSet<ExpressionType> DeclinedNodeTypes = new HashSet<ExpressionType>
+        {
+            ExpressionType.NewArrayBounds,
+            ExpressionType.AddChecked,
+            ExpressionType.SubtractChecked,
+            ExpressionType.MultiplyChecked,
+            ExpressionType.NegateChecked,
+            ExpressionType.ConvertChecked,
+            ExpressionType.TypeAs,
+            ExpressionType.ArrayLength,
+            ExpressionType.Increment,
+            ExpressionType.Decrement,
+            ExpressionType.AddAssignChecked,
+            ExpressionType.SubtractAssignChecked,
+            ExpressionType.MultiplyAssignChecked,
+            ExpressionType.PostIncrementAssign,
+            ExpressionType.PostDecrementAssign,
+        };
+
+        // C# writes a comparison of nullable operands as a bool; a node lifted to null gives null when an operand is null.
+        private static readonly HashSet<ExpressionType> ComparisonNodeTypes = new HashSet<ExpressionType>
+        {
+            ExpressionType.Equal,
+            ExpressionType.NotEqual,
+            ExpressionType.GreaterThan,
+            ExpressionType.GreaterThanOrEqual,
+            ExpressionType.LessThan,
+            ExpressionType.LessThanOrEqual,
+        };
+
+        // C# computes these on byte, sbyte, short and ushort in int; a binary node of such a type keeps its own width, as
+        // F#'s int16 + int16 does, which wraps at 16 bits. (A unary node of such a type does not wrap in row mode either,
+        // so it agrees with C#. The expression API defines none of these on char.)
+        private static readonly HashSet<ExpressionType> ArithmeticNodeTypes = new HashSet<ExpressionType>
+        {
+            ExpressionType.Add,
+            ExpressionType.Subtract,
+            ExpressionType.Multiply,
+            ExpressionType.Divide,
+            ExpressionType.Modulo,
+            ExpressionType.And,
+            ExpressionType.Or,
+            ExpressionType.ExclusiveOr,
+            ExpressionType.LeftShift,
+            ExpressionType.RightShift,
+        };
+
+        private static Type OperandType(Type type, bool lifted) => lifted ? Nullable.GetUnderlyingType(type) ?? type : type;
+
+        private static bool IsNarrowArithmetic(Expression node)
+        {
+            if (!ArithmeticNodeTypes.Contains(node.NodeType)) return false;
+            var type = Nullable.GetUnderlyingType(node.Type) ?? node.Type;
+            return type == typeof(byte) || type == typeof(sbyte) || type == typeof(short) || type == typeof(ushort);
+        }
+
+        // Whether the type, or a type it derives from, declares a special-name operator method of this name.
+        private static bool DeclaresOperator(Type type, string name)
+            => type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy).Any(m => m.IsSpecialName && m.Name == name);
+
+        // F#'s = and <> are FSharp.Core's generic Operators.op_Equality and op_Inequality. On two operands of one string,
+        // enum or primitive type they mean what C#'s == and != mean.
+        private static bool IsFSharpEqualityOnCSharpType(BinaryExpression node)
+        {
+            var method = node.Method;
+            var name = node.NodeType == ExpressionType.Equal ? "op_Equality" : node.NodeType == ExpressionType.NotEqual ? "op_Inequality" : null;
+            if (name == null || method.Name != name) return false;
+            if (method.DeclaringType?.FullName != "Microsoft.FSharp.Core.Operators") return false;
+            var type = node.Left.Type;
+            return type == node.Right.Type && (type == typeof(string) || type.IsEnum || type.IsPrimitive);
+        }
+
+        /// <summary>
+        /// Whether C#, given the constructor call this visitor writes for <paramref name="node"/>, picks the node's
+        /// constructor: true when the arguments, as written, have exactly its parameter types and no other constructor
+        /// takes those types, or when C# could apply no other constructor to them, with optional or params parameters
+        /// counted. For an anonymous type C#
+        /// infers the member types from the arguments, so they must have exactly its parameter types. A constructor with
+        /// a by-reference parameter is declined, since the writer writes its arguments with no modifier.
+        /// </summary>
+        internal static bool IsConstructorCSharpBinds(NewExpression node)
+        {
+            var constructor = node.Constructor;
+            if (constructor == null) return true;
+            var parameters = constructor.GetParameters().Select(p => p.ParameterType).ToArray();
+
+            // The writer writes a constructor's arguments with no modifier, so C# cannot bind a by-reference parameter.
+            if (parameters.Any(t => t.IsByRef)) return false;
+            var exact = Enumerable.Range(0, parameters.Length).All(i => !IsUntypedLambda(node.Arguments[i]) && WrittenType(node.Arguments[i]) == parameters[i]);
+            if (constructor.DeclaringType.IsAnonymousType()) return exact;
+            foreach (var other in constructor.DeclaringType.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            {
+                if (other.MetadataToken == constructor.MetadataToken) continue;
+                var others = other.GetParameters();
+                if (exact ? others.Select(p => p.ParameterType).SequenceEqual(parameters) : AcceptsAll(others, node.Arguments)) return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Whether C#, given the call this visitor writes for <paramref name="node"/> (Type.Method(arguments) or
+        /// receiver.Method(arguments)), picks the node's method, by the constructor rule: true when the arguments, as
+        /// written, have exactly its parameter types and no other method of that name takes those types, or when C# could
+        /// apply no other method of that name to them, with optional or params parameters counted, and a generic one's
+        /// parameters matched by shape. C# and F# pass an
+        /// argument to a parameter of a base type without a cast. A by-reference argument is written with ref, so a call
+        /// with an out or in parameter is declined, except Trill's own by-reference comparisons.
+        /// Exact arguments are not enough when another method of that name that C# could apply is declared in a type
+        /// derived from the one declaring the node's method, since C# then keeps only the derived type's methods; and
+        /// an interface method whose implementation on the receiver's type is explicit is declined, since C# cannot
+        /// call that implementation by name.
+        /// </summary>
+        internal static bool IsMethodCSharpBinds(MethodCallExpression node)
+        {
+            var method = node.Method;
+            var parameters = method.GetParameters().Select(p => p.ParameterType).ToArray();
+            if (parameters.Any(t => t.IsByRef))
+            {
+                // Trill's own by-reference comparisons take their in arguments with no keyword (VisitMethodCall).
+                if (ExpressionExtensions.IsComparisonByReference(method)) return true;
+
+                // Every other by-reference argument is written with ref, which does not match an out or in parameter.
+                if (method.GetParameters().Any(p => p.IsOut || p.IsIn)) return false;
+            }
+
+            var exact = Enumerable.Range(0, parameters.Length).All(i => !IsUntypedLambda(node.Arguments[i]) && WrittenType(node.Arguments[i]) == ElementOf(parameters[i]));
+            var owner = method.IsStatic ? method.DeclaringType : node.Object.Type;
+            var flags = BindingFlags.Public | BindingFlags.NonPublic | (method.IsStatic ? BindingFlags.Static : BindingFlags.Instance);
+            var self = method.IsGenericMethod ? method.GetGenericMethodDefinition() : method;
+            var same = new List<MethodInfo> { self, self.GetBaseDefinition() };
+            var level = self.GetBaseDefinition().DeclaringType;
+
+            // A method that implements the called interface method is the method C# would call, if C# can name it.
+            if (!method.IsStatic && method.DeclaringType.IsInterface && method.DeclaringType.IsAssignableFrom(owner) && !owner.IsInterface)
+            {
+                var map = owner.GetInterfaceMap(method.DeclaringType);
+                var at = Array.FindIndex(map.InterfaceMethods, m => m.MetadataToken == method.MetadataToken && m.Module == method.Module);
+                if (at >= 0)
+                {
+                    var target = map.TargetMethods[at];
+                    if (target.Name != method.Name) return false;
+                    same.Add(target);
+                    level = target.GetBaseDefinition().DeclaringType;
+                }
+            }
+
+            // C# looks a name up on an interface receiver in the interfaces it inherits too, except those the called
+            // method's interface derives from: their methods are hidden by it or, being less derived, dropped.
+            var candidates = owner.IsInterface
+                ? new[] { owner }.Concat(owner.GetInterfaces()).Where(t => t == level || !t.IsAssignableFrom(level)).SelectMany(t => t.GetMethods(flags))
+                : owner.GetMethods(flags);
+            foreach (var other in candidates)
+            {
+                if (other.Name != method.Name || same.Any(s => IsSameMethod(other, s)) || IsSameMethod(other.GetBaseDefinition(), self.GetBaseDefinition())) continue;
+                var others = other.GetParameters();
+                if (exact ? others.Select(p => p.ParameterType).SequenceEqual(parameters) || (IsDerivedLevel(other, level) && AcceptsAll(others, node.Arguments))
+                    : AcceptsAll(others, node.Arguments)) return false;
+            }
+
+            return true;
+        }
+
+        // Whether C# counts the method as declared in a type derived from the given one: an override counts where the
+        // method it overrides was first declared.
+        private static bool IsDerivedLevel(MethodInfo method, Type level)
+        {
+            var declared = method.GetBaseDefinition().DeclaringType;
+            return declared != level && level.IsAssignableFrom(declared);
+        }
+
+        /// <summary>
+        /// Whether C#, given the collection initializer this visitor writes for <paramref name="node"/>, binds each
+        /// element's Add to the node's: each is checked as the call new T(...).Add(arguments). (An element initializer's
+        /// Add is always an instance method; Expression.ElementInit refuses a static one.)
+        /// </summary>
+        internal static bool IsListInitCSharpBinds(ListInitExpression node)
+            => node.Initializers.All(i => IsMethodCSharpBinds(Expression.Call(node.NewExpression, i.AddMethod, i.Arguments)));
+
+        private static bool IsSameMethod(MethodInfo a, MethodInfo b) => a.MetadataToken == b.MetadataToken && a.Module == b.Module;
+
+        // Whether C# could apply a method or constructor with these parameters to the arguments as written: in its normal
+        // form, any parameters past the arguments being optional or a params array, or in its expanded form, the
+        // arguments past the fixed parameters fitting the params array's element type.
+        private static bool AcceptsAll(ParameterInfo[] parameters, IReadOnlyList<Expression> arguments)
+        {
+            var n = arguments.Count;
+            if (n <= parameters.Length && Enumerable.Range(0, n).All(i => Fits(parameters[i].ParameterType, arguments[i]))
+                && parameters.Skip(n).All(p => p.IsOptional || IsParamArray(p))) return true;
+            var last = parameters.Length - 1;
+            return last >= 0 && IsParamArray(parameters[last]) && n >= last
+                && Enumerable.Range(0, last).All(i => Fits(parameters[i].ParameterType, arguments[i]))
+                && Enumerable.Range(last, n - last).All(i => Fits(parameters[last].ParameterType.GetElementType(), arguments[i]));
+        }
+
+        // Accepts, for a parameter that may hold a generic method's type parameters: such a parameter fits an argument
+        // whose type, or a base type or interface of it, has the parameter's shape, a type parameter fitting any type. A
+        // by-reference parameter is counted, conservatively, as taking any argument its element type accepts: an in
+        // parameter takes one through a temporary.
+        private static bool Fits(Type parameter, Expression argument)
+            => IsUntypedLambda(argument) ? LambdaFits(parameter, argument)
+                : parameter.IsByRef && !parameter.ContainsGenericParameters ? Accepts(parameter.GetElementType(), argument)
+                : parameter.ContainsGenericParameters ? Unifies(parameter, WrittenType(argument)) : Accepts(parameter, argument);
+
+        private static Type ElementOf(Type type) => type.IsByRef ? type.GetElementType() : type;
+
+        // A lambda argument is written without its parameters' types, so C# can convert it to any delegate type (or
+        // expression of one) with as many parameters: it is never an exact match, and fits every such parameter.
+        private static bool IsUntypedLambda(Expression e)
+            => e is LambdaExpression || (e.NodeType == ExpressionType.Quote && ((UnaryExpression)e).Operand is LambdaExpression);
+
+        private static bool LambdaFits(Type parameter, Expression argument)
+        {
+            var lambda = argument as LambdaExpression ?? (LambdaExpression)((UnaryExpression)argument).Operand;
+            if (parameter.IsGenericType && parameter.GetGenericTypeDefinition() == typeof(Expression<>)) parameter = parameter.GetGenericArguments()[0];
+            if (parameter.IsGenericParameter) return true;
+            if (!typeof(Delegate).IsAssignableFrom(parameter)) return false;
+            var invoke = parameter.GetMethod("Invoke");
+            return invoke != null && invoke.GetParameters().Length == lambda.Parameters.Count;
+        }
+
+        // Counted conservatively: a null argument, and a parameter shape this does not take apart, fit.
+        private static bool Unifies(Type parameter, Type argument)
+        {
+            if (parameter.IsGenericParameter || argument == null) return true;
+            if (!parameter.ContainsGenericParameters) return parameter.IsAssignableFrom(argument);
+            if (parameter.IsArray) return argument.IsArray && Unifies(parameter.GetElementType(), argument.GetElementType());
+            if (!parameter.IsGenericType) return true;
+            var definition = parameter.GetGenericTypeDefinition();
+            return new[] { argument }.Concat(argument.GetInterfaces()).Concat(BaseTypes(argument))
+                .Any(t => t.IsGenericType && t.GetGenericTypeDefinition() == definition
+                    && parameter.GetGenericArguments().Zip(t.GetGenericArguments(), Unifies).All(fits => fits));
+        }
+
+        private static IEnumerable<Type> BaseTypes(Type type)
+        {
+            for (var t = type.BaseType; t != null; t = t.BaseType) yield return t;
+        }
+
+        private static bool IsParamArray(ParameterInfo parameter) => parameter.IsDefined(typeof(ParamArrayAttribute), false);
+
+        // The type C# gives an argument as this visitor writes it: a constant is written as a literal of its value's
+        // type, and a null constant as a null with no type (here, null).
+        private static Type WrittenType(Expression argument) => argument is ConstantExpression c ? c.Value?.GetType() : argument.Type;
+
+        // Whether C# could pass the argument, as written, to a parameter of this type: by a reference or boxing
+        // conversion, as a null to a reference or nullable type, as a constant zero of an integer type to an enum, by a
+        // user-defined implicit conversion, or, counted conservatively, by any numeric conversion.
+        private static bool Accepts(Type parameter, Expression argument)
+        {
+            if (IsUntypedLambda(argument)) return LambdaFits(parameter, argument);
+            var type = WrittenType(argument);
+            if (type == null) return !parameter.IsValueType || Nullable.GetUnderlyingType(parameter) != null;
+            if (parameter.IsEnum && IsIntegerZero(argument)) return true;
+            return parameter.IsAssignableFrom(type) || (IsNumeric(parameter) && IsNumeric(type)) || HasImplicitConversion(type, parameter);
+        }
+
+        // A constant zero of an integer type, sbyte to ulong (an enum's zero counts too, conservatively).
+        private static bool IsIntegerZero(Expression e)
+            => e is ConstantExpression c && c.Value != null && Type.GetTypeCode(c.Value.GetType()) is var code
+                && code >= TypeCode.SByte && code <= TypeCode.UInt64 && Convert.ToDecimal(c.Value, CultureInfo.InvariantCulture) == 0;
+
+        // Whether a user-defined implicit conversion, declared on either type, a base of it or a nullable type's underlying
+        // type, takes the one to the other, with a standard conversion before or after it: by reference, boxing or
+        // nullable wrapping, or, counted conservatively, by any numeric conversion.
+        private static bool HasImplicitConversion(Type from, Type to)
+            => new[] { from, to }.SelectMany(t => new[] { t, Nullable.GetUnderlyingType(t) }).Where(t => t != null)
+                .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy))
+                .Any(m => m.Name == "op_Implicit" && m.GetParameters().Length == 1 && IsStandardTo(to, m.ReturnType)
+                    && IsStandardTo(m.GetParameters()[0].ParameterType, from));
+
+        private static bool IsStandardTo(Type to, Type from) => to.IsAssignableFrom(from) || (IsNumeric(to) && IsNumeric(from));
+
+        private static bool IsNumeric(Type type)
+        {
+            type = Nullable.GetUnderlyingType(type) ?? type;
+            return (type.IsPrimitive && type != typeof(bool)) || type == typeof(decimal);
+        }
+
+        /// <summary>
+        /// Whether C#, given the token this visitor writes for <paramref name="node"/>, binds the same operator method as
+        /// the node, with the same meaning. False for a node with a conversion lambda, which this visitor does not write,
+        /// and for a comparison lifted to null. With no method: true, except for == or != between references where an
+        /// operand's class has its own operator. With a method: true for C#'s string concatenation, F#'s = and &lt;&gt; on a
+        /// C# type, and a special-name operator method of the node's own operator, declared on the left or right
+        /// operand's type with exactly the operand types as its parameters.
+        /// </summary>
+        internal static bool IsOperatorMethodCSharpBinds(BinaryExpression node)
+        {
+            if (DeclinedNodeTypes.Contains(node.NodeType) || node.Conversion != null) return false;
+            if (node.IsLiftedToNull && ComparisonNodeTypes.Contains(node.NodeType)) return false;
+            var method = node.Method;
+            if (method == null) return !IsReferenceEqualityOnAnOperatorType(node) && !IsNarrowArithmetic(node);
+            if (!BinaryOperatorMethodNames.TryGetValue(node.NodeType, out var name)) return false;
+            if (node.NodeType == ExpressionType.Add && IsStringConcatenation(node)) return true;
+            if (IsFSharpEqualityOnCSharpType(node)) return true;
+            if ((IsWrittenAsAnotherType(node.Left) || IsWrittenAsAnotherType(node.Right)) && HasRivalOperator(node, method)) return false;
+            if (!method.IsSpecialName || method.Name != name) return false;
+            var left = OperandType(node.Left.Type, node.IsLifted);
+            var right = OperandType(node.Right.Type, node.IsLifted);
+            if (method.DeclaringType != left && method.DeclaringType != right) return false;
+            var parameters = method.GetParameters();
+            return parameters.Length == 2 && parameters[0].ParameterType == left && parameters[1].ParameterType == right
+                && !HasTiedOperator(method, left, right);
+        }
+
+        // Whether an operand's type declares another operator of this name with the same parameter types, as a generic
+        // type's operators can once closed (one taking T, one taking string, closed over string): C# picks between them.
+        private static bool HasTiedOperator(MethodInfo method, Type left, Type right)
+            => new[] { left, right }.Distinct().SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))
+                .Any(m => m.Name == method.Name && !IsSameMethod(m, method) && m.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[] { left, right }));
+
+        // A node with no method compares references; C# binds == and != between references to a class's own operator
+        // (string's included), so such a node is declined unless an operand is a null constant, where they agree.
+        private static bool IsReferenceEqualityOnAnOperatorType(BinaryExpression node)
+        {
+            var name = node.NodeType == ExpressionType.Equal ? "op_Equality" : node.NodeType == ExpressionType.NotEqual ? "op_Inequality" : null;
+            if (name == null || IsNullConstant(node.Left) || IsNullConstant(node.Right)) return false;
+            return (!node.Left.Type.IsValueType && DeclaresOperator(node.Left.Type, name))
+                || (!node.Right.Type.IsValueType && DeclaresOperator(node.Right.Type, name));
+        }
+
+        private static bool IsNullConstant(Expression e) => e is ConstantExpression c && c.Value == null;
+
+        // A constant is written as a literal of its value's type, and a null as a null with no type, so C# binds an
+        // operator on it by the literal's type, not by the constant's declared type.
+        private static bool IsWrittenAsAnotherType(Expression e) => e is ConstantExpression c && WrittenType(c) != c.Type;
+
+        // Whether an operand's type declares another operator of the node's method name with two parameters, which C#
+        // could pick for an operand written as a literal.
+        private static bool HasRivalOperator(BinaryExpression node, MethodInfo method)
+            => new[] { OperandType(node.Left.Type, node.IsLifted), OperandType(node.Right.Type, node.IsLifted) }.Distinct()
+                .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))
+                .Any(m => m.Name == method.Name && m != method && m.GetParameters().Length == 2);
+
+        // C# writes s + t as String.Concat(string, string), and a string with any other operand as Concat(object, object),
+        // unless an operand's type has its own + or converts to string implicitly, which C# would use instead.
+        private static bool IsStringConcatenation(BinaryExpression node)
+        {
+            var method = node.Method;
+            if (method.DeclaringType != typeof(string) || method.Name != nameof(string.Concat)) return false;
+            if (node.Left.Type != typeof(string) && node.Right.Type != typeof(string)) return false;
+            if (DeclaresOperator(node.Left.Type, "op_Addition") || DeclaresOperator(node.Right.Type, "op_Addition")) return false;
+            if (HasImplicitConversion(node.Left.Type, typeof(string)) || HasImplicitConversion(node.Right.Type, typeof(string))) return false;
+            var parameters = method.GetParameters();
+            if (parameters.Length != 2 || parameters[0].ParameterType != parameters[1].ParameterType) return false;
+            return parameters[0].ParameterType == typeof(string) || parameters[0].ParameterType == typeof(object);
+        }
+
+        /// <summary>
+        /// Whether C# binds the same method as <paramref name="node"/> for the token or cast this visitor writes: true for a
+        /// node with no method; for a cast, a special-name op_Implicit or op_Explicit whose parameter is the operand's own
+        /// type; otherwise a special-name operator method of the node's own operator declared on the operand's type itself.
+        /// </summary>
+        internal static bool IsOperatorMethodCSharpBinds(UnaryExpression node)
+        {
+            if (DeclinedNodeTypes.Contains(node.NodeType)) return false;
+            var method = node.Method;
+            if (method == null) return true;
+            var operand = OperandType(node.Operand.Type, node.IsLifted);
+            if (node.NodeType == ExpressionType.Convert)
+            {
+                // A constant is written as its literal, so C# would choose the conversion by the literal's type.
+                if (IsWrittenAsAnotherType(node.Operand)) return false;
+
+                // A lifted user conversion is written as a cast to the nullable type, where C# can pick another
+                // conversion declared on the nullable types.
+                if (node.IsLifted) return false;
+                var parameters = method.GetParameters();
+                return method.IsSpecialName
+                    && (method.Name == "op_Implicit" || method.Name == "op_Explicit")
+                    && parameters.Length == 1 && parameters[0].ParameterType == operand;
+            }
+
+            if (!UnaryOperatorMethodNames.TryGetValue(node.NodeType, out var name)) return false;
+            return method.IsSpecialName && method.Name == name && method.DeclaringType == operand;
+        }
+
+        /// <summary>
+        /// The name written in place of a declined node: the prefix, then the node type for a node type this visitor
+        /// cannot write, the constructor's type and ".ctor" for a constructor call, or else the operator method's
+        /// declaring type and name, with every character that cannot appear in a C# identifier replaced by '_'.
+        /// </summary>
+        internal static string DeclinedNodeName(Expression node)
+        {
+            var method = (node as BinaryExpression)?.Method ?? (node as UnaryExpression)?.Method ?? (node as MethodCallExpression)?.Method;
+            string text;
+            if (node is NewExpression n) text = TypeText(n.Constructor.DeclaringType) + ".ctor";
+            else if (method == null || DeclinedNodeTypes.Contains(node.NodeType)) text = node.NodeType.ToString();
+            else text = TypeText(method.DeclaringType) + "." + method.Name;
+            var name = new StringBuilder(DeclinedOperatorPrefix, DeclinedOperatorPrefix.Length + text.Length);
+            foreach (var c in text) name.Append(char.IsLetterOrDigit(c) ? c : '_');
+            return name.ToString();
+        }
+
+        // A type's namespace and name; a generic type's name without its type arguments (List`1), which would make the
+        // name long.
+        private static string TypeText(Type type)
+        {
+            if (type == null) return string.Empty;
+            if (!type.IsGenericType) return type.FullName ?? type.Name;
+            return type.Namespace == null ? type.Name : type.Namespace + "." + type.Name;
+        }
+
+        // Writes (name(operands), 1 / 0). The name, unbound, makes the compiler's error name the node; the constant
+        // division by zero fails compilation even if a lambda parameter of that name binds the call.
+        private void WriteDeclined(Expression node, IEnumerable<Expression> operands)
+        {
+            this.writer.Write("(");
+            this.writer.Write(DeclinedNodeName(node));
+            this.writer.Write("(");
+            VisitCommaDelimitedList(operands);
+            this.writer.Write("), 1 / 0)");
+        }
 
         private void Visit(ExpressionType expressionType)
         {

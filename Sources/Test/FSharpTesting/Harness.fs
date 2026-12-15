@@ -110,6 +110,15 @@ let raised<'E, 'R when 'E :> exn> (test: 'E -> bool) (outcome: Outcome<'R>) =
     | Raised e -> find e
     | Returned _ -> false
 
+/// The correct outcome where code generation declines a construct by design (as #155's guard declines F#'s = and <>),
+/// not an open fault: in Strict mode, which turns off the fallback, an InvalidOperationException whose text contains
+/// the marker; in the other modes, the given outcome.
+let declinedInStrict (marker: string) (correct: Outcome<'R> -> bool) (outcome: Outcome<'R>) =
+    match mode with
+    | Strict -> raised<InvalidOperationException, 'R> (fun e -> e.Message.Contains(marker, StringComparison.Ordinal)) outcome
+    | Row
+    | Columnar -> correct outcome
+
 /// An open fault in the modes where it shows, and the outcome by which it shows.
 type Known<'R> =
     { Issue: string

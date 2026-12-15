@@ -537,24 +537,42 @@ namespace SimpleTesting
                 n => Redistributed(WithK(Input(k: 1), (a, b) => a == b, ExpressionComparisonTrees.CopySignHash(ExpressionComparisonTrees.NegativeNaN)), e => e.K, n),
                 n => Redistributed(WithK(Input(k: 1), (a, b) => a == b, ExpressionComparisonTrees.CopySignHash(ExpressionComparisonTrees.PositiveNaN)), e => e.K, n));
 
-        // Lifted comparisons that differ only in IsLiftedToNull, under a conversion to bool?.
+        // Lifted comparisons that differ only in IsLiftedToNull, under a conversion to bool?. With the fallback off,
+        // columnar code generation declines the comparison lifted to null (#155), so building that input is the error.
         [TestMethod, TestCategory("Gated")]
         public void GuardThrowsForLiftedComparisonsThatDifferInLiftToNull()
         {
             foreach (var shards in new[] { 2, 6, 8 })
             {
+                if (Config.CodegenOptions.DontFallBackToRowBasedExecution)
+                {
+                    var declined = Assert.ThrowsException<InvalidOperationException>(
+                        () => Redistributed(Input(k: 1).SetProperty().EqualityComparer(e => (long?)e.K, (a, b) => a == b, ExpressionComparisonTrees.LiftedHash(true)), e => (long?)e.K, shards));
+                    StringAssert.Contains(declined.ToString(), "__trill_declined_operator__Equal", "at " + shards + " shards");
+                    continue;
+                }
+
                 var l = Redistributed(Input(k: 1).SetProperty().EqualityComparer(e => (long?)e.K, (a, b) => a == b, ExpressionComparisonTrees.LiftedHash(false)), e => (long?)e.K, shards);
                 var r = Redistributed(Input(k: 1).SetProperty().EqualityComparer(e => (long?)e.K, (a, b) => a == b, ExpressionComparisonTrees.LiftedHash(true)), e => (long?)e.K, shards);
                 Assert.ThrowsException<ShardedKeyComparerMismatchException>(() => l.Query(r, (a, b) => a.WhereNotExists(b)), "at " + shards + " shards");
             }
         }
 
-        // Coalesce nodes that differ only in their conversion lambda.
+        // Coalesce nodes that differ only in their conversion lambda. With the fallback off, columnar code generation
+        // declines a conversion lambda (#155), so building either input is the error.
         [TestMethod, TestCategory("Gated")]
         public void GuardThrowsForCoalesceConversionsThatDiffer()
         {
             foreach (var shards in new[] { 2, 6, 8 })
             {
+                if (Config.CodegenOptions.DontFallBackToRowBasedExecution)
+                {
+                    var declined = Assert.ThrowsException<InvalidOperationException>(
+                        () => Redistributed(Input(k: 1).SetProperty().EqualityComparer(e => (long?)e.K, (a, b) => a == b, ExpressionComparisonTrees.CoalesceHash(0)), e => (long?)e.K, shards));
+                    StringAssert.Contains(declined.ToString(), "__trill_declined_operator__Coalesce", "at " + shards + " shards");
+                    continue;
+                }
+
                 var l = Redistributed(Input(k: 1).SetProperty().EqualityComparer(e => (long?)e.K, (a, b) => a == b, ExpressionComparisonTrees.CoalesceHash(0)), e => (long?)e.K, shards);
                 var r = Redistributed(Input(k: 1).SetProperty().EqualityComparer(e => (long?)e.K, (a, b) => a == b, ExpressionComparisonTrees.CoalesceHash(1)), e => (long?)e.K, shards);
                 Assert.ThrowsException<ShardedKeyComparerMismatchException>(() => l.Query(r, (a, b) => a.WhereNotExists(b)), "at " + shards + " shards");
