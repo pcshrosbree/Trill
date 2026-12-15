@@ -1,0 +1,49 @@
+{
+  "build": {
+    "content": [
+      {
+        "src": "src",
+        "dest": "",
+        "files": [
+          "**/*.md",
+          "**/toc.yml"
+        ]
+      },
+      {
+        "src": "check",
+        "dest": "check",
+        "files": [
+          "*.md"
+        ]
+      }
+    ],
+    "resource": [
+      {
+        "src": "src",
+        "dest": "",
+        "files": [
+          "marbles/**"
+        ]
+      }
+    ],
+    "output": "_site",
+    "template": [
+      "default",
+      "modern",
+      "template"
+    ],
+    "globalMetadata": {
+      "_appTitle": "Trill operators, with diagrams",
+      "_enableSearch": true,
+      "_gitContribute": {
+        "repo": "https://github.com/pcshrosbree/Trill",
+        "branch": "master"
+      }
+    },
+    "markdownEngineProperties": {
+      "markdigExtensions": [
+        "SmartyPants"
+      ]
+    }
+  }
+}

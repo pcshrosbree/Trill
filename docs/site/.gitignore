@@ -1,4 +1,4 @@
 # Build output of build.sh and the .NET projects.
-book/
+_site/
 obj/
 bin/

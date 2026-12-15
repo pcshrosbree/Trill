@@ -1,0 +1,15 @@
+- name: "Reading the diagrams"
+  href: introduction.md
+- name: "Operators"
+  href: operators/
+  topicHref: operators.md
+- name: "Concepts"
+  items:
+  - name: "Row mode and the RowModeReporter hook"
+    href: row-mode.md
+  - name: "Lambdas must not change their argument"
+    href: lambdas.md
+  - name: "How Trill compares keys and payloads"
+    href: equality.md
+  - name: "The scheduler: call Stop() before the program exits"
+    href: scheduler.md

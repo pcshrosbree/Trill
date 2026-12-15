@@ -1,9 +1,12 @@
-// Browser check of the built book: every diagram goes live with no console
-// error (a live output that differs from catalog.json is reported as one), the
-// index page lists the catalogue's operators, and a real pointer drag on the Join
-// page changes its output.
+// Browser check of the built site: every URL in urls.txt is served (an
+// article, one of the two redirects, or the contents page toc.html), the
+// menus link to every article, the 404 page works at a nested address, every
+// diagram goes live with no
+// console error (a live output that differs from catalog.json is reported as
+// one), the index page lists the catalogue's operators, and a real pointer drag
+// on the Join page changes its output.
 //
-// Usage: node check-site.mjs <book dir> [chrome binary] [profile dir] [screenshot dir]
+// Usage: node check-site.mjs <site dir> [chrome binary] [profile dir] [screenshot dir]
 // Exit code 0 only if every check passes.
 import { createServer } from 'node:http';
 import { readFile, readdir, writeFile, mkdtemp, mkdir, stat } from 'node:fs/promises';
@@ -18,22 +21,32 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
   '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// GitHub Pages publishes the fork's site under /Trill/ and answers any missing
+// address under it with 404.html and status 404. The server does the same, so
+// every link is checked as it resolves on Pages. build.sh gives 404.html this
+// base; the check below requires it.
+const prefix = '/Trill/';
+const base404 = (await readFile(join(root, '404.html'), 'utf8')).match(/<base href="([^"]*)">/)?.[1];
 // The file the server serves for a URL path, or null for a path outside the
-// book (refused). The index check maps links through this too.
+// site. The index check maps links through this too.
 const fileFor = pathname => {
-  const path = normalize(join(root, decodeURIComponent(pathname)));
+  if (!pathname.startsWith(prefix)) return null;
+  const path = normalize(join(root, decodeURIComponent(pathname.slice(prefix.length))));
   if (path !== root && !path.startsWith(root + sep)) return null;
-  return path.endsWith('/') ? path + 'index.html' : path;
+  return path.endsWith(sep) || path === root ? join(path, 'index.html') : path;
 };
 const server = createServer(async (req, res) => {
   const path = fileFor(new URL(req.url, 'http://x').pathname);
-  if (!path) { res.writeHead(403).end(); return; }
+  if (!path) { res.writeHead(404).end(); return; }
   let body;
-  try { body = await readFile(path); } catch { res.writeHead(404).end(); return; }
+  try { body = await readFile(path); } catch {
+    res.writeHead(404, { 'content-type': 'text/html' }).end(await readFile(join(root, '404.html')));
+    return;
+  }
   res.writeHead(200, { 'content-type': MIME[extname(path)] ?? 'application/octet-stream' }).end(body);
 }).listen(0, '127.0.0.1');
 await new Promise(r => server.on('listening', r));
-const base = `http://127.0.0.1:${server.address().port}`;
+const base = `http://127.0.0.1:${server.address().port}${prefix.slice(0, -1)}`;
 
 const port = 9300 + Math.floor(Math.random() * 500);
 const chrome = spawn(chromeBin, ['--headless=new', `--remote-debugging-port=${port}`, '--no-first-run',
@@ -54,10 +67,20 @@ if (!target) { console.error(`could not start ${chromeBin}`); chrome.kill('SIGTE
 
 const ws = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise(r => ws.addEventListener('open', r));
-let id = 0; const waiting = new Map(); let errors = [];
+let id = 0; const waiting = new Map(); let errors = []; let requests = []; const requestUrls = new Map();
 ws.addEventListener('message', m => {
   const msg = JSON.parse(m.data);
   if (msg.id && waiting.has(msg.id)) { waiting.get(msg.id)(msg); waiting.delete(msg.id); }
+  // Every response and failed load since the last visit, for the 404 check.
+  // Each is tagged with the loader (the navigation) that made it.
+  if (msg.method === 'Network.requestWillBeSent')
+    requestUrls.set(msg.params.requestId, { url: msg.params.request.url, loader: msg.params.loaderId });
+  if (msg.method === 'Network.responseReceived')
+    requests.push({ url: msg.params.response.url, type: msg.params.type, status: msg.params.response.status, loader: msg.params.loaderId });
+  if (msg.method === 'Network.loadingFailed') {
+    const sent = requestUrls.get(msg.params.requestId);
+    requests.push({ url: sent?.url ?? msg.params.requestId, type: msg.params.type, status: msg.params.errorText, loader: sent?.loader });
+  }
   if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.exception?.description ?? 'exception');
   if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error')
     errors.push(msg.params.args.map(a => a.value ?? a.description).join(' '));
@@ -72,7 +95,7 @@ async function shot(name) {
   await writeFile(join(shotDir, `${name}.png`), Buffer.from(r.result.data, 'base64'));
 }
 async function visit(path) {
-  errors = [];
+  errors = []; requests = [];
   await cdp('Page.navigate', { url: `${base}/${path}` });
   let state = {};
   for (let i = 0; i < 300; i++) {
@@ -124,8 +147,8 @@ async function drag(target, units, beforeRelease) {
 // must still be live.
 async function scenarioErrors(name) {
   for (const e of errors) fail(`${name}: console error: ${e}`);
-  const live = await evaluate("document.querySelector('.trill-marbles')?.dataset.ready");
-  if (live !== 'live') fail(`${name}: diagram is no longer live (${live})`);
+  const states = await evaluate("[...document.querySelectorAll('.trill-marbles')].map(d => d.dataset.ready)") ?? [];
+  if (!states.length || states.some(s => s !== 'live')) fail(`${name}: not every diagram is still live (${states.join(', ')})`);
 }
 
 let failures = 0;
@@ -134,7 +157,72 @@ try {
   await cdp('Runtime.enable'); await cdp('Page.enable'); await cdp('Network.enable');
   await cdp('Network.setCacheDisabled', { cacheDisabled: true });
 
-  const pages = ['introduction.html', ...(await readdir(join(root, 'operators'))).filter(f => f.endsWith('.html')).map(f => `operators/${f}`)];
+  // Every URL in urls.txt (beside this script) must still be served: links in
+  // the README, in issues and elsewhere point at them. Add to the list; never
+  // remove from it.
+  const urls = (await readFile(new URL('urls.txt', import.meta.url), 'utf8')).split('\n').map(u => u.trim()).filter(Boolean);
+  // Each must serve an article, except the two old URLs, which must redirect
+  // where they say, and DocFX's contents page for the top bar (toc.html,
+  // mdBook's contents page before). No other URL may redirect: that would turn
+  // an article into a pointer to another page.
+  // Each body is parsed by the browser's own HTML parser (DOMParser), so a
+  // refresh or an article is found however its markup is spelled, and an
+  // article inside a comment does not count.
+  const redirects = new Map([['index.html', 'introduction.html'], ['print.html', 'index.html']]);
+  // A refresh's target is resolved as the browser would: against the page's
+  // own URL and any <base> in it, so a target that leaves /Trill/ is caught.
+  const parse = (body, url) => evaluate(`(() => {
+    const d = new DOMParser().parseFromString(${JSON.stringify(body)}, 'text/html');
+    const base = new URL(d.querySelector('base[href]')?.getAttribute('href') ?? '', ${JSON.stringify(url)});
+    const refresh = [...d.querySelectorAll('meta[http-equiv]')].filter(m => m.getAttribute('http-equiv').trim().toLowerCase() === 'refresh');
+    const target = m => { const t = (m.getAttribute('content') ?? '').match(/^\\s*(\\d+)\\s*;\\s*url\\s*=\\s*'?([^']*)'?\\s*$/i);
+      return !t ? '?' : t[1] !== '0' ? 'a refresh after ' + t[1] + ' s' : new URL(t[2], base).href; };
+    return { targets: refresh.map(target), articles: [...d.querySelectorAll('article')].map(a => a.textContent.trim().length) };
+  })()`);
+  const gone = [], wrong = [];
+  for (const u of urls) {
+    const r = await fetch(`${base}/${u}`);
+    if (r.status !== 200) { gone.push(`${u} (${r.status})`); continue; }
+    const { targets = ['?'], articles = [] } = await parse(await r.text(), `${base}/${u}`) ?? {};
+    if (redirects.has(u)) {
+      const want = `${base}/${redirects.get(u)}`;
+      if (targets.length !== 1 || targets[0] !== want) wrong.push(`${u} redirects to ${targets.join(', ') || 'nothing'}, not ${want}`);
+    } else if (targets.length) wrong.push(`${u} redirects`);
+    else if (u !== 'toc.html' && (articles.length !== 1 || articles[0] === 0)) wrong.push(`${u} has ${articles.length ? 'an empty article' : 'no article'}`);
+  }
+  if (gone.length) fail(`${gone.length} of ${urls.length} URLs are not served: ${gone.join(', ')}`);
+  for (const w of wrong) fail(w);
+  if (!gone.length && !wrong.length) console.log(`ok   all ${urls.length} URLs in urls.txt are served; only ${[...redirects.keys()].join(' and ')} redirect, as they should`);
+  // Parsing cannot show that Chrome follows a refresh (one inside <noscript>
+  // is inert while scripts run), so Chrome opens each redirect and must arrive
+  // at the introduction within 3 seconds: index.html directly, print.html by
+  // way of index.html.
+  for (const u of redirects.keys()) {
+    const end = `${base}/introduction.html`;
+    // The 3 seconds run from just before the navigation, on the monotonic clock.
+    const deadline = performance.now() + 3000;
+    await cdp('Page.navigate', { url: `${base}/${u}` });
+    let at = '';
+    let seenAt = Infinity;
+    while (at !== end && performance.now() < deadline) {
+      await sleep(100);
+      at = await evaluate('location.href') ?? '';
+      if (at === end) seenAt = performance.now();
+    }
+    // The arrival counts only if it was seen before the deadline.
+    if (at !== end || seenAt > deadline) fail(`${u}: Chrome is at ${at || 'nothing'} 3 seconds after opening it, not ${end}`);
+    else console.log(`ok   ${u}: Chrome arrives at introduction.html`);
+  }
+  // The check-only page is removed before publishing, and the 404 page is no
+  // search result: the search index must list neither.
+  const indexed = Object.entries(JSON.parse(await readFile(join(root, 'index.json'), 'utf8'))).flatMap(([key, doc]) => [key, doc.href]);
+  const unwanted = indexed.filter(h => h.startsWith('check/') || h === '404.html');
+  if (!indexed.includes('introduction.html')) fail('the search index does not list the introduction, so the next check proves nothing');
+  else if (unwanted.length) fail(`the search index lists ${[...new Set(unwanted)].join(', ')}`);
+  else console.log('ok   the search index lists neither the check-only page nor the 404 page');
+
+  // Every operator page; operators/toc.html is DocFX's contents page for the operators' sidebar, not an operator.
+  const pages = ['introduction.html', ...(await readdir(join(root, 'operators'))).filter(f => f.endsWith('.html') && f !== 'toc.html').map(f => `operators/${f}`)];
   for (const page of pages) {
     const { total, live } = await visit(page);
     if (!total || live !== total) fail(`${page}: ${live ?? 0} of ${total ?? 0} diagrams went live`);
@@ -146,7 +234,7 @@ try {
 
   // The index page must list exactly the catalogue's operators, in catalogue
   // order, each under its category heading. Reading the rendered page means the
-  // check sees whatever mdBook made of operators.md, HTML included. An entry is
+  // check sees whatever DocFX made of operators.md, HTML included. An entry is
   // a link to an operator page in the first cell of a table row, under the
   // nearest second-level heading above it. Entries are taken in the order they
   // are drawn (top to bottom, then left to right), not in source order. A link
@@ -191,8 +279,22 @@ try {
       return ctx.getImageData(0, 0, 1, 1).data[3] === 0; };
     // Glyphs are painted with the text-fill colour (which defaults to color) and any text stroke.
     const inked = s => !clear(s.webkitTextFillColor) || (parseFloat(s.webkitTextStrokeWidth) > 0 && !clear(s.webkitTextStrokeColor));
+    // DocFX's template adds an AnchorJS permalink to each heading: an empty link,
+    // the heading's last node, to the heading's own id, with exactly these
+    // attribute values, and a CSS-generated '#'. That exact element is the
+    // template's, not the page's, and every scan skips it; anything that differs
+    // in any attribute, value or position is checked like any other link.
+    const anchorAttrs = { class: 'anchorjs-link ', 'aria-label': 'Anchor', 'data-anchorjs-icon': '#',
+      style: 'margin-left: 0.1875em; padding-right: 0.1875em; padding-left: 0.1875em;' };
+    const templateChrome = e => {
+      const h = e.parentElement;
+      return e.localName === 'a' && h?.matches('h1, h2, h3, h4, h5, h6') && h.lastChild === e
+        && e.childNodes.length === 0 && h.id !== '' && e.getAttribute('href') === '#' + h.id
+        && e.attributes.length === Object.keys(anchorAttrs).length + 1
+        && Object.entries(anchorAttrs).every(([name, value]) => e.getAttribute(name) === value);
+    };
     // An element and everything inside it.
-    const within = el => [el, ...el.querySelectorAll('*')];
+    const within = el => [el, ...el.querySelectorAll('*')].filter(e => !templateChrome(e));
     // Whether CSS generates content on el or inside it: ::before or ::after
     // content other than none, normal or an empty string.
     const generates = el => within(el).some(e => ['::before', '::after'].some(which =>
@@ -238,19 +340,25 @@ try {
     const items = [], unsupported = [];
     // The page's content may not bring its own CSS or code: no style, link,
     // script, template or embedded-document element, and no style, dir or
-    // event-handler attribute. The book's own stylesheets and scripts are trusted.
+    // event-handler attribute. The page's HTML could close the article (or
+    // main) and put a stylesheet after it, so the whole body is scanned, not
+    // only the article: the template keeps its own stylesheets and scripts in
+    // the head, which is trusted.
     const ownCode = 'style, link, script, template, iframe, object, embed';
     const ownAttr = a => a.name === 'style' || a.name === 'dir' || a.name.startsWith('on');
-    for (const e of document.querySelectorAll('main *')) {
+    // The html and body elements themselves are included: HTML moves the
+    // attributes of a second <html> or <body> tag in the page onto them.
+    for (const e of [document.documentElement, document.body, ...document.querySelectorAll('body *')]) {
+      if (templateChrome(e)) continue;
       const attr = [...e.attributes].find(ownAttr);
       if (e.matches(ownCode) || attr) unsupported.push(`<${e.localName}${attr ? ' ' + attr.name : ''}> in the page`);
     }
     // A heading may contain only text and simple inline formatting, so that
     // innerText holds everything it displays (an input or image would not be in it).
     const inHeading = 'a, b, strong, i, em, code, span, br, s, del, u, small, sub, sup';
-    for (const e of document.querySelectorAll('main h2 *'))
-      if (!e.matches(inHeading)) unsupported.push(`<${e.localName}> in heading "${e.closest('h2').textContent.trim()}"`);
-    for (const el of document.querySelectorAll('main h2, main table tr > :is(td, th):first-child a[href]')) {
+    for (const e of document.querySelectorAll('article h2 *'))
+      if (!templateChrome(e) && !e.matches(inHeading)) unsupported.push(`<${e.localName}> in heading "${e.closest('h2').textContent.trim()}"`);
+    for (const el of document.querySelectorAll('article h2, article table tr > :is(td, th):first-child a[href]')) {
       if (generates(el) || partStyled(el)) unsupported.push(`CSS-generated text or ::first-letter/::first-line styling on ${el.tagName === 'H2' ? `heading "${el.textContent.trim()}"` : `link ${el.getAttribute('href')}`}`);
       const d = drawn(el);
       if (d) items.push({ el, top: d.top, left: d.left, text: el.tagName === 'H2' ? shownText(el, d.undrawn) : '' });
@@ -285,6 +393,164 @@ try {
     const i = at >= 0 ? at : catalogue.length;
     fail(`index: entry ${i + 1} is "${onIndex[i] ?? 'missing'}", the catalogue has "${catalogue[i] ?? 'nothing'}" (${onIndex.length} entries on the page, ${catalogue.length} in the catalogue)`);
   } else console.log(`ok   operators.html (${onIndex.length} entries)`);
+
+  // Pages answers a missing address with 404.html, and the address may be
+  // nested, so the page's own relative links would resolve in the wrong folder.
+  // At operators/missing.html the page must still say what happened, and load
+  // its styles, scripts, top bar and search: every request but the page itself
+  // succeeds, every stylesheet has rules, the top bar has the same links as on
+  // the introduction, and the search box is enabled, which the template does
+  // once the search index has loaded.
+  // The template's menu toggles link to "#" (this page), so only page links are compared.
+  const topBar = "[...document.querySelectorAll('#navbar a[href]')].filter(a => !a.getAttribute('href').startsWith('#')).map(a => a.href).sort().join(' ')";
+  const settle = async ready => { for (let i = 0; i < 100 && !await evaluate(ready); i++) await sleep(100); };
+  const navReady = `document.readyState === 'complete' && document.querySelectorAll('#navbar a[href]').length > 0
+    && !document.querySelector('#search-query')?.disabled`;
+  errors = []; requests = [];
+  await cdp('Page.navigate', { url: `${base}/introduction.html` });
+  await settle(navReady);
+  const introBar = await evaluate(topBar);
+  errors = []; requests = [];
+  const loader404 = (await cdp('Page.navigate', { url: `${base}/operators/missing.html` })).result?.loaderId;
+  await settle(navReady);
+  // Only this navigation's requests count: a request the previous page left
+  // unfinished may fail after the navigation and must not be blamed on this page.
+  const own = requests.filter(r => r.loader === loader404);
+  const missing = {
+    heading: await evaluate("document.querySelector('article h1')?.textContent.trim()"),
+    sheets: await evaluate("[...document.styleSheets].map(s => { try { return s.cssRules.length; } catch { return 0; } })") ?? [],
+    bar: await evaluate(topBar),
+    search: await evaluate("document.querySelector('#search-query')?.disabled === false"),
+  };
+  const page = own.find(r => r.type === 'Document');
+  const failed = own.filter(r => r !== page && r.status !== 200).map(r => `${r.url} (${r.status})`);
+  if (own.length < 3) failed.push(`only ${own.length} requests were tied to the page, so this check proves little`);
+  const problems404 = [
+    ...(base404 === prefix ? [] : [`its base is ${base404 ?? 'missing'}, not ${prefix}`]),
+    ...(page?.status === 404 ? [] : [`the page was answered with ${page?.status}, not 404`]),
+    ...(missing.heading === 'Document not found (404)' ? [] : [`the heading is "${missing.heading}"`]),
+    ...failed.map(f => `request failed: ${f}`),
+    ...(missing.sheets.length >= 2 && missing.sheets.every(n => n > 0) ? [] : [`stylesheet rules ${JSON.stringify(missing.sheets)}`]),
+    ...(introBar && missing.bar === introBar ? [] : [`top bar "${missing.bar}", on the introduction "${introBar}"`]),
+    ...(missing.search ? [] : ['the search box is still disabled']),
+    ...errors.map(e => `console error: ${e}`),
+  ];
+  for (const p of problems404) fail(`404 page at operators/missing.html: ${p}`);
+  if (!problems404.length) console.log('ok   404 page at operators/missing.html: styles, top bar and search load');
+
+  // The navigation readers get is drawn by the template's script; each menu is
+  // checked on its own, as drawn. The top bar on the introduction must link to
+  // exactly the articles outside operators/ (operators.html among them), and
+  // the sidebar on the page its Operators link opens must link to exactly
+  // operators.html and every operator page. Links are compared as full URLs,
+  // so a link off the site is caught, and each needs a label that is not blank.
+  const links = sel => evaluate(`[...document.querySelectorAll('${sel}')].filter(a => !a.getAttribute('href').startsWith('#'))
+    .map(a => [a.href, a.textContent.trim()])`);
+  const menuProblems = (menu, found, want) => {
+    const at = new Set(found.map(([href]) => href));
+    return [
+      ...want.filter(h => !at.has(h)).map(h => `${menu}: ${h} is not linked`),
+      ...[...at].filter(h => !want.includes(h)).map(h => `${menu}: ${h} is linked but not expected`),
+      ...found.filter(([, label]) => !label).map(([href]) => `${menu}: the link to ${href} has a blank label`),
+    ];
+  };
+  const articles = urls.filter(u => !['index.html', 'print.html', '404.html', 'toc.html'].includes(u));
+  const wantBar = articles.filter(u => !u.startsWith('operators/')).map(u => `${base}/${u}`);
+  const wantSide = articles.filter(u => u === 'operators.html' || u.startsWith('operators/')).map(u => `${base}/${u}`);
+  // A reader must also be able to reach the links: each of the top bar's
+  // menus is opened with a real click, and every top-bar link must be visible
+  // either at once or in a menu so opened. The Operators link is clicked, not
+  // navigated to. The sidebar is checked both on operators.html and on an
+  // operator page one folder down (where.html), and on each the link to the
+  // page itself must be visible.
+  // A link counts as visible only if some of it shows once it is scrolled into
+  // view: its box, cut down to the viewport and to every ancestor that clips
+  // its overflow (such as a collapsed list with max-height 0 and overflow
+  // hidden), must keep some area. (A hit test is not used: it skips an element
+  // with pointer-events: none, as the template's link to the current page is,
+  // and misses a link whose text wraps.)
+  const shown = `a => {
+    if (!a.checkVisibility({ checkOpacity: true, visibilityProperty: true })) return false;
+    a.scrollIntoView({ block: 'center', inline: 'nearest' });
+    const r = a.getBoundingClientRect();
+    let l = Math.max(r.left, 0), t = Math.max(r.top, 0), rt = Math.min(r.right, innerWidth), b = Math.min(r.bottom, innerHeight);
+    for (let p = a.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+      const q = p.getBoundingClientRect();
+      l = Math.max(l, q.left); t = Math.max(t, q.top); rt = Math.min(rt, q.right); b = Math.min(b, q.bottom);
+    }
+    return rt - l > 0 && b - t > 0;
+  }`;
+  const visibleLinks = sel => evaluate(`[...document.querySelectorAll('${sel}')].filter(${shown}).map(a => a.href)`);
+  async function click(expr) {
+    await evaluate(`(${expr}).scrollIntoView({ block: 'center' })`);
+    await sleep(150);
+    const p = await evaluate(`(() => { const r = (${expr}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    for (const type of ['mousePressed', 'mouseReleased'])
+      await cdp('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 });
+    await sleep(300);
+  }
+  // On a page given expandAll, every collapsed category is opened with a real
+  // click on its expand control, and every operator link must then have been
+  // visible: a category a reader cannot open fails.
+  // What a hit test at a sidebar link's centre lands on, for a failure message.
+  const hitInfo = href => evaluate(`(() => {
+    const a = [...document.querySelectorAll('#toc a[href]')].find(x => x.href === ${JSON.stringify(href)});
+    if (!a) return 'no such link';
+    a.scrollIntoView({ block: 'center', inline: 'nearest' });
+    const r = a.getBoundingClientRect();
+    const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const name = h ? h.localName + (h.id ? '#' + h.id : '') + (typeof h.className === 'string' && h.className ? '.' + h.className.trim().replace(/ +/g, '.') : '') : 'nothing';
+    return 'rect ' + [r.left, r.top, r.width, r.height].map(Math.round).join(',') + ' in ' + innerWidth + 'x' + innerHeight
+      + ', ' + a.getClientRects().length + ' line box(es); the hit test lands on <' + name + '> "' + (h?.textContent ?? '').trim().slice(0, 40) + '"';
+  })()`);
+  const sidebar = async (page, expandAll) => {
+    await settle(`document.readyState === 'complete' && document.querySelectorAll('#toc a[href]').length > 0`);
+    const found = await links('#toc a[href]') ?? [];
+    const visible = new Set(await visibleLinks('#toc a[href]') ?? []);
+    const problems = [...menuProblems(`operators' sidebar on ${page}`, found, wantSide),
+      ...(visible.has(`${base}/${page}`) ? [] : [`operators' sidebar on ${page}: the link to the page itself is not visible (${await hitInfo(`${base}/${page}`)})`])];
+    if (expandAll) {
+      const stubs = await evaluate("document.querySelectorAll('#toc .expand-stub').length") ?? 0;
+      for (let i = 0; i < stubs; i++) {
+        if (await evaluate(`document.querySelectorAll('#toc .expand-stub')[${i}].closest('li').classList.contains('expanded')`)) continue;
+        await click(`document.querySelectorAll('#toc .expand-stub')[${i}]`);
+        for (const h of await visibleLinks('#toc a[href]') ?? []) visible.add(h);
+      }
+      if (!stubs) problems.push(`operators' sidebar on ${page}: no category can be opened`);
+      for (const h of wantSide.filter(x => !visible.has(x)))
+        problems.push(`operators' sidebar on ${page}: the link to ${h} cannot be seen, even with every category opened (${await hitInfo(h)})`);
+    }
+    return problems;
+  };
+  errors = []; requests = [];
+  await cdp('Page.navigate', { url: `${base}/introduction.html` });
+  await settle(navReady);
+  const barLinks = await links('#navbar a[href]') ?? [];
+  const seen = new Set(await visibleLinks('#navbar a[href]') ?? []);
+  const toggles = await evaluate("document.querySelectorAll('#navbar [data-bs-toggle=dropdown]').length") ?? 0;
+  for (let i = 0; i < toggles; i++) {
+    await click(`document.querySelectorAll('#navbar [data-bs-toggle=dropdown]')[${i}]`);
+    for (const h of await visibleLinks('#navbar a[href]') ?? []) seen.add(h);
+  }
+  const navProblems = [
+    ...menuProblems('top bar', barLinks, wantBar),
+    ...wantBar.filter(h => !seen.has(h)).map(h => `top bar: the link to ${h} cannot be seen, even with its menu opened`),
+  ];
+  const operatorsLink = `[...document.querySelectorAll('#navbar a[href]')].find(a => a.href === '${base}/operators.html')`;
+  if (await evaluate(`!!${operatorsLink}`)) {
+    await click(operatorsLink);
+    await settle(`location.href === '${base}/operators.html'`);
+    const at = await evaluate('location.href');
+    if (at !== `${base}/operators.html`) navProblems.push(`clicking the top bar's Operators link leads to ${at}`);
+    else navProblems.push(...await sidebar('operators.html', true));
+  } else navProblems.push('the top bar has no Operators link to click');
+  await cdp('Page.navigate', { url: `${base}/operators/where.html` });
+  navProblems.push(...await sidebar('operators/where.html'));
+  for (const p of navProblems) fail(`navigation: ${p}`);
+  if (!navProblems.length)
+    console.log(`ok   navigation: the top bar shows its ${wantBar.length} pages; clicking Operators opens the sidebar of all ${wantSide.length}, on operators.html and on where.html`);
 
   // A drag that moves output past the inputs' 0..16 range must widen the axis,
   // not clip: move the last one-tick input of the tumbling window to the end.
@@ -324,27 +590,27 @@ try {
   for (const c of edge) fail(`left-outer-join after drag: ${c}`);
   if (placed && !edge.length) console.log('ok   left-outer-join: a label after a short bar at the right edge stays on screen');
 
-  // mdBook's print page holds every diagram. Widening one diagram's axis must
+  // The check-only page holds two diagrams. Widening one diagram's axis must
   // not change another's drag scale: widen Tumbling's axis, then a 3-tick drag
   // of Join's first input must move it from [1,5) to [4,8).
-  await visit('print.html');
-  const onPrint = id => `document.querySelector('.trill-marbles[data-op=${id}]')`;
-  await drag(`[...${onPrint('tumbling-window')}.querySelectorAll('g.ev')].filter(g => g.querySelector('title') && g.querySelector('circle')).at(-1)`, 5);
+  await visit('check/two-diagrams.html');
+  const onPage = id => `document.querySelector('.trill-marbles[data-op=${id}]')`;
+  await drag(`[...${onPage('tumbling-window')}.querySelectorAll('g.ev')].filter(g => g.querySelector('title') && g.querySelector('circle')).at(-1)`, 5);
   // Without this precondition the scenario proves nothing: Join's drag can
   // only be skewed if Tumbling's axis really widened first.
-  const tumblingAxis = await evaluate(`Number(${onPrint('tumbling-window')}.querySelector('svg').dataset.axisEnd)`);
-  if (tumblingAxis !== 20) fail(`print page: the Tumbling drag did not widen its axis to 20 (got ${tumblingAxis}), so the Join check below proves nothing`);
-  await drag(`${onPrint('join')}.querySelector('.ev .fill')`, 3, async (pointerX, tick) => {
+  const tumblingAxis = await evaluate(`Number(${onPage('tumbling-window')}.querySelector('svg').dataset.axisEnd)`);
+  if (tumblingAxis !== 20) fail(`two-diagram page: the Tumbling drag did not widen its axis to 20 (got ${tumblingAxis}), so the Join check below proves nothing`);
+  await drag(`${onPage('join')}.querySelector('.ev .fill')`, 3, async (pointerX, tick) => {
     // The press was 10 px into the bar, so the bar's left edge should now sit 10 px left of the pointer.
     // Find a:1 by its label: lanes re-sort by start time, so it is no longer the first bar.
-    const left = await evaluate(`[...${onPrint('join')}.querySelectorAll('g.ev')].find(g => g.querySelector('title')?.textContent.includes('  a:1  ')).querySelector('.fill').getBoundingClientRect().left`);
-    if (!(Math.abs(left + 10 - pointerX) < tick / 2)) fail(`print page: during the Join drag its bar is ${(left + 10 - pointerX).toFixed(1)} px from the pointer`);
+    const left = await evaluate(`[...${onPage('join')}.querySelectorAll('g.ev')].find(g => g.querySelector('title')?.textContent.includes('  a:1  ')).querySelector('.fill').getBoundingClientRect().left`);
+    if (!(Math.abs(left + 10 - pointerX) < tick / 2)) fail(`two-diagram page: during the Join drag its bar is ${(left + 10 - pointerX).toFixed(1)} px from the pointer`);
   });
-  const joinFirst = await evaluate(`JSON.parse(${onPrint('join')}.dataset.inputs)[0][0]`);
+  const joinFirst = await evaluate(`JSON.parse(${onPage('join')}.dataset.inputs)[0][0]`);
   if (joinFirst?.start !== 4 || joinFirst?.end !== 8)
-    fail(`print page: after Tumbling's axis widened, a 3-tick drag of Join's first input gave [${joinFirst?.start},${joinFirst?.end}), not [4,8)`);
-  else console.log('ok   print page: one diagram\'s axis does not change another\'s drag');
-  await scenarioErrors('print page drags');
+    fail(`two-diagram page: after Tumbling's axis widened, a 3-tick drag of Join's first input gave [${joinFirst?.start},${joinFirst?.end}), not [4,8)`);
+  else console.log('ok   two-diagram page: one diagram\'s axis does not change another\'s drag');
+  await scenarioErrors('two-diagram page drags');
 
   await visit('operators/join.html');
   await shot('join');

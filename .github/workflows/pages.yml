@@ -1,10 +1,10 @@
 name: Operator docs
 
-# Builds the operator reference (docs/site), checks it, and on master deploys
-# it to GitHub Pages. Every diagram is computed by Trill: DiagramTests checks
-# the recorded runs against the engine, and check-site.mjs loads every page in
-# headless Chrome and requires each diagram to go live under .NET WASM with
-# output equal to its recorded run.
+# Builds the documentation site (docs/site) with DocFX, checks it, and on master
+# deploys it to GitHub Pages. Every diagram is computed by Trill: DiagramTests checks
+# the recorded runs against the engine, and check-site.mjs requests every URL in
+# urls.txt, then opens the pages with diagrams in headless Chrome and requires
+# each diagram to go live under .NET WASM with output equal to its recorded run.
 
 on:
   pull_request:
@@ -31,8 +31,6 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
   DOTNET_NOLOGO: '1'
   TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
-  MDBOOK_VERSION: v0.5.3
-  MDBOOK_SHA256: e2fd508a4fac06cbaa9f88b97d27bdc3b55a08946304ca845879fe26a3699e11
 
 jobs:
   build:
@@ -52,14 +50,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
-      - name: Install mdBook
-        run: |
-          curl -sSL -o mdbook.tar.gz "https://github.com/rust-lang/mdBook/releases/download/${MDBOOK_VERSION}/mdbook-${MDBOOK_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
-          echo "${MDBOOK_SHA256}  mdbook.tar.gz" | sha256sum --check
-          mkdir -p "$RUNNER_TEMP/bin"
-          tar -xzf mdbook.tar.gz -C "$RUNNER_TEMP/bin"
-          rm mdbook.tar.gz
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Fetch verification snapshot 2
         # The pages' Definition lines link to this snapshot by commit; DefinitionLinksTests reads the linked files'
         # bytes from it with git, so nothing from the snapshot is copied into the site.
@@ -71,15 +61,18 @@ jobs:
         run: |
           dotnet build docs/site/DiagramTests/DiagramTests.csproj -c Release
           dotnet docs/site/DiagramTests/bin/Release/net10.0/DiagramTests.dll
-      - name: Build the book
+      - name: Build the site
+        # build.sh restores DocFX at the version pinned in docs/site/dotnet-tools.json.
         run: bash docs/site/build.sh
-      - name: Check every page in headless Chrome
-        run: node docs/site/check-site.mjs docs/site/book google-chrome
+      - name: Check site URLs and interactive diagrams
+        run: node docs/site/check-site.mjs docs/site/_site google-chrome
+      - name: Remove the check-only page
+        run: rm -rf docs/site/_site/check
       - name: Upload the Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: docs/site/book
+          path: docs/site/_site
 
   deploy:
     name: deploy to GitHub Pages

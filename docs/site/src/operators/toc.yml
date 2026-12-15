@@ -1,0 +1,120 @@
+- name: "Operators by category"
+  href: ../operators.md
+- name: "Filtering and projection"
+  items:
+  - name: "Where"
+    href: where.md
+  - name: "Select"
+    href: select.md
+  - name: "Select (with start time)"
+    href: select-start-time.md
+  - name: "SelectMany"
+    href: select-many.md
+  - name: "SelectByKey"
+    href: select-by-key.md
+  - name: "Distinct"
+    href: distinct.md
+  - name: "SelectManyByKey"
+    href: select-many-by-key.md
+  - name: "Pivot"
+    href: pivot.md
+  - name: "Unpivot"
+    href: unpivot.md
+  - name: "Map"
+    href: map.md
+  - name: "Reduce"
+    href: reduce.md
+- name: "Lifetimes and windows"
+  items:
+  - name: "AlterEventDuration"
+    href: alter-event-duration.md
+  - name: "ClipEventDuration"
+    href: clip-event-duration.md
+  - name: "TumblingWindowLifetime"
+    href: tumbling-window.md
+  - name: "HoppingWindowLifetime"
+    href: hopping-window.md
+  - name: "SessionTimeoutWindow"
+    href: session-timeout-window.md
+  - name: "PointAtEnd"
+    href: point-at-end.md
+  - name: "ShiftEventLifetime"
+    href: shift-event-lifetime.md
+  - name: "AlterEventLifetime"
+    href: alter-event-lifetime.md
+  - name: "ExtendLifetime"
+    href: extend-lifetime.md
+  - name: "QuantizeLifetime"
+    href: quantize-lifetime.md
+  - name: "ProgressiveQuantizeLifetime"
+    href: progressive-quantize-lifetime.md
+  - name: "RepetitiveHoppingWindowLifetime"
+    href: repetitive-hopping-window.md
+  - name: "Chop"
+    href: chop.md
+  - name: "Stitch"
+    href: stitch.md
+  - name: "Sessionize"
+    href: sessionize.md
+- name: "Combining streams"
+  items:
+  - name: "Union"
+    href: union.md
+  - name: "Multicast"
+    href: multicast.md
+  - name: "Publish"
+    href: publish.md
+- name: "Joins"
+  items:
+  - name: "Join"
+    href: join.md
+  - name: "LeftOuterJoin"
+    href: left-outer-join.md
+  - name: "FullOuterJoin"
+    href: full-outer-join.md
+  - name: "WhereNotExists"
+    href: where-not-exists.md
+- name: "Aggregates"
+  items:
+  - name: "Count (tumbling window)"
+    href: count.md
+  - name: "Sum (hopping window)"
+    href: sum.md
+  - name: "GroupApply"
+    href: group-apply.md
+  - name: "GroupAggregate"
+    href: group-aggregate.md
+  - name: "Aggregate (several aggregates)"
+    href: aggregate.md
+  - name: "Average (tumbling window)"
+    href: average.md
+  - name: "Min (hopping window)"
+    href: min.md
+  - name: "Max"
+    href: max.md
+  - name: "TopK (tumbling window)"
+    href: top-k.md
+  - name: "PercentileContinuous (tumbling window)"
+    href: percentile-continuous.md
+- name: "Patterns"
+  items:
+  - name: "Detect"
+    href: detect.md
+  - name: "ConsecutivePairs"
+    href: consecutive-pairs.md
+  - name: "FollowedByImmediate"
+    href: followed-by-immediate.md
+  - name: "FollowedByImmediate (two streams)"
+    href: followed-by-immediate-two-streams.md
+  - name: "DefinePattern"
+    href: define-pattern.md
+- name: "Caching and properties"
+  items:
+  - name: "Cache"
+    href: cache.md
+  - name: "GetProperties"
+    href: get-properties.md
+  - name: "SetProperties"
+    href: set-properties.md
+  - name: "SetProperty"
+    href: set-property.md
