@@ -49,7 +49,9 @@ namespace Microsoft.StreamProcessing
         }
 
         /// <summary>
-        /// Finds patterns of events that are repeated consecutively
+        /// Within each grouping key, pairs each event with every event at the next start time. The result selector
+        /// receives the earlier event first and the later event second. Events that start at the same time are not
+        /// paired with each other.
         /// </summary>
         /// <typeparam name="TKey">Key type</typeparam>
         /// <typeparam name="TPayload">Payload type</typeparam>
