@@ -7,16 +7,16 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace SimpleTesting
 {
-    // The CI check that the newer-Roslyn job (.github/workflows/ci.yml) really runs the tests on a newer Roslyn than
-    // the library was compiled against. It reads the Roslyn the test host loaded, and the version the library's own
-    // metadata references.
+    // The CI check that the newest-Roslyn job (.github/workflows/ci.yml) really runs the tests on the Roslyn it found,
+    // and that it is not older than the one the library was compiled against. It reads the Roslyn the test host
+    // loaded, and the version the library's own metadata references.
     [TestClass]
     public class CiRoslynCheck
     {
         private const string RoslynAssembly = "Microsoft.CodeAnalysis.CSharp";
 
         [TestMethod, TestCategory("CiRoslynCheck")]
-        public void TestsRunOnTheRequestedNewerRoslyn()
+        public void TestsRunOnTheRequestedRoslyn()
         {
             var expected = Environment.GetEnvironmentVariable("TRILL_CI_EXPECTED_ROSLYN");
             if (string.IsNullOrEmpty(expected))
@@ -34,7 +34,7 @@ namespace SimpleTesting
                 || informational.StartsWith(expected + "-", StringComparison.Ordinal)
                 || informational.StartsWith(expected + "+", StringComparison.Ordinal);
             Assert.IsTrue(isExpected, "expected Roslyn " + expected + "; " + report);
-            Assert.IsTrue(loaded.GetName().Version > builtAgainst, "the loaded Roslyn is not newer; " + report);
+            Assert.IsTrue(loaded.GetName().Version >= builtAgainst, "the loaded Roslyn is older than the library's; " + report);
 
             // Written only once the check has passed, so the CI step fails if this test did not run.
             var reportPath = Environment.GetEnvironmentVariable("TRILL_CI_ROSLYN_REPORT");

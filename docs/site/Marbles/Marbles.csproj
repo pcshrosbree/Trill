@@ -27,5 +27,22 @@
          keeps it out of the browser download (3.3 MB instead of about 11 MB). -->
     <BlazorWebAssemblyLazyLoad Include="Microsoft.CodeAnalysis.wasm" />
     <BlazorWebAssemblyLazyLoad Include="Microsoft.CodeAnalysis.CSharp.wasm" />
+    <!-- The framework assemblies that only Roslyn needs; anything that loads Roslyn must load these too. The list
+         is every assembly in the trimmer's output (obj/Release/net10.0/linked) whose only referrers are Roslyn
+         or assemblies already in the list. Derive it again after a Roslyn upgrade. -->
+    <BlazorWebAssemblyLazyLoad Include="System.Diagnostics.StackTrace.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="System.Diagnostics.Tracing.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="System.IO.Compression.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="System.IO.MemoryMappedFiles.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="System.Reflection.Metadata.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="System.Reflection.Primitives.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="System.Runtime.InteropServices.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="System.Runtime.Intrinsics.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="System.Text.Encoding.CodePages.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="System.Text.Encoding.Extensions.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="System.Threading.Tasks.Parallel.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="System.Xml.ReaderWriter.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="System.Xml.XDocument.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="System.Xml.XPath.XDocument.wasm" />
   </ItemGroup>
 </Project>
