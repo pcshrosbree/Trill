@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    F# tests of the engine. Each run uses one execution mode for the whole process, named by the environment
+    variable TRILL_FSHARP_MODE: row, columnar (the default) or strict. CI runs the project once per mode.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <Platforms>AnyCPU</Platforms>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Sources/Directory.Build.props adds the C# version file to every project; F# cannot compile it. -->
+    <Compile Remove="$(MSBuildThisFileDirectory)../../CommonAssemblyInfo.cs" />
+    <Compile Include="Types.fs" />
+    <Compile Include="Harness.fs" />
+    <Compile Include="PayloadTests.fs" />
+    <Compile Include="EqualityTests.fs" />
+    <Compile Include="KeyTests.fs" />
+    <Compile Include="SerializerTests.fs" />
+    <Compile Include="CheckpointTests.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Reactive" Version="5.0.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.4.0" />
+    <PackageReference Include="MSTest.TestAdapter" Version="2.2.10" />
+    <PackageReference Include="MSTest.TestFramework" Version="2.2.10" />
+  </ItemGroup>
+
+</Project>
