@@ -12,7 +12,7 @@ Trill compares two keys, or two payloads, with a comparer. A query can give one,
 8. The type is a class that meets the rule below: its public fields and auto-properties, member by member.
 9. Otherwise, .NET's `EqualityComparer<T>.Default`. For a class that does not override `Equals(object)`, that compares references: two objects are equal only if they are the same object.
 
-"Member by member" means that each member is compared, and hashed, by its own type's default comparer, chosen by the same rules. So a class that meets the rule below is compared by its members also where it is held in a tuple, an anonymous type, a struct or another such class. Two tuples that hold distinct objects with equal members are equal keys, although .NET's own tuple equality says they differ.
+"Member by member" means that each member is compared, and hashed, by its own type's default comparer, chosen by the same rules. So a class that meets the rule below is compared by its members also where it is a member of a tuple that Trill compares member by member (rule 3), an anonymous type (rule 6), a struct that Trill compares field by field (rule 7) or another such class (rule 8). A struct with a public property and no equality of its own takes .NET's comparison (rule 9), which compares such a class inside it by reference, and a struct that implements `IEquatable<T>` for itself, such as a record struct, is compared by its own `Equals` (rule 4). Two tuples that Trill compares member by member and that hold distinct objects with equal members are equal keys, although .NET's own tuple equality says they differ.
 
 ## A class with no Equals of its own
 
