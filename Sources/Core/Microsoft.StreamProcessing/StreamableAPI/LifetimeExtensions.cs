@@ -33,9 +33,11 @@ namespace Microsoft.StreamProcessing
         /// <typeparam name="TKey">Type of (mapping) key in the stream</typeparam>
         /// <typeparam name="TPayload">Type of payload in the stream</typeparam>
         /// <param name="source">Input stream</param>
-        /// <param name="tumbleDuration">Duration of the tumble</param>
+        /// <param name="tumbleDuration">Duration of the tumble. Must be positive.</param>
         /// <param name="offset">Offset from the start of time</param>
         /// <returns>Result (output) stream</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="tumbleDuration"/> is 0 or less.</exception>
         public static IStreamable<TKey, TPayload> TumblingWindowLifetime<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             long tumbleDuration,
@@ -56,10 +58,13 @@ namespace Microsoft.StreamProcessing
         /// <typeparam name="TKey">Type of (mapping) key in the stream</typeparam>
         /// <typeparam name="TPayload">Type of payload in the stream</typeparam>
         /// <param name="source">Input stream</param>
-        /// <param name="windowSize">Window size</param>
-        /// <param name="period">Period (or hop size)</param>
+        /// <param name="windowSize">Window size. Must be positive.</param>
+        /// <param name="period">Period (or hop size). Must be positive.</param>
         /// <param name="offset">Offset from the start of time</param>
         /// <returns>Result (output) stream</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="windowSize"/> is 0 or less.</exception>
+        /// <exception cref="ArgumentException"><paramref name="period"/> is 0 or less.</exception>
         public static IStreamable<TKey, TPayload> HoppingWindowLifetime<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             long windowSize,
@@ -102,10 +107,13 @@ namespace Microsoft.StreamProcessing
         /// <typeparam name="TKey">Type of (mapping) key in the stream</typeparam>
         /// <typeparam name="TPayload">Type of payload in the stream</typeparam>
         /// <param name="source">Input stream</param>
-        /// <param name="windowSize">Window size</param>
-        /// <param name="period">Period (or hop size)</param>
+        /// <param name="windowSize">Window size. Must be positive.</param>
+        /// <param name="period">Period (or hop size). Must be positive.</param>
         /// <param name="offset">Offset from the start of time</param>
         /// <returns>Result (output) stream</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="windowSize"/> is 0 or less.</exception>
+        /// <exception cref="ArgumentException"><paramref name="period"/> is 0 or less.</exception>
         public static IStreamable<TKey, TPayload> QuantizeLifetime<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             long windowSize,
@@ -128,11 +136,17 @@ namespace Microsoft.StreamProcessing
         /// <typeparam name="TKey">Type of (mapping) key in the stream</typeparam>
         /// <typeparam name="TPayload">Type of payload in the stream</typeparam>
         /// <param name="source">Input stream</param>
-        /// <param name="windowSize">Window size</param>
-        /// <param name="period">Period (or hop size)</param>
-        /// <param name="progress">Interval at which progressive results within a window are requested</param>
+        /// <param name="windowSize">Window size. Must be positive.</param>
+        /// <param name="period">Period (or hop size). Must be positive.</param>
+        /// <param name="progress">Interval at which progressive results within a window are requested. Must be positive and
+        /// less than <paramref name="period"/>, and must divide <paramref name="period"/> exactly.</param>
         /// <param name="offset">Offset from the start of time</param>
         /// <returns>Result (output) stream</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="windowSize"/> is 0 or less.</exception>
+        /// <exception cref="ArgumentException"><paramref name="period"/> is 0 or less.</exception>
+        /// <exception cref="ArgumentException"><paramref name="progress"/> is 0 or less, does not divide <paramref name="period"/>
+        /// exactly, or is not less than <paramref name="period"/>.</exception>
         public static IStreamable<TKey, TPayload> ProgressiveQuantizeLifetime<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             long windowSize,
@@ -158,10 +172,13 @@ namespace Microsoft.StreamProcessing
         /// <typeparam name="TKey">Type of (mapping) key in the stream</typeparam>
         /// <typeparam name="TPayload">Type of payload in the stream</typeparam>
         /// <param name="source">Input stream</param>
-        /// <param name="windowSize">Window size</param>
-        /// <param name="period">Period (or hop size)</param>
+        /// <param name="windowSize">Window size. Must be positive.</param>
+        /// <param name="period">Period (or hop size). Must be positive.</param>
         /// <param name="offset">Offset from the start of time</param>
         /// <returns>The result (output) stream</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="windowSize"/> is 0 or less.</exception>
+        /// <exception cref="ArgumentException"><paramref name="period"/> is 0 or less.</exception>
         public static IStreamable<TKey, TPayload> RepetitiveHoppingWindowLifetime<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source, long windowSize, long period, long offset = 0)
         {
@@ -196,8 +213,10 @@ namespace Microsoft.StreamProcessing
         /// multiples of itself; 0 or less means no limit, which stands for <see cref="StreamEvent.InfinitySyncTime"/>.
         /// The max duration must be greater than <paramref name="timeout"/>.</param>
         /// <returns>Result (output) stream</returns>
-        /// <exception cref="ArgumentException"><paramref name="timeout"/> is 0 or less, or the max duration (with 0 or less
-        /// taken as <see cref="StreamEvent.InfinitySyncTime"/>) is not greater than <paramref name="timeout"/>.</exception>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="timeout"/> is 0 or less.</exception>
+        /// <exception cref="ArgumentException"><paramref name="maxDuration"/> (with 0 or less taken as
+        /// <see cref="StreamEvent.InfinitySyncTime"/>) is not greater than <paramref name="timeout"/>.</exception>
         public static IStreamable<TKey, TPayload> SessionTimeoutWindow<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             long timeout,
@@ -216,6 +235,7 @@ namespace Microsoft.StreamProcessing
         /// </summary>
         /// <param name="source">Source stream</param>
         /// <param name="durationSelector">Function which recomputes the event duration</param>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="durationSelector"/> is null.</exception>
         public static IStreamable<TKey, TPayload> AlterEventDuration<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             Expression<Func<long, long>> durationSelector)
@@ -231,6 +251,7 @@ namespace Microsoft.StreamProcessing
         /// </summary>
         /// <param name="source">Source stream</param>
         /// <param name="durationSelector">Function which recomputes the event duration</param>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="durationSelector"/> is null.</exception>
         public static IStreamable<TKey, TPayload> AlterEventDuration<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             Expression<Func<long, long, long>> durationSelector)
@@ -259,8 +280,11 @@ namespace Microsoft.StreamProcessing
         /// <typeparam name="TPayload">Type of payload in the stream</typeparam>
         /// <param name="source">Source stream</param>
         /// <param name="duration">The new duration of each event, in ticks: each event keeps its start time, and its lifetime
-        /// becomes [start, start + duration). With <see cref="StreamEvent.InfinitySyncTime"/>, every event's lifetime has no end.</param>
+        /// becomes [start, start + duration). With <see cref="StreamEvent.InfinitySyncTime"/>, every event's lifetime has no end.
+        /// Must be positive.</param>
         /// <returns>Result (output) stream</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="duration"/> is 0 or less.</exception>
         public static IStreamable<TKey, TPayload> AlterEventDuration<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             long duration)
@@ -279,8 +303,10 @@ namespace Microsoft.StreamProcessing
         /// <typeparam name="TKey">Type of (mapping) key in the stream</typeparam>
         /// <typeparam name="TPayload">Type of payload in the stream</typeparam>
         /// <param name="source">Source stream</param>
-        /// <param name="shiftSelector">Function which computes the amount to shift the Vs by</param>
+        /// <param name="shiftSelector">Function which computes the amount to shift the Vs by. If null, <paramref name="source"/> is
+        /// returned unchanged.</param>
         /// <returns>Result (output) stream</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
         public static IStreamable<TKey, TPayload> ShiftEventLifetime<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             Expression<Func<long, long>> shiftSelector)
@@ -309,6 +335,7 @@ namespace Microsoft.StreamProcessing
         /// <param name="source">Source stream</param>
         /// <param name="shiftAmount">The amount to shift the Vs by</param>
         /// <returns>Result (output) stream</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
         public static IStreamable<TKey, TPayload> ShiftEventLifetime<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             long shiftAmount)
@@ -326,6 +353,7 @@ namespace Microsoft.StreamProcessing
         /// <param name="startTimeSelector">Function which recomputes the event start time</param>
         /// <param name="durationSelector">Function which recomputes the event duration</param>
         /// <returns>Result (output) stream</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/>, <paramref name="startTimeSelector"/> or <paramref name="durationSelector"/> is null.</exception>
         public static IStreamable<TKey, TPayload> AlterEventLifetime<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             Expression<Func<long, long>> startTimeSelector,
@@ -347,6 +375,7 @@ namespace Microsoft.StreamProcessing
         /// <param name="startTimeSelector">Function which recomputes the event start time</param>
         /// <param name="durationSelector">Function which recomputes the event duration</param>
         /// <returns>Result (output) stream</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/>, <paramref name="startTimeSelector"/> or <paramref name="durationSelector"/> is null.</exception>
         public static IStreamable<TKey, TPayload> AlterEventLifetime<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             Expression<Func<long, long>> startTimeSelector,
@@ -366,6 +395,7 @@ namespace Microsoft.StreamProcessing
         /// <param name="source">Source stream</param>
         /// <param name="startTimeSelector">Function which recomputes the event start time</param>
         /// <param name="durationSelector">Function which recomputes the event duration</param>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/>, <paramref name="startTimeSelector"/> or <paramref name="durationSelector"/> is null.</exception>
         public static IStreamable<PartitionKey<TPartition>, TPayload> AlterEventLifetime<TPartition, TPayload>(
             this IStreamable<PartitionKey<TPartition>, TPayload> source,
             Expression<Func<TPartition, long, long>> startTimeSelector,
@@ -385,8 +415,10 @@ namespace Microsoft.StreamProcessing
         /// <typeparam name="TPayload">Data type of the stream</typeparam>
         /// <param name="source">source stream</param>
         /// <param name="startTimeSelector">Function which recomputes the event start time</param>
-        /// <param name="duration">The new duration of each event, in ticks</param>
+        /// <param name="duration">The new duration of each event, in ticks. Must be positive.</param>
         /// <returns>The altered stream</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="startTimeSelector"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="duration"/> is 0 or less.</exception>
         public static IStreamable<TKey, TPayload> AlterEventLifetime<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             Expression<Func<long, long>> startTimeSelector,
@@ -402,6 +434,10 @@ namespace Microsoft.StreamProcessing
         /// <summary>
         /// Passes a truncated version of each event, where the event is truncated by a maximum event length.
         /// </summary>
+        /// <param name="source">Input stream</param>
+        /// <param name="limit">Maximum event length, in ticks. Must be positive.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="limit"/> is 0 or less.</exception>
         public static IStreamable<TKey, TPayload> ClipEventDuration<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             long limit)
