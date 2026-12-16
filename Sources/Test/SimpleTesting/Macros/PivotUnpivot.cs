@@ -2,6 +2,7 @@
 // Copyright (c) Microsoft Corporation.  All rights reserved.
 // Licensed under the MIT License
 // *********************************************************************
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reactive.Linq;
@@ -38,6 +39,104 @@ namespace SimpleTesting
         public string Key2;
         public string Attribute;
         public int? Value;
+    }
+
+    public sealed class PivotBoxingInput
+    {
+        public string Key;
+        public long KeyNumber;
+        public string Attribute;
+        public int Value;
+        public int? NullableValue;
+    }
+
+    public sealed class PivotBoxingTotal
+    {
+        public string Key;
+        public object Total;
+    }
+
+    public sealed class PivotBoxingTotalProperty
+    {
+        public string Key { get; set; }
+
+        public object Total { get; set; }
+    }
+
+    public sealed class PivotBoxingCount
+    {
+        public string Key;
+        public ulong? Total;
+    }
+
+    public sealed class PivotBoxingInterfaceKey
+    {
+        public IComparable<long> KeyNumber;
+        public int Total;
+    }
+
+    /// <summary>
+    /// A value-type aggregate bound to an object or nullable member of Pivot's output type, a field or a property,
+    /// must arrive boxed or wrapped, on the start edge and on the end edge, and so must a value-type key bound to an
+    /// interface or nullable member that cannot also hold the aggregate's result, such as an interface the aggregate's
+    /// type does not implement. A key member that can hold it (such as object, or a nullable or interface the
+    /// aggregate's type fits) also receives the aggregate, whose bind follows and overwrites the key, as before.
+    /// </summary>
+    internal static class PivotBoxing
+    {
+        private static IStreamable<Empty, PivotBoxingInput> Input()
+            => new[]
+            {
+                StreamEvent.CreateInterval(1, 10, new PivotBoxingInput { Key = "a", KeyNumber = 1, Attribute = "Total", Value = 5, NullableValue = 5 }),
+                StreamEvent.CreateInterval(1, 10, new PivotBoxingInput { Key = "a", KeyNumber = 1, Attribute = "Total", Value = 7, NullableValue = 7 }),
+            }.ToObservable().ToStreamable();
+
+        private static void OnBothEdges<T>(IStreamable<Empty, T> stream, Action<T> check)
+        {
+            var events = stream.ToStreamEventObservable().Where(e => e.IsData).ToEnumerable().ToList();
+            Assert.IsTrue(events.Any(e => e.IsStart), "no start edge");
+            Assert.IsTrue(events.Any(e => e.IsEnd), "no end edge");
+            foreach (var e in events) check(e.Payload);
+        }
+
+        public static void AggregateToObject()
+            => OnBothEdges(
+                Input().Pivot(() => new PivotBoxingTotal(), e => e.Key, e => e.Attribute, e => e.Value, w => w.Sum(v => v)),
+                p =>
+                {
+                    Assert.AreEqual("a", p.Key);
+                    Assert.IsInstanceOfType(p.Total, typeof(int));
+                    Assert.AreEqual(12, (int)p.Total);
+                });
+
+        public static void AggregateToObjectProperty()
+            => OnBothEdges(
+                Input().Pivot(() => new PivotBoxingTotalProperty(), e => e.Key, e => e.Attribute, e => e.Value, w => w.Sum(v => v)),
+                p =>
+                {
+                    Assert.AreEqual("a", p.Key);
+                    Assert.IsInstanceOfType(p.Total, typeof(int));
+                    Assert.AreEqual(12, (int)p.Total);
+                });
+
+        public static void AggregateToNullable()
+            => OnBothEdges(
+                Input().Pivot(() => new PivotBoxingCount(), e => e.Key, e => e.Attribute, e => e.NullableValue, w => w.Count()),
+                p =>
+                {
+                    Assert.AreEqual("a", p.Key);
+                    Assert.AreEqual((ulong?)2, p.Total);
+                });
+
+        public static void KeyToInterface()
+            => OnBothEdges(
+                Input().Pivot(() => new PivotBoxingInterfaceKey(), e => e.KeyNumber, e => e.Attribute, e => e.Value, w => w.Sum(v => v)),
+                p =>
+                {
+                    Assert.IsInstanceOfType(p.KeyNumber, typeof(long));
+                    Assert.AreEqual(1L, (long)p.KeyNumber);
+                    Assert.AreEqual(12, p.Total);
+                });
     }
 
     [TestClass]
@@ -168,6 +267,18 @@ namespace SimpleTesting
 
             Assert.IsTrue(input.OrderBy(o => o.Key1).SequenceEqual(expected));
         }
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxAggregateRow() => PivotBoxing.AggregateToObject();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxAggregatePropertyRow() => PivotBoxing.AggregateToObjectProperty();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotWrapAggregateRow() => PivotBoxing.AggregateToNullable();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxInterfaceKeyRow() => PivotBoxing.KeyToInterface();
     }
 
     [TestClass]
@@ -300,6 +411,18 @@ namespace SimpleTesting
 
             Assert.IsTrue(input.OrderBy(o => o.Key1).SequenceEqual(expected));
         }
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxAggregateRowSmallBatch() => PivotBoxing.AggregateToObject();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxAggregatePropertyRowSmallBatch() => PivotBoxing.AggregateToObjectProperty();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotWrapAggregateRowSmallBatch() => PivotBoxing.AggregateToNullable();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxInterfaceKeyRowSmallBatch() => PivotBoxing.KeyToInterface();
     }
 
     [TestClass]
@@ -430,6 +553,18 @@ namespace SimpleTesting
 
             Assert.IsTrue(input.OrderBy(o => o.Key1).SequenceEqual(expected));
         }
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxAggregateColumnar() => PivotBoxing.AggregateToObject();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxAggregatePropertyColumnar() => PivotBoxing.AggregateToObjectProperty();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotWrapAggregateColumnar() => PivotBoxing.AggregateToNullable();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxInterfaceKeyColumnar() => PivotBoxing.KeyToInterface();
     }
 
     [TestClass]
@@ -562,5 +697,17 @@ namespace SimpleTesting
 
             Assert.IsTrue(input.OrderBy(o => o.Key1).SequenceEqual(expected));
         }
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxAggregateColumnarSmallBatch() => PivotBoxing.AggregateToObject();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxAggregatePropertyColumnarSmallBatch() => PivotBoxing.AggregateToObjectProperty();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotWrapAggregateColumnarSmallBatch() => PivotBoxing.AggregateToNullable();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxInterfaceKeyColumnarSmallBatch() => PivotBoxing.KeyToInterface();
     }
 }
