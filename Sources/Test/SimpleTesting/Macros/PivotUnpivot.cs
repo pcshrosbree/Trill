@@ -77,6 +77,12 @@ namespace SimpleTesting
         public int Total;
     }
 
+    public sealed class PivotWrappingKey
+    {
+        public long? KeyNumber;
+        public int Total;
+    }
+
     public struct PivotBoxingKey
     {
         public long KeyNumber;
@@ -361,6 +367,36 @@ namespace SimpleTesting
                 });
 
         /// <summary>
+        /// A long key bound to a long? member, which cannot also hold the int Sum, must arrive wrapped: for keys 1 and
+        /// 0, on the start edge and on the end edge, each row has a value and it is its group's key.
+        /// </summary>
+        public static void KeyToNullable()
+        {
+            var input = new[]
+            {
+                StreamEvent.CreateInterval(1, 10, new PivotBoxingInput { Key = "a", KeyNumber = 1, Attribute = "Total", Value = 5 }),
+                StreamEvent.CreateInterval(1, 10, new PivotBoxingInput { Key = "a", KeyNumber = 1, Attribute = "Total", Value = 7 }),
+                StreamEvent.CreateInterval(1, 10, new PivotBoxingInput { Key = "a", KeyNumber = 0, Attribute = "Total", Value = 2 }),
+                StreamEvent.CreateInterval(1, 10, new PivotBoxingInput { Key = "a", KeyNumber = 0, Attribute = "Total", Value = 3 }),
+            }.ToObservable().ToStreamable();
+
+            var rows = input
+                .Pivot(() => new PivotWrappingKey(), e => e.KeyNumber, e => e.Attribute, e => e.Value, w => w.Sum(v => v))
+                .ToStreamEventObservable()
+                .Where(e => e.IsData)
+                .ToEnumerable()
+                .Select(e => (e.IsStart ? "start" : e.IsEnd ? "end" : "interval") + " key "
+                    + (e.Payload.KeyNumber.HasValue ? e.Payload.KeyNumber.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null")
+                    + " total " + e.Payload.Total.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                .OrderBy(s => s, StringComparer.Ordinal)
+                .ToList();
+
+            Assert.AreEqual(
+                "end key 0 total 5; end key 1 total 12; start key 0 total 5; start key 1 total 12",
+                string.Join("; ", rows));
+        }
+
+        /// <summary>
         /// An int? key bound to an int member is not a conversion Pivot makes: building the query throws.
         /// </summary>
         public static void NullableKeyToIntThrows()
@@ -568,6 +604,9 @@ namespace SimpleTesting
         public void PivotBoxInterfaceAnonymousKeyRow() => PivotBoxing.AnonymousKeyToInterface();
 
         [TestMethod, TestCategory("Gated")]
+        public void PivotWrapNullableKeyRow() => PivotBoxing.KeyToNullable();
+
+        [TestMethod, TestCategory("Gated")]
         public void PivotNullableKeyToIntThrowsRow() => PivotBoxing.NullableKeyToIntThrows();
     }
 
@@ -769,6 +808,9 @@ namespace SimpleTesting
         public void PivotBoxInterfaceAnonymousKeyRowSmallBatch() => PivotBoxing.AnonymousKeyToInterface();
 
         [TestMethod, TestCategory("Gated")]
+        public void PivotWrapNullableKeyRowSmallBatch() => PivotBoxing.KeyToNullable();
+
+        [TestMethod, TestCategory("Gated")]
         public void PivotNullableKeyToIntThrowsRowSmallBatch() => PivotBoxing.NullableKeyToIntThrows();
     }
 
@@ -966,6 +1008,9 @@ namespace SimpleTesting
 
         [TestMethod, TestCategory("Gated")]
         public void PivotBoxInterfaceAnonymousKeyColumnar() => PivotBoxing.AnonymousKeyToInterface();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotWrapNullableKeyColumnar() => PivotBoxing.KeyToNullable();
 
         [TestMethod, TestCategory("Gated")]
         public void PivotNullableKeyToIntThrowsColumnar() => PivotBoxing.NullableKeyToIntThrows();
@@ -1167,6 +1212,9 @@ namespace SimpleTesting
 
         [TestMethod, TestCategory("Gated")]
         public void PivotBoxInterfaceAnonymousKeyColumnarSmallBatch() => PivotBoxing.AnonymousKeyToInterface();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotWrapNullableKeyColumnarSmallBatch() => PivotBoxing.KeyToNullable();
 
         [TestMethod, TestCategory("Gated")]
         public void PivotNullableKeyToIntThrowsColumnarSmallBatch() => PivotBoxing.NullableKeyToIntThrows();
