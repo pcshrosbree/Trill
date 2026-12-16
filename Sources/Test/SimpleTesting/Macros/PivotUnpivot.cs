@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Reactive.Linq;
 using Microsoft.StreamProcessing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -85,6 +86,194 @@ namespace SimpleTesting
     {
         public int GroupNumber;
         public int Total;
+    }
+
+    public sealed class UnpivotBoxingInput
+    {
+        public long KeyNumber;
+        public int A;
+        public int B;
+    }
+
+    public struct UnpivotBoxingKey
+    {
+        public long KeyNumber;
+    }
+
+    public sealed class UnpivotBoxingResult
+    {
+        public object KeyNumber;
+        public string Attribute;
+        public int Value;
+    }
+
+    public sealed class UnpivotBoxingPropertyResult
+    {
+        public object KeyNumber { get; set; }
+
+        public string Attribute { get; set; }
+
+        public int Value { get; set; }
+    }
+
+    public sealed class UnpivotNullableKeyInput
+    {
+        public long? KeyNumber;
+        public int A;
+    }
+
+    public sealed class UnpivotUnwrapResult
+    {
+        public long KeyNumber;
+        public string Attribute;
+        public int Value;
+    }
+
+    public sealed class UnpivotWrappingResult
+    {
+        public long? KeyNumber;
+        public string Attribute;
+        public int Value;
+    }
+
+    public sealed class UnpivotWrappingDateResult
+    {
+        public DateTime? KeyNumber;
+        public string Attribute;
+        public int Value;
+    }
+
+    /// <summary>
+    /// A value-type key bound to an object member of Unpivot's result type must arrive boxed, for each shape of key
+    /// selector, and for a member key when the object member is a property.
+    /// A long? key bound to a long member still throws when the query is built.
+    /// </summary>
+    internal static class UnpivotBoxing
+    {
+        // Two input rows, with keys 1 and 0. Each gives two result rows, for A and for B.
+        internal static readonly long[] InputKeys = { 1, 1, 0, 0 };
+
+        internal static IStreamable<Empty, UnpivotBoxingInput> Input()
+            => new[]
+            {
+                new UnpivotBoxingInput { KeyNumber = 1, A = 5, B = 7 },
+                new UnpivotBoxingInput { KeyNumber = 0, A = 6, B = 8 },
+            }.ToStreamable();
+
+        internal static void CheckRows(IEnumerable<string> attributes, IEnumerable<int> values)
+        {
+            Assert.AreEqual("A, B, A, B", string.Join(", ", attributes));
+            Assert.AreEqual("5, 7, 6, 8", string.Join(", ", values));
+        }
+
+        private static void Check<TPivotKey>(Expression<Func<UnpivotBoxingInput, TPivotKey>> keySelector, Func<long, object> expectedKey)
+        {
+            var output = Input()
+                .Unpivot(() => new UnpivotBoxingResult(), keySelector, e => e.Attribute, e => e.Value)
+                .ToAtemporalObservable()
+                .ToEnumerable()
+                .ToList();
+
+            CheckRows(output.Select(o => o.Attribute), output.Select(o => o.Value));
+            for (int i = 0; i < output.Count; i++)
+            {
+                var expected = expectedKey(InputKeys[i]);
+                Assert.IsInstanceOfType(output[i].KeyNumber, expected.GetType());
+                Assert.AreEqual(expected, output[i].KeyNumber);
+            }
+        }
+
+        public static void MemberKeyToProperty()
+        {
+            var output = Input()
+                .Unpivot(() => new UnpivotBoxingPropertyResult(), e => e.KeyNumber, e => e.Attribute, e => e.Value)
+                .ToAtemporalObservable()
+                .ToEnumerable()
+                .ToList();
+
+            CheckRows(output.Select(o => o.Attribute), output.Select(o => o.Value));
+            for (int i = 0; i < output.Count; i++)
+            {
+                Assert.IsInstanceOfType(output[i].KeyNumber, typeof(long));
+                Assert.AreEqual(InputKeys[i], (long)output[i].KeyNumber);
+            }
+        }
+
+        public static void MemberKey() => Check(e => e.KeyNumber, k => k);
+
+        public static void InitializerMemberKey() => Check(e => new UnpivotBoxingKey { KeyNumber = e.KeyNumber }, k => k);
+
+        public static void InitializerComputedKey() => Check(e => new UnpivotBoxingKey { KeyNumber = e.KeyNumber + 1 }, k => k + 1);
+
+        public static void AnonymousMemberKey() => Check(e => new { e.KeyNumber }, k => k);
+
+        public static void AnonymousComputedKey() => Check(e => new { KeyNumber = e.KeyNumber + 1 }, k => k + 1);
+
+        public static void ConstructedKey() => Check(e => new DateTime(e.KeyNumber), k => new DateTime(k));
+
+        public static void ComputedKey() => Check(e => e.KeyNumber + 1, k => k + 1);
+
+        /// <summary>
+        /// A long? key bound to a long member is not a conversion Unpivot makes: building the query throws.
+        /// </summary>
+        public static void NullableKeyToLongThrows()
+        {
+            var input = new[] { new UnpivotNullableKeyInput { KeyNumber = 1, A = 5 } }.ToStreamable();
+            var ex = Assert.ThrowsException<ArgumentException>(
+                () => input.Unpivot(() => new UnpivotUnwrapResult(), e => e.KeyNumber, e => e.Attribute, e => e.Value));
+            Assert.AreEqual("System.Linq.Expressions", ex.Source);
+        }
+    }
+
+    /// <summary>
+    /// A value-type key bound to a nullable member of Unpivot's result type must arrive wrapped, for each shape of key
+    /// selector.
+    /// </summary>
+    internal static class UnpivotWrapping
+    {
+        private static string Show(long? key) => key.HasValue ? key.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null";
+
+        private static void Check<TPivotKey>(Expression<Func<UnpivotBoxingInput, TPivotKey>> keySelector, Func<long, long> expectedKey)
+        {
+            var output = UnpivotBoxing.Input()
+                .Unpivot(() => new UnpivotWrappingResult(), keySelector, e => e.Attribute, e => e.Value)
+                .ToAtemporalObservable()
+                .ToEnumerable()
+                .ToList();
+
+            UnpivotBoxing.CheckRows(output.Select(o => o.Attribute), output.Select(o => o.Value));
+            Assert.AreEqual(
+                string.Join(", ", UnpivotBoxing.InputKeys.Select(k => Show(expectedKey(k)))),
+                string.Join(", ", output.Select(o => Show(o.KeyNumber))));
+        }
+
+        private static void CheckDate<TPivotKey>(Expression<Func<UnpivotBoxingInput, TPivotKey>> keySelector, Func<long, DateTime> expectedKey)
+        {
+            var output = UnpivotBoxing.Input()
+                .Unpivot(() => new UnpivotWrappingDateResult(), keySelector, e => e.Attribute, e => e.Value)
+                .ToAtemporalObservable()
+                .ToEnumerable()
+                .ToList();
+
+            UnpivotBoxing.CheckRows(output.Select(o => o.Attribute), output.Select(o => o.Value));
+            Assert.AreEqual(
+                string.Join(", ", UnpivotBoxing.InputKeys.Select(k => Show(expectedKey(k).Ticks))),
+                string.Join(", ", output.Select(o => Show(o.KeyNumber?.Ticks))));
+        }
+
+        public static void MemberKey() => Check(e => e.KeyNumber, k => k);
+
+        public static void InitializerMemberKey() => Check(e => new UnpivotBoxingKey { KeyNumber = e.KeyNumber }, k => k);
+
+        public static void InitializerComputedKey() => Check(e => new UnpivotBoxingKey { KeyNumber = e.KeyNumber + 1 }, k => k + 1);
+
+        public static void AnonymousMemberKey() => Check(e => new { e.KeyNumber }, k => k);
+
+        public static void AnonymousComputedKey() => Check(e => new { KeyNumber = e.KeyNumber + 1 }, k => k + 1);
+
+        public static void ConstructedKey() => CheckDate(e => new DateTime(e.KeyNumber), k => new DateTime(k));
+
+        public static void ComputedKey() => Check(e => e.KeyNumber + 1, k => k + 1);
     }
 
     /// <summary>
@@ -246,6 +435,54 @@ namespace SimpleTesting
 
             Assert.IsTrue(input.SequenceEqual(expected));
         }
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxMemberKeyRow() => UnpivotBoxing.MemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxPropertyMemberKeyRow() => UnpivotBoxing.MemberKeyToProperty();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotNullableKeyToLongThrowsRow() => UnpivotBoxing.NullableKeyToLongThrows();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxInitializerMemberKeyRow() => UnpivotBoxing.InitializerMemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxInitializerComputedKeyRow() => UnpivotBoxing.InitializerComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxAnonymousMemberKeyRow() => UnpivotBoxing.AnonymousMemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxAnonymousComputedKeyRow() => UnpivotBoxing.AnonymousComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxConstructedKeyRow() => UnpivotBoxing.ConstructedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxComputedKeyRow() => UnpivotBoxing.ComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapMemberKeyRow() => UnpivotWrapping.MemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapInitializerMemberKeyRow() => UnpivotWrapping.InitializerMemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapInitializerComputedKeyRow() => UnpivotWrapping.InitializerComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapAnonymousMemberKeyRow() => UnpivotWrapping.AnonymousMemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapAnonymousComputedKeyRow() => UnpivotWrapping.AnonymousComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapConstructedKeyRow() => UnpivotWrapping.ConstructedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapComputedKeyRow() => UnpivotWrapping.ComputedKey();
     }
 
     [TestClass]
@@ -398,6 +635,54 @@ namespace SimpleTesting
 
             Assert.IsTrue(input.SequenceEqual(expected));
         }
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxMemberKeyRowSmallBatch() => UnpivotBoxing.MemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxPropertyMemberKeyRowSmallBatch() => UnpivotBoxing.MemberKeyToProperty();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotNullableKeyToLongThrowsRowSmallBatch() => UnpivotBoxing.NullableKeyToLongThrows();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxInitializerMemberKeyRowSmallBatch() => UnpivotBoxing.InitializerMemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxInitializerComputedKeyRowSmallBatch() => UnpivotBoxing.InitializerComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxAnonymousMemberKeyRowSmallBatch() => UnpivotBoxing.AnonymousMemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxAnonymousComputedKeyRowSmallBatch() => UnpivotBoxing.AnonymousComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxConstructedKeyRowSmallBatch() => UnpivotBoxing.ConstructedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxComputedKeyRowSmallBatch() => UnpivotBoxing.ComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapMemberKeyRowSmallBatch() => UnpivotWrapping.MemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapInitializerMemberKeyRowSmallBatch() => UnpivotWrapping.InitializerMemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapInitializerComputedKeyRowSmallBatch() => UnpivotWrapping.InitializerComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapAnonymousMemberKeyRowSmallBatch() => UnpivotWrapping.AnonymousMemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapAnonymousComputedKeyRowSmallBatch() => UnpivotWrapping.AnonymousComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapConstructedKeyRowSmallBatch() => UnpivotWrapping.ConstructedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapComputedKeyRowSmallBatch() => UnpivotWrapping.ComputedKey();
     }
 
     [TestClass]
@@ -550,6 +835,54 @@ namespace SimpleTesting
 
             Assert.IsTrue(input.SequenceEqual(expected));
         }
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxMemberKeyColumnar() => UnpivotBoxing.MemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxPropertyMemberKeyColumnar() => UnpivotBoxing.MemberKeyToProperty();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotNullableKeyToLongThrowsColumnar() => UnpivotBoxing.NullableKeyToLongThrows();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxInitializerMemberKeyColumnar() => UnpivotBoxing.InitializerMemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxInitializerComputedKeyColumnar() => UnpivotBoxing.InitializerComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxAnonymousMemberKeyColumnar() => UnpivotBoxing.AnonymousMemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxAnonymousComputedKeyColumnar() => UnpivotBoxing.AnonymousComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxConstructedKeyColumnar() => UnpivotBoxing.ConstructedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxComputedKeyColumnar() => UnpivotBoxing.ComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapMemberKeyColumnar() => UnpivotWrapping.MemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapInitializerMemberKeyColumnar() => UnpivotWrapping.InitializerMemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapInitializerComputedKeyColumnar() => UnpivotWrapping.InitializerComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapAnonymousMemberKeyColumnar() => UnpivotWrapping.AnonymousMemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapAnonymousComputedKeyColumnar() => UnpivotWrapping.AnonymousComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapConstructedKeyColumnar() => UnpivotWrapping.ConstructedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapComputedKeyColumnar() => UnpivotWrapping.ComputedKey();
     }
 
     [TestClass]
@@ -702,6 +1035,54 @@ namespace SimpleTesting
 
             Assert.IsTrue(input.SequenceEqual(expected));
         }
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxMemberKeyColumnarSmallBatch() => UnpivotBoxing.MemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxPropertyMemberKeyColumnarSmallBatch() => UnpivotBoxing.MemberKeyToProperty();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotNullableKeyToLongThrowsColumnarSmallBatch() => UnpivotBoxing.NullableKeyToLongThrows();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxInitializerMemberKeyColumnarSmallBatch() => UnpivotBoxing.InitializerMemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxInitializerComputedKeyColumnarSmallBatch() => UnpivotBoxing.InitializerComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxAnonymousMemberKeyColumnarSmallBatch() => UnpivotBoxing.AnonymousMemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxAnonymousComputedKeyColumnarSmallBatch() => UnpivotBoxing.AnonymousComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxConstructedKeyColumnarSmallBatch() => UnpivotBoxing.ConstructedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotBoxComputedKeyColumnarSmallBatch() => UnpivotBoxing.ComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapMemberKeyColumnarSmallBatch() => UnpivotWrapping.MemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapInitializerMemberKeyColumnarSmallBatch() => UnpivotWrapping.InitializerMemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapInitializerComputedKeyColumnarSmallBatch() => UnpivotWrapping.InitializerComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapAnonymousMemberKeyColumnarSmallBatch() => UnpivotWrapping.AnonymousMemberKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapAnonymousComputedKeyColumnarSmallBatch() => UnpivotWrapping.AnonymousComputedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapConstructedKeyColumnarSmallBatch() => UnpivotWrapping.ConstructedKey();
+
+        [TestMethod, TestCategory("Gated")]
+        public void UnpivotWrapComputedKeyColumnarSmallBatch() => UnpivotWrapping.ComputedKey();
     }
 
     [TestClass]
