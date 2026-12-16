@@ -255,7 +255,7 @@ namespace Microsoft.StreamProcessing
         // The conversion is added wherever the member's type can hold the value's type and is not the same type, so a
         // reference bound to a base type or an interface, such as a string bound to an object member, gets one too; it
         // changes no value. Where the member's type cannot hold the value's type, Expression.Bind throws as before.
-        // Pivot's aggregate and key binds use it too.
+        // Pivot's aggregate and key binds and Unpivot's key binds use it too.
         private static MemberAssignment BindConverted(MemberInfo member, Expression value)
         {
             var memberType = member is FieldInfo field ? field.FieldType : (member as PropertyInfo)?.PropertyType;

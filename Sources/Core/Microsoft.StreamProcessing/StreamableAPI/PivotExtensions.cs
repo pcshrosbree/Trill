@@ -245,7 +245,7 @@ namespace Microsoft.StreamProcessing
                     case ExpressionType.MemberAccess:
                         {
                             var selector = keySelector.Body as MemberExpression;
-                            keyAssignments.Add(Expression.Bind(
+                            keyAssignments.Add(BindConverted(
                                 typeof(TResult).GetTypeInfo().GetMember(selector.Member.Name).Single(),
                                 Expression.PropertyOrField(input, selector.Member.Name)));
                             keyFields.Add(selector.Member.Name);
@@ -261,14 +261,14 @@ namespace Microsoft.StreamProcessing
 
                                 if (singleInit.Expression is MemberExpression rightSide)
                                 {
-                                    keyAssignments.Add(Expression.Bind(
+                                    keyAssignments.Add(BindConverted(
                                         typeof(TResult).GetTypeInfo().GetMember(singleInit.Member.Name).Single(),
                                         Expression.PropertyOrField(input, rightSide.Member.Name)));
                                     keyFields.Add(rightSide.Member.Name);
                                 }
                                 else
                                 {
-                                    keyAssignments.Add(Expression.Bind(
+                                    keyAssignments.Add(BindConverted(
                                         typeof(TResult).GetTypeInfo().GetMember(singleInit.Member.Name).Single(), ParameterSubstituter.Replace(keySelector.Parameters[0], input, singleInit.Expression)));
                                 }
                             }
@@ -284,14 +284,14 @@ namespace Microsoft.StreamProcessing
                                     var leftSide = newInit.Members[i];
                                     if (newInit.Arguments[i] is MemberExpression rightSide)
                                     {
-                                        keyAssignments.Add(Expression.Bind(
+                                        keyAssignments.Add(BindConverted(
                                             typeof(TResult).GetTypeInfo().GetMember(leftSide.Name).Single(),
                                             Expression.PropertyOrField(input, rightSide.Member.Name)));
                                         keyFields.Add(rightSide.Member.Name);
                                     }
                                     else
                                     {
-                                        keyAssignments.Add(Expression.Bind(
+                                        keyAssignments.Add(BindConverted(
                                             typeof(TResult).GetTypeInfo().GetMember(leftSide.Name).Single(), ParameterSubstituter.Replace(keySelector.Parameters[0], input, newInit.Arguments[i])));
                                     }
                                 }
@@ -306,7 +306,7 @@ namespace Microsoft.StreamProcessing
                                     .Where(o => o != attributeField.Member.Name && o != valueField.Member.Name).ToList();
                                 if (outputFields.Count != 1) throw new NotSupportedException("Unpivot operation could not determine a unique field to which to assign key values.");
 
-                                keyAssignments.Add(Expression.Bind(
+                                keyAssignments.Add(BindConverted(
                                     typeof(TResult).GetTypeInfo().GetMember(outputFields.Single()).Single(), keySelector.ReplaceParametersInBody(input)));
                             }
                             break;
@@ -320,7 +320,7 @@ namespace Microsoft.StreamProcessing
                                 .Where(o => o != attributeField.Member.Name && o != valueField.Member.Name).ToList();
                             if (outputFields.Count != 1) throw new NotSupportedException("Unpivot operation could not determine a unique field to which to assign key values.");
 
-                            keyAssignments.Add(Expression.Bind(
+                            keyAssignments.Add(BindConverted(
                                 typeof(TResult).GetTypeInfo().GetMember(outputFields.Single()).Single(), keySelector.ReplaceParametersInBody(input)));
                             break;
                         }
