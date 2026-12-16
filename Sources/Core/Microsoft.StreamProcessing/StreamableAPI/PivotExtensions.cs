@@ -127,7 +127,7 @@ namespace Microsoft.StreamProcessing
                     var selector = keySelector.Body as MemberExpression;
                     if (selector.Expression.NodeType == ExpressionType.Parameter)
                     {
-                        keyAssignments.Add(Expression.Bind(
+                        keyAssignments.Add(BindConverted(
                             typeof(TOutput).GetTypeInfo().GetMember(selector.Member.Name).Single(),
                             Expression.PropertyOrField(groupkey, "Key")));
                     }
@@ -143,7 +143,7 @@ namespace Microsoft.StreamProcessing
                         var assign = init as MemberAssignment;
                             if (assign.Expression is MemberExpression rightSide && rightSide.Expression.NodeType == ExpressionType.Parameter)
                             {
-                                keyAssignments.Add(Expression.Bind(
+                                keyAssignments.Add(BindConverted(
                                     typeof(TOutput).GetTypeInfo().GetMember(assign.Member.Name).Single(),
                                     Expression.PropertyOrField(Expression.PropertyOrField(groupkey, "Key"), rightSide.Member.Name)));
                             }
@@ -161,7 +161,7 @@ namespace Microsoft.StreamProcessing
                             var leftSide = newInit.Members[i];
                             if (newInit.Arguments[i] is MemberExpression rightSide)
                             {
-                                keyAssignments.Add(Expression.Bind(
+                                keyAssignments.Add(BindConverted(
                                     typeof(TOutput).GetTypeInfo().GetMember(leftSide.Name).Single(),
                                     Expression.PropertyOrField(Expression.PropertyOrField(groupkey, "Key"), rightSide.Member.Name)));
                             }
@@ -179,7 +179,7 @@ namespace Microsoft.StreamProcessing
                 initializer.Body as NewExpression,
                 keyAssignments.Concat(
                     outputPublicFields.Select(
-                        (a, i) => Expression.Bind(
+                        (a, i) => BindConverted(
                             a.Item3,
                             a.Item4
                                 ? (Expression)Expression.New(typeof(Nullable<>).MakeGenericType(typeof(TValue)).GetTypeInfo().GetConstructor(new[] { typeof(TValue) }), Expression.ArrayIndex(aggvalues, Expression.Constant(i)))
