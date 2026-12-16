@@ -240,14 +240,25 @@ namespace Microsoft.StreamProcessing
             var fieldsInCommon = oldPublicFields.Intersect(newPublicFields).Except(newColumnFormulas.Keys);
 
             var commonFieldAssignments = fieldsInCommon.Select(
-                o => Expression.Bind(newType.GetTypeInfo().GetMember(o).Single(), Expression.PropertyOrField(inputParameter, o)));
+                o => BindConverted(newType.GetTypeInfo().GetMember(o).Single(), Expression.PropertyOrField(inputParameter, o)));
 
             var newFieldAssignments = newColumnFormulas.Select(
-                o => Expression.Bind(newType.GetTypeInfo().GetMember(o.Key).Single(), o.Value.RemoveCastToObject().ReplaceParametersInBody(inputParameter)));
+                o => BindConverted(newType.GetTypeInfo().GetMember(o.Key).Single(), o.Value.RemoveCastToObject().ReplaceParametersInBody(inputParameter)));
 
             var member = Expression.MemberInit(newExpression, commonFieldAssignments.Concat(newFieldAssignments).ToArray());
             var lambda = Expression.Lambda<Func<TOld, TNew>>(member, new ParameterExpression[] { inputParameter });
             return lambda;
+        }
+
+        // Expression.Bind accepts a value-type expression for an object, interface or nullable member, but the compiled
+        // assignment then stores the value without boxing or wrapping it. The conversion boxes or wraps it.
+        // The conversion is added wherever the member's type can hold the value's type and is not the same type, so a
+        // reference bound to a base type or an interface, such as a string bound to an object member, gets one too; it
+        // changes no value. Where the member's type cannot hold the value's type, Expression.Bind throws as before.
+        private static MemberAssignment BindConverted(MemberInfo member, Expression value)
+        {
+            var memberType = member is FieldInfo field ? field.FieldType : (member as PropertyInfo)?.PropertyType;
+            return Expression.Bind(member, memberType != null && value.Type != memberType && memberType.IsAssignableFrom(value.Type) ? Expression.Convert(value, memberType) : value);
         }
     }
 }
