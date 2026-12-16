@@ -10,4 +10,6 @@ In the diagram, the properties come from `input.AlterEventDuration(4)`, so they 
 
 **Definition:** none in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/set-properties.md)]
+
 **See also:** [SetProperty](set-property.md), [GetProperties](get-properties.md), [ExtendLifetime](extend-lifetime.md)

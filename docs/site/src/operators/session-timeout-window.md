@@ -25,4 +25,6 @@ The timeout must be positive, and `maxDuration` must be greater than the timeout
 
 **Definition:** [SessionTimeoutWindow](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/SessionTimeoutWindow.md) in verification snapshot 2, not pinned by the snapshot's latest agreed pin ([README](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/README.md)).
 
+[!include[Overloads](../../generated/overloads/session-timeout-window.md)]
+
 **See also:** [TumblingWindowLifetime](tumbling-window.md), [HoppingWindowLifetime](hopping-window.md), [AlterEventDuration](alter-event-duration.md), [GroupApply](group-apply.md)

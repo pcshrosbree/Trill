@@ -19,4 +19,6 @@ The diagram's output is its input: the page subscribes to the published stream, 
 
 **Definition:** none in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/publish.md)]
+
 **See also:** [Multicast](multicast.md), [Cache](cache.md)

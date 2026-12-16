@@ -18,4 +18,6 @@ Some ties can still throw an `ArgumentException` ("At least one object must impl
 
 **Definition:** [TopK](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/TopK.md) in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/top-k.md)]
+
 **See also:** [Max](max.md), [Min (hopping window)](min.md), [TumblingWindowLifetime](tumbling-window.md), [Aggregate (several aggregates)](aggregate.md)

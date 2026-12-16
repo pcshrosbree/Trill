@@ -16,4 +16,6 @@ Without `maxDuration`, `Detect` takes the duration from a stream that Trill know
 
 **Definition:** [Detect](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Detect.md), rule R24, in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/define-pattern.md)]
+
 **See also:** [Detect](detect.md), [FollowedByImmediate](followed-by-immediate.md)

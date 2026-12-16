@@ -12,4 +12,6 @@ Two other overloads take a duration function of the original start and end times
 
 **Definition:** none in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/alter-event-lifetime.md)]
+
 **See also:** [ShiftEventLifetime](shift-event-lifetime.md), [AlterEventDuration](alter-event-duration.md), [ExtendLifetime](extend-lifetime.md)

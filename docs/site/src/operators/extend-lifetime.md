@@ -14,4 +14,6 @@ A negative amount shortens each event instead. An event that would no longer out
 
 **Definition:** [ExtendLifetime](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/ExtendLifetime.md) in verification snapshot 2, not pinned by the snapshot's latest agreed pin ([README](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/README.md)).
 
+[!include[Overloads](../../generated/overloads/extend-lifetime.md)]
+
 **See also:** [AlterEventDuration](alter-event-duration.md), [AlterEventLifetime](alter-event-lifetime.md), [ShiftEventLifetime](shift-event-lifetime.md)

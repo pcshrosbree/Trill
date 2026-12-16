@@ -16,4 +16,6 @@ On a stream with no grouping key, as here, all events are paired regardless of k
 
 **Definition:** none in verification snapshot 2. It is built from AlterEventDuration, Multicast, ClipEventDuration, ShiftEventLifetime and Join.
 
+[!include[Overloads](../../generated/overloads/consecutive-pairs.md)]
+
 **See also:** [FollowedByImmediate](followed-by-immediate.md), [Detect](detect.md), [ClipEventDuration](clip-event-duration.md), [GroupApply](group-apply.md)

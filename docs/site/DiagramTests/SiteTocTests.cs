@@ -5,7 +5,8 @@ namespace TrillDocs.Tests;
 
 /// <summary>
 /// The navigation, read from the top bar (src/toc.yml) through the folder entries that open each sidebar, lists every
-/// page under src/ exactly once, and every entry names a page or a folder that exists. DocFX builds every Markdown file
+/// page under src/ exactly once, and every entry names a page or a folder that exists, except the generated API
+/// reference (ApiReference below). DocFX builds every Markdown file
 /// it is given, listed or not, so without this a page could be published but unreachable.
 /// </summary>
 [TestClass]
@@ -23,6 +24,12 @@ public sealed class SiteTocTests
     // The pages kept out of the navigation on purpose: the 404 page, and the two old URLs that redirect.
     static readonly string[] OffNavigation = ["404.md", "index.md", "print.md"];
     static readonly string[] Redirects = ["index.md", "print.md"];
+
+    // The top bar's API reference. DocFX writes its pages and their toc.yml into obj/api when it builds the site, from
+    // the built assembly (the metadata section of docfx.json), so the folder does not exist when this test runs. The
+    // top bar must link it exactly once, at its top level, as a folder with no topicHref and no items; check-site.mjs
+    // checks that its sidebar lists every page built there.
+    const string ApiReference = "../obj/api/";
 
     sealed class Entry(int column, int line)
     {
@@ -109,6 +116,7 @@ public sealed class SiteTocTests
         var topics = new List<(string Where, string Page, string Toc)>(); // a folder entry's topicHref, and the toc.yml it opens
         var visited = new HashSet<string>();
         var queue = new Queue<string>([Path.Combine(src, "toc.yml")]);
+        var apiEntries = 0;
         while (queue.Count > 0)
         {
             var toc = queue.Dequeue();
@@ -124,6 +132,13 @@ public sealed class SiteTocTests
                 {
                     if (!entry.HasItems) problems.Add($"{where}: an entry with no href and no items");
                     if (entry.TopicHref is not null) problems.Add($"{where}: a topicHref without a folder href");
+                    continue;
+                }
+                if (entry.Href == ApiReference)
+                {
+                    apiEntries++;
+                    if (label != "toc.yml" || entry.Column != 0) problems.Add($"{where}: the API reference may be linked only from the top bar's top level");
+                    if (entry.TopicHref is not null || entry.HasItems) problems.Add($"{where}: the API reference entry has a topicHref or items");
                     continue;
                 }
                 var target = Path.GetFullPath(Path.Combine(dir, entry.Href));
@@ -169,6 +184,7 @@ public sealed class SiteTocTests
         problems.AddRange(listed.Where(OffNavigation.Contains).Distinct().Select(p => $"{p} is in the navigation but is kept out of it on purpose"));
         problems.AddRange(OffNavigation.Where(p => !pages.Contains(p)).Select(p => $"{p} is missing"));
         problems.AddRange(articles.Where(p => !listed.Contains(p)).Select(p => $"{p} is not in the navigation"));
+        if (apiEntries != 1) problems.Add($"the navigation links the API reference {apiEntries} times; want once");
         Assert.AreEqual(0, problems.Count, string.Join("; ", problems));
         Assert.IsTrue(articles.Count > 50, $"only {articles.Count} pages found under {src}");
     }

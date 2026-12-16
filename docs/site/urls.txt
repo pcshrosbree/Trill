@@ -1,4 +1,5 @@
 404.html
+api/Microsoft.StreamProcessing.html
 equality.html
 index.html
 introduction.html

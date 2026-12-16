@@ -10,4 +10,6 @@ In the diagram, `IsConstantDuration(true, 4)` says that every event lasts 4 tick
 
 **Definition:** [SetProperty](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/SetProperty.md) in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/set-property.md)]
+
 **See also:** [SetProperties](set-properties.md), [GetProperties](get-properties.md), [ExtendLifetime](extend-lifetime.md)

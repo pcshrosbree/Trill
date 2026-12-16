@@ -18,4 +18,6 @@ In the diagram, `Totals` has the fields `Key`, `Odd` and `Even`. The attribute i
 
 **Definition:** [Pivot](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Pivot.md) in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/pivot.md)]
+
 **See also:** [Unpivot](unpivot.md), [GroupApply](group-apply.md), [Sum (hopping window)](sum.md)

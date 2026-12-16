@@ -14,4 +14,6 @@ The events come back as a **start edge and an end edge**. When an event starts, 
 
 **Definition:** none in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/stitch.md)]
+
 **See also:** [Chop](chop.md)

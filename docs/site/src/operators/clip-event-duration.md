@@ -16,4 +16,6 @@ The clipped events are emitted as a **start edge and an end edge**: when the lef
 
 **Definition:** [ClipEventDuration](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/ClipEventDuration.md) in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/clip-event-duration.md)]
+
 **See also:** [AlterEventDuration](alter-event-duration.md), [WhereNotExists](where-not-exists.md)

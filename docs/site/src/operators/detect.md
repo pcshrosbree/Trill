@@ -14,4 +14,6 @@ Drag the `b` at 7 to 9 and the second match disappears: a match starting with th
 
 **Definition:** [Detect](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Detect.md) in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/detect.md)]
+
 **See also:** [DefinePattern](define-pattern.md), [FollowedByImmediate](followed-by-immediate.md), [AlterEventDuration](alter-event-duration.md), [Join](join.md)

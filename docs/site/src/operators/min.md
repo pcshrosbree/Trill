@@ -12,4 +12,6 @@ A second argument gives the order as a comparison: `Min(e => e.Value, (x, y) => 
 
 **Definition:** [Min](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Min.md) in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/min.md)]
+
 **See also:** [Max](max.md), [HoppingWindowLifetime](hopping-window.md), [TopK (tumbling window)](top-k.md), [Aggregate (several aggregates)](aggregate.md)

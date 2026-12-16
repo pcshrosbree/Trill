@@ -10,4 +10,6 @@ The diagram uses `GroupApply` to make each event's `Key` field the stream key. I
 
 **Definition:** none in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/select-many-by-key.md)]
+
 **See also:** [SelectByKey](select-by-key.md), [SelectMany](select-many.md), [GroupApply](group-apply.md)

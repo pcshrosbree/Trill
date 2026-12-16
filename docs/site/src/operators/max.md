@@ -14,4 +14,6 @@ A second argument gives the order as a comparison: `Max(e => e.Value, (x, y) => 
 
 **Definition:** [Max](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Max.md) in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/max.md)]
+
 **See also:** [Min (hopping window)](min.md), [TopK (tumbling window)](top-k.md), [TumblingWindowLifetime](tumbling-window.md), [Aggregate (several aggregates)](aggregate.md)

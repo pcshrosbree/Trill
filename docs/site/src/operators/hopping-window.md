@@ -17,4 +17,6 @@ Follow it with an aggregate to compute per-window results: see [Sum](sum.md).
 
 **Definition:** [HoppingWindowLifetime](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/HoppingWindowLifetime.md) in verification snapshot 2, not pinned by the snapshot's latest agreed pin ([README](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/README.md)).
 
+[!include[Overloads](../../generated/overloads/hopping-window.md)]
+
 **See also:** [TumblingWindowLifetime](tumbling-window.md), [Sum (hopping window)](sum.md)

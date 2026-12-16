@@ -14,4 +14,6 @@ In the diagram, `TumblingWindowLifetime(5)` puts the events at 1, 2 and 4 in `[5
 
 **Definition:** [Aggregate](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Aggregate.md) in verification snapshot 2, with its Haskell model [Aggregate.hs](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/formal/src/Trill/Formal/Aggregate.hs), whose comments cite forms G1–G15, rules R1–R13, and ambiguities A1–A6.
 
+[!include[Overloads](../../generated/overloads/aggregate.md)]
+
 **See also:** [GroupAggregate](group-aggregate.md), [Min (hopping window)](min.md), [Max](max.md), [Count (tumbling window)](count.md), [PercentileContinuous (tumbling window)](percentile-continuous.md)

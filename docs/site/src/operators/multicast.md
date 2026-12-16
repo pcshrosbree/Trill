@@ -10,4 +10,6 @@ In the diagram, one branch keeps key `a` and the other keeps values above 2, and
 
 **Definition:** none in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/multicast.md)]
+
 **See also:** [Union](union.md), [Where](where.md)

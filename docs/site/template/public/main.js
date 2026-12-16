@@ -92,4 +92,184 @@ function deferSearch() {
   for (const type of ['focus', 'pointerdown', 'keydown', 'input']) box.addEventListener(type, begin);
 }
 
-export default { start: deferSearch };
+// Remember the reader's choice of C# or F# from page to page.
+//
+// Operator pages show each overload's signature in a C# | F# tab pair. The
+// template keeps the choice only in the address (?tabs=fsharp), so the next
+// page would open on C#. start() runs before the template reads the address:
+// if the address names no tab and a choice was saved, start() puts that
+// choice into the address; a tab the address names wins. A reader's click on
+// a tab saves the choice in localStorage. If storage refuses to save, a new
+// choice does not carry to the next page, though a choice saved earlier is
+// still read. If storage cannot be read, the page opens as the template
+// opens it, on the first tab.
+const tabKey = 'trill-docs-tab';
+const tabChoices = ['csharp', 'fsharp'];
+function rememberTab() {
+  if (!document.querySelector('.tabGroup')) return;
+  let saved = null;
+  try { saved = localStorage.getItem(tabKey); } catch { /* storage unavailable */ }
+  const params = new URLSearchParams(location.search);
+  if (!params.has('tabs') && tabChoices.includes(saved)) {
+    params.set('tabs', saved);
+    history.replaceState(history.state, '', `${location.pathname}?${params}${location.hash}`);
+  }
+  const save = tab => {
+    if (!tabChoices.includes(tab)) return;
+    try { localStorage.setItem(tabKey, tab); } catch { /* storage unavailable */ }
+  };
+  // Only a reader's click: the template clicks the tab the address names,
+  // which must not overwrite the saved choice.
+  document.addEventListener('click', e => {
+    if (e.isTrusted) save(e.target.closest?.('.tabGroup a[data-tab]')?.getAttribute('data-tab'));
+  });
+  // The keyboard. The template lets only the chosen tab take focus and
+  // answers clicks, not keys. As in the usual tabs pattern, the Left and
+  // Right arrows (and Home and End) on a focused tab choose the group's
+  // previous or next tab (or first or last) and move focus to it.
+  document.addEventListener('keydown', e => {
+    // A key pressed with a modifier is the browser's or the reader's (Alt+Left
+    // is Back), not the tabs'.
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const tab = e.target.closest?.('.tabGroup > ul > li > a[role=tab]');
+    if (!tab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    // Every such key belongs to the tabs, even when it leaves the choice as it
+    // is (Home on the first tab): otherwise Home and End would scroll the page.
+    e.preventDefault();
+    const tabs = [...tab.closest('ul').querySelectorAll(':scope > li:not([hidden]) > a[role=tab]')];
+    const at = tabs.indexOf(tab);
+    const step = { Home: -at, End: tabs.length - 1 - at, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    const next = tabs[(at + step + tabs.length) % tabs.length];
+    if (!next || next === tab) return;
+    next.click();
+    next.focus();
+    save(next.getAttribute('data-tab'));
+  });
+}
+
+// Load the highlighter only when a reader first sees an overload's signature.
+//
+// The template loads its highlighter (highlight.js, about 326 KB compressed)
+// on any page with a code block, as soon as the page loads. On most operator
+// pages the only code blocks are the overloads' signatures, most of them in
+// collapsed blocks. start() runs just before the template looks for code
+// blocks. If the signatures are the page's only code blocks, it moves each
+// one's text from its <code> element into a stand-in <span>, so the template
+// finds none and loads nothing. When a signature first shows (its block open,
+// its tab chosen, and scrolled into view), main.js puts every signature back
+// and loads the highlighter to colour them. If that load fails, the
+// signatures stay plain and the next signature to show, or the next block
+// opened, tries again. Before printing, the signatures are put back, plain
+// if the highlighter has not loaded. A page with any other code block, a
+// browser without IntersectionObserver, and DocFX's PDF build are left to
+// the template, which highlights every block as before.
+//
+// The file name is the template's, for the DocFX version in
+// dotnet-tools.json; build.sh fails if the template no longer loads it.
+const highlighter = './es-SW5M7S7F.min.js';
+function deferHighlight() {
+  const signatures = [...document.querySelectorAll('details.trill-overload pre > code')];
+  if (!signatures.length || !window.IntersectionObserver || navigator.userAgent.includes('docfx/pdf')
+    || document.querySelectorAll('pre code').length !== signatures.length) return;
+  const held = signatures.map(code => {
+    const stand = document.createElement('span');
+    stand.className = 'trill-signature';
+    stand.append(...code.childNodes);
+    code.replaceWith(stand);
+    return [code, stand];
+  });
+  const restore = () => {
+    for (const [code, stand] of held) {
+      if (!stand.isConnected) continue;
+      code.append(...stand.childNodes);
+      stand.replaceWith(code);
+      addCopyControl(code);
+    }
+  };
+  // state: idle, loading, or done; attempts counts the loads tried.
+  let state = 'idle', attempts = 0;
+  const load = async () => {
+    if (state !== 'idle') return;
+    state = 'loading';
+    restore();
+    attempts++;
+    try {
+      // A failed module load is remembered by its address, so a retry asks
+      // for the same file under another address.
+      const { default: hljs } = await import(attempts === 1 ? highlighter : `${highlighter}?retry=${attempts}`);
+      for (const [code] of held) hljs.highlightElement(code);
+      state = 'done';
+      observer.disconnect();
+      document.removeEventListener('toggle', onToggle, true);
+    } catch (e) {
+      state = 'idle';
+      console.error(e);
+    }
+  };
+  const observer = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) load(); });
+  const onToggle = e => { if (e.target.matches?.('details.trill-overload') && e.target.open) load(); };
+  for (const [, stand] of held) observer.observe(stand.parentElement);
+  document.addEventListener('toggle', onToggle, true);
+  window.addEventListener('beforeprint', restore);
+}
+
+// The template gives each code block a copy control as the page starts,
+// before main.js puts the held-back signatures back. This gives each of them
+// the same control when it is put back: the same classes, title and icon,
+// copying the signature's text and showing a tick for a second.
+function addCopyControl(code) {
+  const pre = code.parentElement;
+  if (!pre || pre.querySelector(':scope > a.code-action') || !code.textContent.trim()) return;
+  const title = document.querySelector('meta[name="loc:copy"]')?.content ?? 'Copy';
+  const link = document.createElement('a');
+  const icon = document.createElement('i');
+  const ready = () => {
+    link.className = 'btn border-0 code-action';
+    link.title = title;
+    link.href = '#';
+    icon.className = 'bi bi-clipboard';
+  };
+  ready();
+  link.append(icon);
+  link.addEventListener('click', async e => {
+    e.preventDefault();
+    if (!link.hasAttribute('href')) return;
+    try { await navigator.clipboard.writeText(code.innerText); } catch { return; }
+    link.className = 'btn border-0 link-success code-action';
+    link.removeAttribute('title');
+    link.removeAttribute('href');
+    icon.className = 'bi bi-check-lg';
+    setTimeout(ready, 1000);
+  });
+  pre.append(link);
+}
+
+// Open the overload a link points to (#ovl-…), on arrival and when the
+// address's fragment changes, since each overload's block may start closed.
+function openLinkedOverload() {
+  const open = () => {
+    let id = '';
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+    const block = id && document.getElementById(id)?.closest('details.trill-overload');
+    if (block && !block.open) block.open = true;
+  };
+  open();
+  window.addEventListener('hashchange', open);
+}
+
+// The top bar's home link shows only the lockup, whose alternative text the
+// template leaves empty (it would take _appName, which would also print the
+// name beside the lockup). This gives the link its name.
+function nameHomeLink() {
+  document.querySelector('a.navbar-brand')?.setAttribute('aria-label', 'Trill documentation home');
+}
+
+export default {
+  start() {
+    nameHomeLink();
+    deferSearch();
+    rememberTab();
+    deferHighlight();
+    openLinkedOverload();
+  },
+};

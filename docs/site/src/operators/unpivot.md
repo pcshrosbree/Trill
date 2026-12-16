@@ -19,4 +19,6 @@ In the diagram, a `Select` first builds a `Pair` with the nullable fields `Low` 
 
 **Definition:** [Unpivot](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Unpivot.md) in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/unpivot.md)]
+
 **See also:** [Pivot](pivot.md), [SelectMany](select-many.md)

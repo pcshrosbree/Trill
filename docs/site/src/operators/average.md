@@ -12,4 +12,6 @@ A window with no events in it gives no output. With a selector that returns a nu
 
 **Definition:** [Average](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Average.md) in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/average.md)]
+
 **See also:** [Sum (hopping window)](sum.md), [Count (tumbling window)](count.md), [Aggregate (several aggregates)](aggregate.md), [GroupApply](group-apply.md)

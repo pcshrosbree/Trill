@@ -1,4 +1,29 @@
 {
+  "metadata": [
+    {
+      "src": [
+        {
+          "src": "../../bin/Release/net10.0",
+          "files": [
+            "Microsoft.StreamProcessing.dll"
+          ]
+        }
+      ],
+      "dest": "obj/api",
+      "outputFormat": "mref",
+      "references": [
+        {
+          "src": "Marbles/bin/Release/net10.0",
+          "files": [
+            "Microsoft.CodeAnalysis.dll",
+            "Microsoft.CodeAnalysis.CSharp.dll"
+          ]
+        }
+      ],
+      "includePrivateMembers": false,
+      "disableGitFeatures": true
+    }
+  ],
   "build": {
     "content": [
       {
@@ -14,6 +39,13 @@
         "dest": "check",
         "files": [
           "*.md"
+        ]
+      },
+      {
+        "src": "obj/api",
+        "dest": "api",
+        "files": [
+          "*.yml"
         ]
       }
     ],
@@ -33,12 +65,14 @@
       "template"
     ],
     "globalMetadata": {
-      "_appTitle": "Trill operators, with diagrams",
+      "_appTitle": "Trill documentation",
       "_enableSearch": true,
       "_gitContribute": {
         "repo": "https://github.com/pcshrosbree/Trill",
         "branch": "master"
-      }
+      },
+      "_appLogoPath": "public/brand/lockup-full-colour-light.svg",
+      "_appFaviconPath": "public/brand/favicon.svg"
     },
     "markdownEngineProperties": {
       "markdigExtensions": [

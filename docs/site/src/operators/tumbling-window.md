@@ -12,4 +12,6 @@ Follow it with an aggregate to compute per-window results: see [Count](count.md)
 
 **Definition:** [TumblingWindowLifetime](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/TumblingWindowLifetime.md) in verification snapshot 2, with its Haskell model [TumblingWindowLifetime.hs](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/formal/src/Trill/Formal/TumblingWindowLifetime.hs), whose comments cite rules R1–R9, ambiguities A3–A5, and convention C1.
 
+[!include[Overloads](../../generated/overloads/tumbling-window.md)]
+
 **See also:** [HoppingWindowLifetime](hopping-window.md), [Count (tumbling window)](count.md), [GroupApply](group-apply.md)

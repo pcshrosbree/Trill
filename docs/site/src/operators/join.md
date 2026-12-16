@@ -14,4 +14,6 @@ To join events that happen within some span of each other, first give the inputs
 
 **Definition:** [Join](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Join.md) in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/join.md)]
+
 **See also:** [LeftOuterJoin](left-outer-join.md), [WhereNotExists](where-not-exists.md), [AlterEventDuration](alter-event-duration.md)

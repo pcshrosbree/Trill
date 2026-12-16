@@ -4,7 +4,10 @@
 // diagram goes live with no
 // console error (a live output that differs from catalog.json is reported as
 // one), the index page lists the catalogue's operators, search loads only once
-// a reader uses the search box and then finds pages, a real pointer drag on
+// a reader uses the search box and then finds pages, every API reference page
+// is served and listed, the overloads' highlighter loads only once a signature
+// shows, the C# or F# choice carries between pages, a search for an
+// operator's name lists its page above the API pages, a real pointer drag on
 // the Join page changes its output, and the diagrams' palette follows the
 // theme picked in the top bar, with the OS preference light and dark.
 //
@@ -47,10 +50,14 @@ let indexHold = null, held = 0;
 // While set, the server answers the search worker's script with 404, so a
 // check can see search fail to start.
 let failWorker = false;
+// While set to a path, the server answers the next request for it with 404
+// and clears it, so a check can see a first load fail and a retry succeed.
+let failOnce = null;
 const server = createServer(async (req, res) => {
   const pathname = new URL(req.url, 'http://x').pathname;
   served.push(pathname);
   if (failWorker && pathname === `${prefix}public/search-worker.min.js`) { res.writeHead(404).end(); return; }
+  if (failOnce === pathname) { failOnce = null; res.writeHead(404).end(); return; }
   if (indexHold && pathname === `${prefix}index.json`) { held++; await indexHold; held--; }
   const path = fileFor(pathname);
   if (!path) { res.writeHead(404).end(); return; }
@@ -149,6 +156,18 @@ const resetErrors = () => {
   errors = [];
 };
 const evaluate = async expr => (await cdp('Runtime.evaluate', { expression: expr, returnByValue: true })).result?.result?.value;
+// As evaluate, but an exception thrown in the page fails the check, naming
+// what the check was doing; the checks of the overloads, the mark and the API
+// reference use it for their set-up and clean-up. (evaluate itself stays
+// silent: the older checks poll with it while a page may be navigating.)
+const mustEvaluate = async (expr, what) => {
+  const r = (await cdp('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true })).result;
+  if (!r || r.exceptionDetails) {
+    fail(`${what}: ${r?.exceptionDetails?.exception?.description ?? r?.exceptionDetails?.text ?? 'no result from the page'}`);
+    return undefined;
+  }
+  return r.result?.value;
+};
 async function shot(name) {
   if (!shotDir) return;
   await mkdir(shotDir, { recursive: true });
@@ -797,6 +816,10 @@ try {
     ...menuProblems('top bar', barLinks, wantBar),
     ...wantBar.filter(h => !seen.has(h)).map(h => `top bar: the link to ${h} cannot be seen, even with its menu opened`),
   ];
+  // The API reference is one top-level entry of the top bar: one link, not in a menu.
+  const apiLinks = barLinks.filter(([href]) => href === `${base}/api/Microsoft.StreamProcessing.html`).length;
+  const apiInMenu = await evaluate(`[...document.querySelectorAll('#navbar .dropdown-menu a[href]')].some(a => a.href === '${base}/api/Microsoft.StreamProcessing.html')`);
+  if (apiLinks !== 1 || apiInMenu) navProblems.push(`top bar: ${apiLinks} links to the API reference${apiInMenu ? ', one inside a menu' : ''}; want one, at the top level`);
   const operatorsLink = `[...document.querySelectorAll('#navbar a[href]')].find(a => a.href === '${base}/operators.html')`;
   if (await evaluate(`!!${operatorsLink}`)) {
     await click(operatorsLink);
@@ -1037,6 +1060,528 @@ try {
       problems.push(`${where}: once the index arrived late, the query listed ${JSON.stringify(done.results ?? [])}, state ${done.state}, status "${done.status}"; want ${joinPage} and no message`);
     problems.push(...countProblems(from, workersFrom, where));
     scenarioEnd(where, problems, 'the box asks the reader to reload after 10 seconds, and the query runs when the index arrives');
+  }
+
+  // The API reference, which DocFX builds under api/ from the engine's
+  // assembly: every page it built must be answered with one article and no
+  // redirect, be listed in the API sidebar's contents (api/toc.json), and
+  // have a search index entry whose link (its href, which DocFX's results
+  // use) leads to it. The sidebar must list no page that was not built.
+  {
+    const problems = [];
+    const built = (await readdir(join(root, 'api'))).filter(f => f.endsWith('.html') && f !== 'toc.html').map(f => `api/${f}`);
+    const listed = [];
+    const walk = items => { for (const i of items ?? []) { if (i.href) listed.push(`api/${i.href}`); walk(i.items); } };
+    walk(JSON.parse(await readFile(join(root, 'api', 'toc.json'), 'utf8')).items);
+    const docs = JSON.parse(await readFile(join(root, 'index.json'), 'utf8'));
+    if (!built.length) problems.push('no API page was built');
+    for (const p of built) {
+      if (!listed.includes(p)) problems.push(`${p} is not in the API sidebar`);
+      if (!docs[p]) problems.push(`${p} is not in the search index`);
+      else if (docs[p].href !== p) problems.push(`the search index entry for ${p} links to ${docs[p].href}`);
+      const r = await fetch(`${base}/${p}`);
+      const { targets = ['?'], articles = [] } = r.status === 200 ? await parse(await r.text(), `${base}/${p}`) ?? {} : {};
+      if (r.status !== 200) problems.push(`${p} is answered with ${r.status}`);
+      else if (targets.length) problems.push(`${p} redirects`);
+      else if (articles.length !== 1 || !articles[0]) problems.push(`${p} has ${articles.length ? 'an empty article' : 'no article'}`);
+    }
+    for (const p of new Set(listed)) if (!built.includes(p)) problems.push(`the API sidebar lists ${p}, which was not built`);
+    for (const p of problems) fail(`API reference: ${p}`);
+    if (!problems.length) console.log(`ok   API reference: all ${built.length} pages serve one article, are in its sidebar, and have a search entry that links to them`);
+  }
+
+  // The site's mark. The top bar shows the fork's horizontal lockup, the
+  // light-background file, loaded. In the dark theme the stylesheet swaps in
+  // the dark-background file, which the server must then be asked for. The
+  // favicon is the fork's square symbol, and the title ends with the site's
+  // name, "Trill documentation".
+  {
+    const where = 'mark';
+    const problems = [];
+    resetErrors();
+    await cdp('Page.navigate', { url: `${base}/introduction.html` });
+    if (!await settle(`document.readyState === 'complete' && window.docfx?.ready === true`))
+      problems.push('introduction.html did not finish loading within 10 seconds');
+    const light = `${base}/public/brand/lockup-full-colour-light.svg`, dark = `${base}/public/brand/lockup-full-colour-dark.svg`;
+    const icon = `${base}/public/brand/favicon.svg`;
+    const mark = await mustEvaluate(`(() => { const l = document.querySelector('#logo');
+      return { src: l?.src ?? null, loaded: !!l && l.complete && l.naturalWidth > 0, title: document.title.trim(),
+        icons: [...document.querySelectorAll('link[rel~=icon]')].map(x => x.href) }; })()`, `${where}: reading the top bar`) ?? {};
+    if (mark.src !== light || !mark.loaded) problems.push(`the logo is ${mark.src}, ${mark.loaded ? 'loaded' : 'not loaded'}; want ${light}, loaded`);
+    if (!/ \| Trill documentation$/.test(mark.title ?? '')) problems.push(`the page title is "${mark.title}", not "… | Trill documentation"`);
+    if (mark.icons?.length !== 1 || mark.icons[0] !== icon) problems.push(`the favicon links are ${JSON.stringify(mark.icons)}, not [${icon}]`);
+    // The home link: one image, the lockup, and no visible text; its
+    // accessible name, as Chrome computes it, is "Trill documentation home".
+    const home = await mustEvaluate(`(() => { const a = document.querySelector('a.navbar-brand');
+      return { links: document.querySelectorAll('a.navbar-brand').length, images: a?.querySelectorAll('img').length ?? 0,
+        logo: !!a?.querySelector(':scope > img#logo'), text: a?.innerText.trim() ?? null }; })()`, `${where}: reading the home link`) ?? {};
+    if (home.links !== 1 || home.images !== 1 || !home.logo || home.text !== '')
+      problems.push(`the top bar has ${home.links} home links, with ${home.images} images (the lockup: ${home.logo}) and visible text ${JSON.stringify(home.text)}; want one link showing only the lockup`);
+    await cdp('Accessibility.enable', {});
+    const homeNode = (await cdp('Runtime.evaluate', { expression: "document.querySelector('a.navbar-brand')" })).result?.result?.objectId;
+    const ax = homeNode ? (await cdp('Accessibility.getPartialAXTree', { objectId: homeNode, fetchRelatives: false })).result?.nodes ?? [] : [];
+    const homeName = ax.find(x => x.role?.value === 'link')?.name?.value ?? null;
+    await cdp('Accessibility.disable', {});
+    if (homeName !== 'Trill documentation home') problems.push(`the home link's accessible name is ${JSON.stringify(homeName)}, not "Trill documentation home"`);
+    for (const u of [icon, dark]) {
+      const r = await fetch(u);
+      const t = r.status === 200 ? await r.text() : '';
+      if (!t.includes('<svg')) problems.push(`${u} is answered with ${r.status} and no <svg>`);
+    }
+    const from = served.length;
+    const swapped = await mustEvaluate(`(() => { document.documentElement.setAttribute('data-bs-theme', 'dark');
+      return getComputedStyle(document.querySelector('#logo')).content; })()`, `${where}: switching to the dark theme`) ?? '';
+    await sleep(1000);
+    if (!swapped.includes(dark)) problems.push(`in the dark theme the logo shows ${swapped}, not ${dark}`);
+    if (!served.slice(from).includes(`${prefix}public/brand/lockup-full-colour-dark.svg`))
+      problems.push('in the dark theme the page did not ask the server for the dark-background lockup');
+    scenarioEnd(where, problems, 'the top bar shows the lockup, and its dark file in the dark theme; the home link shows only the lockup and Chrome names it "Trill documentation home"; the favicon and the title are the fork\'s');
+  }
+
+  // The Overloads section of each operator page (generated/overloads, and
+  // main.js in template/public). Every built operator page must show the
+  // overloads its generated section lists, in order: the ids are read from
+  // generated/overloads beside this script, not from the page.
+  //
+  // The signatures are highlighted, but the highlighter (the template's file
+  // that main.js names) loads only once a reader sees a signature. On
+  // sum.html, whose overloads all start collapsed:
+  // - a cold load must hold back every signature and not fetch it;
+  // - printing before any signature shows must put every signature back, as
+  //   plain code, without fetching it;
+  // - opening the first overload with a click must fetch it once and colour
+  //   each signature;
+  // - a click on F# must switch every overload, and the choice must carry to
+  //   where.html, opened afresh; C# chosen there must carry back;
+  // - with storage refusing the tab key (read and write), a click must still
+  //   switch the page's tabs, with no error, and the next page opens on the
+  //   first tab;
+  // - a link to a collapsed overload, with F# saved, must open that overload
+  //   on F#, coloured; a later change of fragment must open its overload;
+  // - when the first load of the highlighter fails, from opening an overload
+  //   out of sight, the signatures must stay plain, and closing and opening
+  //   that overload again must load it and colour them all;
+  // - in DocFX's PDF build (its user agent names docfx/pdf), nothing is held
+  //   back and the template colours every signature at load.
+  {
+    const where = 'overloads';
+    const problems = [];
+    const highlighter = (await readFile(join(root, 'public', 'main.js'), 'utf8')).match(/const highlighter = '\.\/([^']+)'/)?.[1];
+    if (!highlighter) problems.push('main.js names no highlighter file');
+    const hlPath = `${prefix}public/${highlighter}`;
+    const fetched = from => served.slice(from).filter(p => p === hlPath).length;
+    const generated = new URL('generated/overloads/', import.meta.url);
+    const ids = text => [...text.matchAll(/<details class="trill-overload" id="([^"]+)"/g)].map(m => m[1]);
+    const expected = {};
+    // build.sh writes one section per operator page: the two lists of names
+    // must be the same, each missing or extra section reported by name.
+    const sections = (await readdir(generated).catch(() => [])).filter(f => f.endsWith('.md')).map(f => f.slice(0, -3));
+    const operatorPages = (await readdir(join(root, 'operators'))).filter(f => f.endsWith('.html') && f !== 'toc.html').map(f => f.slice(0, -5));
+    for (const p of operatorPages.filter(p => !sections.includes(p))) problems.push(`operators/${p}.html has no generated section (generated/overloads/${p}.md)`);
+    for (const p of sections.filter(p => !operatorPages.includes(p))) problems.push(`generated/overloads/${p}.md belongs to no operator page`);
+    if (operatorPages.length < 50) problems.push(`only ${operatorPages.length} operator pages found`);
+    // Each built operator page is parsed by the browser's own HTML parser
+    // (DOMParser), so markup inside a comment does not count. Its overloads
+    // must be the generated ones: the same ids, unique, in order, none inside
+    // another. Each must hold one tab group with two tabs, labelled C# and F#,
+    // each controlling the panel of its own language. Each panel must hold one
+    // code block whose text is the generated signature for that language (the
+    // generated Markdown's fence body; the built text ends with one newline
+    // more).
+    const mdBodies = md => Object.fromEntries(md.split(/(?=<details class="trill-overload" id=")/).slice(1).map(chunk =>
+      [chunk.match(/^<details class="trill-overload" id="([^"]+)"/)[1],
+       Object.fromEntries([...chunk.split('</details>')[0].matchAll(/```(csharp|fsharp)\n([\s\S]*?)\n```/g)].map(m => [m[1], m[2]]))]));
+    const domOverloads = html => mustEvaluate(`(() => {
+      const d = new DOMParser().parseFromString(${JSON.stringify(html)}, 'text/html');
+      return [...d.querySelectorAll('details.trill-overload')].map(x => {
+        const groups = [...x.querySelectorAll('.tabGroup')];
+        const g = groups.length === 1 ? groups[0] : null;
+        return { id: x.id, nested: !!x.parentElement?.closest('details.trill-overload'), groups: groups.length,
+          tabs: g ? [...g.querySelectorAll(':scope > ul > li > a[role=tab]')].map(a => ({ label: a.textContent.trim(), tab: a.dataset.tab ?? null, controls: a.getAttribute('aria-controls') })) : [],
+          panels: g ? [...g.querySelectorAll(':scope > section[role=tabpanel]')].map(s => ({ id: s.id, tab: s.dataset.tab ?? null,
+            codes: [...s.querySelectorAll('pre > code')].map(c => c.textContent) })) : [] };
+      }); })()`, `${where}: parsing a built operator page`);
+    const labels = { csharp: 'C#', fsharp: 'F#' };
+    for (const page of sections) {
+      const md = await readFile(new URL(`${page}.md`, generated), 'utf8');
+      expected[page] = ids(md);
+      if (!expected[page].length) { problems.push(`generated/overloads/${page}.md lists no overload`); continue; }
+      const html = await readFile(join(root, 'operators', `${page}.html`), 'utf8').catch(() => null);
+      if (html === null) continue;
+      const shown = await domOverloads(html) ?? [];
+      const shownIds = shown.map(o => o.id);
+      if (JSON.stringify(shownIds) !== JSON.stringify(expected[page])) {
+        problems.push(`operators/${page}.html shows ${shown.length} overloads, not the ${expected[page].length} its generated section lists, in order`);
+        continue;
+      }
+      if (new Set(shownIds).size !== shownIds.length) problems.push(`operators/${page}.html: an overload id appears more than once`);
+      const want = mdBodies(md);
+      for (const o of shown) {
+        const at = `operators/${page}.html#${o.id}`;
+        if (o.nested) problems.push(`${at}: the overload is inside another overload`);
+        if (o.groups !== 1) { problems.push(`${at}: ${o.groups} tab groups, not one`); continue; }
+        const tabsOk = o.tabs.length === 2 && o.tabs.every((t, i) => t.tab === ['csharp', 'fsharp'][i] && t.label === labels[t.tab]);
+        const panelsOk = o.panels.length === 2 && o.panels.every((p, i) => p.tab === ['csharp', 'fsharp'][i] && o.tabs[i]?.controls === p.id);
+        if (!tabsOk || !panelsOk)
+          problems.push(`${at}: tab labels ${JSON.stringify(o.tabs.map(t => `${t.label}=${t.tab}`))} for panels ${JSON.stringify(o.panels.map(p => p.tab))}; want C# then F#, each controlling the panel of its own language`);
+        for (const p of o.panels) {
+          const body = want[o.id]?.[p.tab];
+          if (p.codes.length !== 1 || body === undefined || p.codes[0] !== `${body}\n`)
+            problems.push(`${at}: the ${labels[p.tab] ?? p.tab} panel holds ${p.codes.length} code blocks${p.codes.length === 1 ? ', whose text is not the generated signature' : ''}; want one, with the generated signature`);
+        }
+      }
+    }
+    const sum = expected.sum ?? [];
+    const n = 2 * sum.length;
+    // The page's overloads, which are open, and its signatures: held back, in
+    // code elements, and coloured (the hljs class and at least one coloured
+    // token in that signature).
+    const signatures = `(() => { const d = [...document.querySelectorAll('details.trill-overload')];
+      const codes = [...document.querySelectorAll('details.trill-overload pre > code')];
+      return { ids: d.map(x => x.id), open: d.filter(x => x.open).map(x => x.id),
+        held: document.querySelectorAll('details.trill-overload pre > span.trill-signature').length, code: codes.length,
+        coloured: codes.filter(c => c.classList.contains('hljs') && c.querySelector('[class^="hljs-"]')).length }; })()`;
+    // The tab each overload shows, and the saved choice.
+    const tabs = `(() => { const shown = [...document.querySelectorAll('details.trill-overload .tabGroup')]
+        .map(g => [...g.querySelectorAll(':scope > section[data-tab]')].filter(s => !s.hidden).map(s => s.dataset.tab).join('+'));
+      let saved; try { saved = localStorage.getItem('trill-docs-tab'); } catch { saved = 'unreadable'; }
+      return { groups: shown.length, csharp: shown.filter(t => t === 'csharp').length, fsharp: shown.filter(t => t === 'fsharp').length, saved }; })()`;
+    const allOn = (t, choice, page) => t.groups && t[choice] === t.groups ? []
+      : [`${page}: ${t[choice] ?? 0} of ${t.groups ?? 0} overloads show ${choice}`];
+    const open = async (page, what = page) => {
+      await visit(page);
+      if (!await settle('window.docfx?.ready === true')) problems.push(`${what}: the template's start-up did not finish within 10 seconds`);
+    };
+    const pickTab = choice => click(`document.querySelector('details.trill-overload[open] .tabGroup > ul > li > a[data-tab=${choice}]')`);
+    const firstSummary = "document.querySelector('details.trill-overload > summary')";
+    const setSaved = async value => {
+      const ok = await mustEvaluate(value === null ? "(localStorage.removeItem('trill-docs-tab'), localStorage.getItem('trill-docs-tab') === null)"
+        : `(localStorage.setItem('trill-docs-tab', '${value}'), localStorage.getItem('trill-docs-tab') === '${value}')`, `${where}: setting the saved choice to ${value}`);
+      if (ok !== true) problems.push(`the saved choice could not be set to ${value}`);
+    };
+    await setSaved(null);
+    let from = served.length;
+    await open('operators/sum.html');
+    await sleep(1000);
+    const cold = await mustEvaluate(signatures, `${where}: reading sum.html`) ?? {};
+    if (JSON.stringify(cold.ids) !== JSON.stringify(sum)) problems.push(`sum.html shows ${cold.ids?.length} overloads, not the ${sum.length} generated`);
+    if (cold.open?.length || cold.held !== n || cold.code) problems.push(`sum.html, cold: ${cold.open?.length} open, ${cold.held} signatures held back and ${cold.code} in code elements; want none open and all ${n} held back`);
+    if (fetched(from)) problems.push(`sum.html: a cold load fetched the highlighter ${highlighter} before any signature showed`);
+    await cdp('Page.printToPDF', {});
+    const printed = await mustEvaluate(signatures, `${where}: reading sum.html after printing`) ?? {};
+    if (printed.held || printed.code !== n || printed.coloured) problems.push(`sum.html, printed before any signature showed: ${printed.held} held back, ${printed.code} in code elements, ${printed.coloured} coloured; want 0, ${n}, 0`);
+    if (fetched(from)) problems.push('sum.html: printing fetched the highlighter');
+    await click(firstSummary);
+    await settle(`(${signatures}).coloured === ${n}`);
+    const opened = await mustEvaluate(signatures, `${where}: reading sum.html after opening an overload`) ?? {};
+    if (opened.open?.length !== 1 || opened.coloured !== n) problems.push(`sum.html, after opening the first overload: ${opened.open?.length} open, ${opened.coloured} of ${n} signatures coloured, each with its own tokens`);
+    if (fetched(from) !== 1) problems.push(`sum.html: opening an overload fetched the highlighter ${fetched(from)} times, not once`);
+    await pickTab('fsharp');
+    const picked = await mustEvaluate(tabs, `${where}: reading the tabs`) ?? {};
+    problems.push(...allOn(picked, 'fsharp', 'sum.html, after a click on F#'));
+    if (picked.saved !== 'fsharp') problems.push(`sum.html: after a click on F# the saved choice is ${picked.saved}`);
+    for (const e of pageErrors()) problems.push(`sum.html: console error: ${e}`);
+    await open('operators/where.html');
+    problems.push(...allOn(await mustEvaluate(tabs, `${where}: reading the tabs`) ?? {}, 'fsharp', 'where.html, opened after F# was chosen on sum.html'));
+    await pickTab('csharp');
+    for (const e of pageErrors()) problems.push(`where.html: console error: ${e}`);
+    await open('operators/sum.html');
+    problems.push(...allOn(await mustEvaluate(tabs, `${where}: reading the tabs`) ?? {}, 'csharp', 'sum.html, opened after C# was chosen on where.html'));
+    for (const e of pageErrors()) problems.push(`sum.html: console error: ${e}`);
+    // Storage that refuses main.js's key, to read and to save, as a blocked
+    // or full store does. (Only that key: the template's own scripts read and
+    // save the theme unguarded, so with all storage refused the template
+    // itself fails to start.)
+    const refuse = (await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `for (const m of ['getItem', 'setItem']) {
+      const own = Storage.prototype[m];
+      Storage.prototype[m] = function (key, ...rest) {
+        if (key === 'trill-docs-tab') throw new DOMException('The operation is insecure.', 'SecurityError');
+        return own.call(this, key, ...rest);
+      };
+    }` })).result?.identifier;
+    if (!refuse) problems.push('could not install the storage refusal');
+    await open('operators/where.html', 'where.html, storage refusing');
+    problems.push(...allOn(await mustEvaluate(tabs, `${where}: reading the tabs`) ?? {}, 'csharp', 'where.html, opened while storage refuses the key'));
+    await pickTab('fsharp');
+    problems.push(...allOn(await mustEvaluate(tabs, `${where}: reading the tabs`) ?? {}, 'fsharp', 'where.html, F# clicked while storage refuses the key'));
+    for (const e of pageErrors()) problems.push(`where.html, storage refusing: console error: ${e}`);
+    await open('operators/sum.html', 'sum.html, storage refusing');
+    problems.push(...allOn(await mustEvaluate(tabs, `${where}: reading the tabs`) ?? {}, 'csharp', 'sum.html, opened while storage refuses the key'));
+    for (const e of pageErrors()) problems.push(`sum.html, storage refusing: console error: ${e}`);
+    await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: refuse });
+    await open('operators/sum.html');
+    const after = await mustEvaluate(tabs, `${where}: reading the tabs`) ?? {};
+    if (after.saved !== 'csharp') problems.push(`storage refused F#, yet afterwards the saved choice is ${after.saved}, not csharp`);
+    // A link to a collapsed overload, with F# saved.
+    await setSaved('fsharp');
+    const [linked, later] = [sum[10], sum[30]];
+    await open(`operators/sum.html#${linked}`, 'sum.html, linked to an overload');
+    await settle(`(${signatures}).coloured === ${n}`, null, 50);
+    const arrived = await mustEvaluate(`({ s: ${signatures}, tab: [...document.getElementById('${linked}').querySelectorAll('.tabGroup > section[data-tab]')].filter(s => !s.hidden).map(s => s.dataset.tab).join('+') })`,
+      `${where}: reading the linked overload`) ?? {};
+    if (!arrived.s?.open?.includes(linked) || arrived.tab !== 'fsharp' || arrived.s?.coloured !== n)
+      problems.push(`sum.html#${linked}: open ${arrived.s?.open?.includes(linked)}, showing ${arrived.tab}, ${arrived.s?.coloured} of ${n} signatures coloured; want open, fsharp, all`);
+    await mustEvaluate(`location.hash = '#${later}'`, `${where}: changing the fragment`);
+    await settle(`!!document.getElementById('${later}')?.open`, null, 30);
+    if (!await mustEvaluate(`!!document.getElementById('${later}')?.open`, `${where}: reading the fragment's overload`))
+      problems.push(`sum.html: after the fragment changed to #${later}, that overload is not open`);
+    await setSaved(null);
+    for (const e of pageErrors()) problems.push(`sum.html, linked: console error: ${e}`);
+    // Scrolling alone. where.html's overloads start open, below the first
+    // screen: a cold load must fetch nothing; scrolling a signature into view,
+    // with no block opened or closed, must fetch the highlighter once and
+    // colour each signature.
+    const whereN = 2 * (expected.where?.length ?? 0);
+    from = served.length;
+    await open('operators/where.html', 'where.html, scrolled to');
+    await sleep(1000);
+    const unseen = await mustEvaluate(signatures, `${where}: reading where.html`) ?? {};
+    if (!whereN || unseen.open?.length !== whereN / 2 || unseen.held !== whereN || fetched(from))
+      problems.push(`where.html, cold: ${unseen.open?.length} of ${whereN / 2} overloads open, ${unseen.held} of ${whereN} signatures held back, highlighter fetched ${fetched(from)} times; want all open, all held back, none`);
+    await mustEvaluate("document.querySelector('details.trill-overload pre').scrollIntoView({ block: 'center', behavior: 'instant' })", `${where}: scrolling where.html`);
+    await settle(`(${signatures}).coloured === ${whereN}`);
+    const seen = await mustEvaluate(signatures, `${where}: reading where.html after scrolling`) ?? {};
+    if (seen.coloured !== whereN || fetched(from) !== 1 || seen.open?.length !== unseen.open?.length)
+      problems.push(`where.html, scrolled to a signature: ${seen.coloured} of ${whereN} signatures coloured, highlighter fetched ${fetched(from)} times, ${seen.open?.length} open; want all, once, ${unseen.open?.length}`);
+    // The keyboard, on where.html's first overload (two tabs, C# then F#).
+    // From the summary, Tab must reach the chosen tab, C#. On it, Right and
+    // Left must choose the next or previous tab, wrapping both ways; Home and
+    // End the first and last, and at the first or last tab they must leave the
+    // choice and the page's scroll position alone. Each choice must switch
+    // every overload, keep focus on the chosen tab, and be saved. Keys with a
+    // modifier must not be prevented and must change nothing. Tab and
+    // Shift+Tab must leave the group.
+    // The choice made with the keyboard must carry to sum.html.
+    const key = async (k, keyCode, modifiers = 0) => {
+      for (const type of ['rawKeyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: keyCode, modifiers });
+      await sleep(250);
+    };
+    const KEYS = { ArrowLeft: 37, ArrowRight: 39, Home: 36, End: 35, Tab: 9 };
+    const kb = `({ t: ${tabs}, url: location.href, y: scrollY,
+      focus: document.activeElement?.closest('details.trill-overload .tabGroup') === document.querySelector('details.trill-overload .tabGroup')
+        && document.activeElement.getAttribute('role') === 'tab' ? document.activeElement.dataset.tab : document.activeElement?.localName ?? null })`;
+    const expectKeys = async (what, choice, focus = choice) => {
+      const s = await mustEvaluate(kb, `${where}: reading the tabs after ${what}`) ?? {};
+      problems.push(...allOn(s.t ?? {}, choice, `where.html, after ${what}`));
+      if (s.focus !== focus || s.t?.saved !== choice) problems.push(`where.html: after ${what} the focus is on ${s.focus} and the saved choice is ${s.t?.saved}; want ${focus} and ${choice}`);
+      return s;
+    };
+    await open('operators/where.html', 'where.html, keyboard');
+    const firstSummaryOpen = "document.querySelector('details.trill-overload[open] > summary')";
+    await mustEvaluate(`${firstSummaryOpen}.focus()`, `${where}: focusing a summary`);
+    await key('Tab', KEYS.Tab);
+    const reached = (await mustEvaluate(kb, `${where}: reading the focus`))?.focus;
+    if (reached !== 'csharp') problems.push(`where.html: Tab from the first overload's summary reaches ${reached}, not its C# tab`);
+    await key('ArrowRight', KEYS.ArrowRight);
+    await expectKeys('the right arrow on the C# tab', 'fsharp');
+    await key('ArrowRight', KEYS.ArrowRight);
+    await expectKeys('the right arrow on the last tab (wrapping)', 'csharp');
+    await key('ArrowLeft', KEYS.ArrowLeft);
+    await expectKeys('the left arrow on the first tab (wrapping)', 'fsharp');
+    await key('ArrowLeft', KEYS.ArrowLeft);
+    await expectKeys('the left arrow on the F# tab', 'csharp');
+    // Home on the first tab and End on the last, from the middle of the page.
+    const middle = `(() => { const max = document.documentElement.scrollHeight - innerHeight;
+      scrollTo({ left: 0, top: Math.round(max / 2), behavior: 'instant' }); return { max, y: scrollY }; })()`;
+    for (const [k, before, after, label] of [['Home', 'csharp', 'csharp', 'Home on the first tab'], ['End', 'csharp', 'fsharp', 'End on the first tab'],
+      ['End', 'fsharp', 'fsharp', 'End on the last tab'], ['Home', 'fsharp', 'csharp', 'Home on the last tab']]) {
+      const m = await mustEvaluate(middle, `${where}: scrolling to the middle`) ?? {};
+      if (!(m.max > 0 && m.y > 0 && m.y < m.max)) problems.push(`where.html: the page cannot be scrolled to its middle (${m.y} of ${m.max}), so ${label} proves nothing about scrolling`);
+      await key(k, KEYS[k]);
+      const s = await expectKeys(label, after);
+      if (before === after && s.y !== m.y) problems.push(`where.html: ${label} scrolled the page from ${m.y} to ${s.y}`);
+    }
+    // Keys pressed with a modifier are left to the browser (the choice is C#
+    // here). Each is sent to the focused C# tab as a keydown event the page
+    // makes itself, so the browser runs no shortcut, such as Alt+Left's Back.
+    // After every listener has run, the event must not have been prevented,
+    // and the choice, the focus and the saved choice must not have changed.
+    // The same event without a modifier (Home on the first tab) must be
+    // prevented, to show that such events reach the tabs' handler.
+    const sendKey = (k, mods) => `(() => { const t = document.activeElement;
+      const e = new KeyboardEvent('keydown', { key: '${k}', code: '${k}', bubbles: true, cancelable: true,
+        altKey: ${mods.includes('Alt')}, ctrlKey: ${mods.includes('Ctrl')}, metaKey: ${mods.includes('Meta')}, shiftKey: ${mods.includes('Shift')} });
+      t.dispatchEvent(e); return { prevented: e.defaultPrevented, tab: t.dataset?.tab ?? null }; })()`;
+    const control = await mustEvaluate(sendKey('Home', []), `${where}: sending Home from the page`) ?? {};
+    if (control.tab !== 'csharp' || control.prevented !== true)
+      problems.push(`where.html: Home sent from the page to the ${control.tab} tab was ${control.prevented ? '' : 'not '}prevented; want the C# tab, prevented, so the modified keys below are not checked in vain`);
+    for (const mod of ['Alt', 'Ctrl', 'Meta', 'Shift']) {
+      for (const k of ['ArrowLeft', 'ArrowRight', 'Home', 'End']) {
+        const r = await mustEvaluate(sendKey(k, [mod]), `${where}: sending ${mod}+${k}`) ?? {};
+        if (r.prevented !== false) problems.push(`where.html: ${mod}+${k} on the C# tab was prevented, so the browser cannot act on it`);
+        await expectKeys(`${mod}+${k}`, 'csharp');
+      }
+    }
+    // Leaving the group: Tab forward, Shift+Tab back to the tab, Shift+Tab out.
+    await key('Tab', KEYS.Tab);
+    const out = (await mustEvaluate(kb, `${where}: reading the focus`))?.focus;
+    if (out === 'csharp' || out === 'fsharp') problems.push(`where.html: Tab from the chosen tab stayed in its group (${out})`);
+    await key('Tab', KEYS.Tab, 8);
+    const back = (await mustEvaluate(kb, `${where}: reading the focus`))?.focus;
+    if (back !== 'csharp') problems.push(`where.html: Shift+Tab back into the group reaches ${back}, not the chosen tab`);
+    await key('Tab', KEYS.Tab, 8);
+    const leftBack = (await mustEvaluate(kb, `${where}: reading the focus`))?.focus;
+    if (leftBack !== 'summary') problems.push(`where.html: Shift+Tab from the chosen tab reaches ${leftBack}, not the overload's summary`);
+    // Back to the tab, and F# with the right arrow, to carry to sum.html.
+    await key('Tab', KEYS.Tab);
+    await key('ArrowRight', KEYS.ArrowRight);
+    await expectKeys('the right arrow, before leaving for sum.html', 'fsharp');
+    for (const e of pageErrors()) problems.push(`where.html, keyboard: console error: ${e}`);
+    await open('operators/sum.html', 'sum.html, after the keyboard choice');
+    problems.push(...allOn(await mustEvaluate(tabs, `${where}: reading the tabs`) ?? {}, 'fsharp', 'sum.html, opened after F# was chosen with the keyboard on where.html'));
+    await setSaved(null);
+    // Copy controls, on a fresh sum.html, never printed, whose signatures come
+    // back when the first overload is opened with a click. Each signature must
+    // have the template's control (its classes, title and icon). The first C#
+    // control must copy its signature; after F# is chosen, the first F#
+    // control must copy its own.
+    await open('operators/sum.html', 'sum.html, copy controls');
+    await click(firstSummary);
+    await settle(`(${signatures}).coloured === ${n}`);
+    const copies = await mustEvaluate(`(() => { const t = document.querySelector('meta[name="loc:copy"]')?.content;
+      const pres = [...document.querySelectorAll('details.trill-overload pre')];
+      return { pres: pres.length, controls: pres.filter(p => { const a = p.querySelector(':scope > a.btn.border-0.code-action[href="#"]');
+        return !!a && !!t && a.title === t && !!a.querySelector(':scope > i.bi.bi-clipboard'); }).length }; })()`, `${where}: reading the copy controls`) ?? {};
+    if (copies.pres !== n || copies.controls !== n) problems.push(`sum.html: ${copies.controls} of ${copies.pres} signatures have the template's copy control; want all ${n}`);
+    await cdp('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'], origin: new URL(base).origin });
+    const copyFrom = async lang => {
+      const control = `document.querySelector('details.trill-overload[open] .tabGroup > section[data-tab=${lang}]:not([hidden]) pre > a.code-action')`;
+      const signatureText = await mustEvaluate(`${control}?.parentElement.querySelector('code').innerText`, `${where}: reading the first ${lang} signature`);
+      // The template shows the control only while the pointer is over the code block.
+      const overCode = await mustEvaluate(`(() => { const p = ${control}.parentElement; p.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const r = p.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`, `${where}: finding the first ${lang} signature`) ?? { x: 0, y: 0 };
+      await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: overCode.x, y: overCode.y });
+      await sleep(200);
+      await click(control);
+      await settle(`!!${control}?.querySelector('i.bi-check-lg')`, null, 30);
+      const copied = await mustEvaluate(`(async () => ({ tick: !!${control}?.querySelector('i.bi-check-lg'), text: await navigator.clipboard.readText() }))()`,
+        `${where}: reading the clipboard`) ?? {};
+      if (!copied.tick || !signatureText || copied.text !== signatureText)
+        problems.push(`sum.html: a click on the first ${lang} copy control ${copied.tick ? 'showed the tick' : 'showed no tick'} and left ${JSON.stringify((copied.text ?? '').slice(0, 60))} on the clipboard, not that signature`);
+    };
+    await copyFrom('csharp');
+    await pickTab('fsharp');
+    await copyFrom('fsharp');
+    for (const e of pageErrors()) problems.push(`sum.html, copy controls: console error: ${e}`);
+    await setSaved(null);
+    // At a phone's width (375 px), with every overload open, each description on detect.html keeps at least 80 % of
+    // its list's width, and nothing makes the page scroll sideways.
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 375, height: 800, deviceScaleFactor: 1, mobile: true });
+    await open('operators/detect.html', 'detect.html at 375 px');
+    const narrow = await mustEvaluate(`(() => { document.querySelectorAll('details.trill-overload').forEach(d => d.open = true);
+      const dls = [...document.querySelectorAll('details.trill-overload dl.trill-overload-doc')];
+      const ratios = dls.flatMap(dl => [...dl.querySelectorAll(':scope > dd')].map(dd => dd.getBoundingClientRect().width / dl.getBoundingClientRect().width));
+      const wide = [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5)
+        .map(e => e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : ''));
+      return { viewport: document.documentElement.clientWidth, lists: dls.length, dds: ratios.length, narrowest: Math.min(...ratios),
+        scrollWidth: document.documentElement.scrollWidth, wide: [...new Set(wide)].slice(0, 5) }; })()`, `${where}: measuring detect.html at 375 px`) ?? {};
+    if (narrow.viewport > 375 || !narrow.dds || !(narrow.narrowest >= 0.8))
+      problems.push(`detect.html at 375 px: the narrowest of ${narrow.dds} descriptions in ${narrow.lists} lists is ${Math.round(100 * narrow.narrowest)} % of its list's width (want at least 80 %; viewport ${narrow.viewport} px)`);
+    if (!(narrow.scrollWidth <= narrow.viewport) || narrow.wide?.length)
+      problems.push(`detect.html at 375 px: the page is ${narrow.scrollWidth} px wide in a ${narrow.viewport} px viewport; past the right edge: ${narrow.wide?.join(', ')}`);
+    for (const e of pageErrors()) problems.push(`detect.html at 375 px: console error: ${e}`);
+    await cdp('Emulation.clearDeviceMetricsOverride', {});
+    // The first load of the highlighter fails. Only opening an overload may
+    // start a load here: the overload opened is the last on the page, whose
+    // signature stays below the viewport, with the page at its top, so no
+    // signature is ever seen. The check waits for the failed request and its
+    // error, then closes the overload and opens it again, which must retry.
+    failOnce = hlPath;
+    from = served.length;
+    await open('operators/sum.html', 'sum.html, highlighter failing once');
+    const lastBlock = "[...document.querySelectorAll('details.trill-overload')].at(-1)";
+    const openLast = `(() => { scrollTo({ left: 0, top: 0, behavior: 'instant' }); const d = ${lastBlock}; d.open = true;
+      const shown = [...d.querySelectorAll('pre')].map(p => p.getBoundingClientRect()).filter(r => r.height > 0);
+      return { y: scrollY, shown: shown.length, top: Math.min(...shown.map(r => r.top)), height: innerHeight }; })()`;
+    const firstOpen = await mustEvaluate(openLast, `${where}: opening sum.html's last overload`) ?? {};
+    if (!(firstOpen.y === 0 && firstOpen.shown === 1 && firstOpen.top > firstOpen.height))
+      problems.push(`sum.html: the last overload's signature is not below the viewport (${firstOpen.shown} shown, top ${firstOpen.top}, viewport ${firstOpen.height}), so the retry check could pass by scrolling`);
+    const failErrors = [];
+    for (let i = 0; i < 100 && !(fetched(from) && failErrors.some(e => e.includes(highlighter))); i++) {
+      await sleep(100);
+      failErrors.push(...pageErrors());
+    }
+    const failed = await mustEvaluate(signatures, `${where}: reading sum.html after a failed load`) ?? {};
+    if (fetched(from) !== 1 || failOnce) problems.push(`sum.html: opening the last overload asked the server for the highlighter ${fetched(from)} times, not once (and failed)`);
+    if (failed.code !== n || failed.held || failed.coloured) problems.push(`sum.html, the highlighter failing: ${failed.code} signatures in code elements, ${failed.held} held back, ${failed.coloured} coloured; want ${n}, 0, 0`);
+    if (!failErrors.some(e => e.includes(highlighter))) problems.push(`sum.html: the failed load of ${highlighter} raised no error naming it`);
+    for (const e of failErrors.filter(e => !e.includes(highlighter))) problems.push(`sum.html, highlighter failing: console error: ${e}`);
+    await mustEvaluate(`(() => { ${lastBlock}.open = false; })()`, `${where}: closing the last overload`);
+    await sleep(300);
+    const reopened = await mustEvaluate(openLast, `${where}: opening the last overload again`) ?? {};
+    if (!(reopened.y === 0 && reopened.top > reopened.height)) problems.push(`sum.html: on reopening, the last overload's signature is not below the viewport`);
+    await settle(`(${signatures}).coloured === ${n}`);
+    const retried = await mustEvaluate(signatures, `${where}: reading sum.html after the retry`) ?? {};
+    if (retried.coloured !== n) problems.push(`sum.html: after the failed load, opening an overload again coloured ${retried.coloured} of ${n} signatures`);
+    if (fetched(from) !== 2 || failOnce) problems.push(`sum.html: the server was asked for the highlighter ${fetched(from)} times (want 2: the failure, then the retry)`);
+    failOnce = null;
+    for (const e of pageErrors()) problems.push(`sum.html, after the retry: console error: ${e}`);
+    // DocFX's PDF build.
+    const agent = await mustEvaluate('navigator.userAgent', `${where}: reading the user agent`);
+    await cdp('Emulation.setUserAgentOverride', { userAgent: `${agent} docfx/pdf` });
+    from = served.length;
+    await open('operators/sum.html', 'sum.html, as DocFX\'s PDF build');
+    await settle(`(${signatures}).coloured === ${n}`);
+    const pdf = await mustEvaluate(signatures, `${where}: reading sum.html as the PDF build`) ?? {};
+    if (pdf.held || pdf.coloured !== n || fetched(from) !== 1) problems.push(`sum.html as DocFX's PDF build: ${pdf.held} held back, ${pdf.coloured} of ${n} coloured, highlighter fetched ${fetched(from)} times; want 0, all, once`);
+    await cdp('Emulation.setUserAgentOverride', { userAgent: agent });
+    scenarioEnd(where, problems, `every operator page has its generated section; parsed, each page shows the generated overload ids in order, none inside another, each with one tab group whose C# and F# tabs control their own panels, each panel holding the generated signature; sum.html loads the highlighter only when an overload opens, then colours each of its ${n} signatures; printing first puts them back plain; on a fresh sum.html all ${n} signatures have the template's copy control, and the first C# and the first F# control each copy their signature; where.html colours its signatures when scrolled to; after a failed load from opening an overload out of sight, reopening it loads the highlighter again and colours every signature; links open their overload; F# and C# carry between pages, chosen by click or keyboard (arrows wrap, Home and End select the first and last tabs, Home on the first and End on the last leave the scroll position alone, Alt, Ctrl, Meta and Shift with an arrow, Home or End are not prevented and change nothing, and Tab and Shift+Tab leave the tab list); with storage refusing the tab key, tabs still switch; at 375 px, detect.html's descriptions keep at least 80 % of their list's width and nothing overflows sideways`);
+  }
+
+  // With the API reference in the index, a search for an operator's name
+  // (the first word of its page's title) must list its operator pages on the
+  // first page of results, above any API page. "Where" is the exception: it
+  // is on the search's list of English stop words, which the index leaves
+  // out, so a search for it finds nothing at all. For Where the check
+  // requires the name to belong to operators/where.html alone, DocFX's own
+  // no-results message, and no result entry, shown or hidden; should Where
+  // find anything, this fails, and Where must join the others.
+  {
+    const where = 'search ranking';
+    const problems = [];
+    const stopWords = { Where: [`${base}/operators/where.html`] };
+    const names = new Map();
+    for (const f of (await readdir(join(root, 'operators'))).filter(f => f.endsWith('.html') && f !== 'toc.html')) {
+      const title = (await readFile(join(root, 'operators', f), 'utf8')).match(/<h1[^>]*>([^<]+)<\/h1>/)?.[1]?.trim();
+      if (!title) { problems.push(`operators/${f}: no title found`); continue; }
+      const name = title.split(' ')[0];
+      names.set(name, [...(names.get(name) ?? []), `${base}/operators/${f}`]);
+    }
+    for (const [name, pages] of Object.entries(stopWords))
+      if (JSON.stringify(names.get(name)) !== JSON.stringify(pages)) problems.push(`"${name}" names ${JSON.stringify(names.get(name) ?? [])}, not ${JSON.stringify(pages)}`);
+    const { problems: opening } = await openFresh('equality.html', where);
+    problems.push(...opening);
+    await click(box);
+    if (!await settle('window.docfx?.searchReady === true')) problems.push(`${where}: search was not ready within 10 seconds`);
+    const heading = "(document.querySelector('#search-results .search-list')?.textContent ?? '')";
+    for (const [name, pages] of names) {
+      await mustEvaluate(`(() => { const b = ${box}; b.value = ${JSON.stringify(name)}; b.dispatchEvent(new Event('input')); return true; })()`,
+        `${where}: searching for "${name}"`);
+      // DocFX heads the results with the query in quotes. Until that heading
+      // arrives, the results on the page are the previous query's.
+      if (!await settle(`${heading}.includes(${JSON.stringify(`"${name}"`)})`)) {
+        problems.push(`"${name}": the results for it did not arrive within 10 seconds (the heading reads "${await evaluate(heading)}")`);
+        continue;
+      }
+      const results = (await mustEvaluate(boxState, `${where}: reading the results for "${name}"`))?.results ?? [];
+      const said = await mustEvaluate(heading, `${where}: reading the heading for "${name}"`) ?? '';
+      if (name in stopWords) {
+        const none = await mustEvaluate(`(() => { const m = document.querySelector('meta[name="loc:searchNoResults"]')?.content;
+          return { want: m?.replace('{query}', ${JSON.stringify(name)}) ?? null, entries: document.querySelectorAll('#search-results .sr-item').length }; })()`,
+          `${where}: reading the no-results message`) ?? {};
+        if (!none.want || said.trim() !== none.want || none.entries !== 0)
+          problems.push(`"${name}": expected DocFX's message "${none.want}" and no result entries (a stop word), got "${said}" and ${none.entries} entries`);
+        continue;
+      }
+      const firstApi = results.findIndex(u => u.startsWith(`${base}/api/`));
+      for (const p of pages) {
+        const at = results.indexOf(p);
+        if (at < 0) problems.push(`"${name}": the first page of results does not list ${p} ("${said}": ${results.join(' ')})`);
+        else if (firstApi >= 0 && firstApi < at) problems.push(`"${name}": ${results[firstApi]} is listed above ${p}`);
+      }
+    }
+    if (names.size < 40) problems.push(`only ${names.size} operator names found`);
+    scenarioEnd(where, problems, `each of ${names.size - Object.keys(stopWords).length} operator names lists its operator pages above any API page; "Where" finds nothing, as before`);
   }
 
   // A drag that moves output past the inputs' 0..16 range must widen the axis,

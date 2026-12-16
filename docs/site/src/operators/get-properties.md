@@ -12,4 +12,6 @@ In columnar mode, the diagram's `Select` falls back to row mode, because its lam
 
 **Definition:** none in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/get-properties.md)]
+
 **See also:** [SetProperties](set-properties.md), [SetProperty](set-property.md), [AlterEventDuration](alter-event-duration.md)

@@ -18,3 +18,23 @@
 .navbar #navbar form[data-search-state="failed"] > input {
   padding-right: 14rem;
 }
+
+/* The site's mark is the fork's own artwork (assets/brand); the dark theme swaps in the dark-background file. */
+#logo { height: 32px; width: auto; }
+[data-bs-theme=dark] #logo { content: url("brand/lockup-full-colour-dark.svg"); }
+
+/* The Overloads section of an operator page (generated/overloads): one collapsible block per overload. */
+details.trill-overload { border: 1px solid var(--bs-border-color); border-radius: .375rem; margin: .5rem 0; padding: 0 .75rem; }
+details.trill-overload > summary { padding: .5rem 0; cursor: pointer; }
+details.trill-overload > summary code { white-space: normal; }
+details.trill-overload[open] > summary { border-bottom: 1px solid var(--bs-border-color); margin-bottom: .5rem; }
+details.trill-overload pre, details.trill-overload pre > code { white-space: pre-wrap; word-break: break-word; }
+.trill-overload-text { margin-bottom: .75rem; }
+dl.trill-overload-doc { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; }
+dl.trill-overload-doc dt { font-weight: 600; }
+dl.trill-overload-doc dd { margin: 0; }
+/* On a narrow screen, each description goes under its term, at the full width. */
+@media (max-width: 576px) {
+  dl.trill-overload-doc { grid-template-columns: 1fr; gap: 0; }
+  dl.trill-overload-doc dd { margin-bottom: .5rem; }
+}

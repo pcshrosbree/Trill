@@ -18,4 +18,6 @@ Drag `b:4` from 7 to 8 and its match disappears: 8 − 4 = 4 is not less than 4.
 
 **Definition:** [Detect, FollowedByImmediate](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Detect.md#followedbyimmediate) in verification snapshot 2. It is built from AlterEventDuration, Multicast, ClipEventDuration, Where, ShiftEventLifetime and Join.
 
+[!include[Overloads](../../generated/overloads/followed-by-immediate.md)]
+
 **See also:** [FollowedByImmediate (two streams)](followed-by-immediate-two-streams.md), [ConsecutivePairs](consecutive-pairs.md), [Detect](detect.md)

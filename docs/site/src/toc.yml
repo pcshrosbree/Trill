@@ -13,3 +13,5 @@
     href: equality.md
   - name: "The scheduler: call Stop() before the program exits"
     href: scheduler.md
+- name: "API reference"
+  href: ../obj/api/

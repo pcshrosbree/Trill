@@ -18,4 +18,6 @@ An overload takes `(start, payload)`, as [Select (with start time)](select-start
 
 **Definition:** none in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/select-many.md)]
+
 **See also:** [Select](select.md), [Where](where.md), [SelectByKey](select-by-key.md), [SelectManyByKey](select-many-by-key.md)

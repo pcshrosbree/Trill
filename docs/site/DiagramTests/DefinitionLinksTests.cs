@@ -310,9 +310,9 @@ public sealed class DefinitionLinksTests
 
     /// <summary>
     /// A deferred page has no line containing the marker. Every other page has exactly one, which is its row's line,
-    /// unindented, followed by a blank line and the See also line. This guards against accident, such as a line lost or
-    /// left stale in an edit; it does not parse Markdown, so a page written to hide its line inside a comment or a code
-    /// block would pass.
+    /// unindented, followed by a blank line, the line that includes the page's own generated Overloads section, a
+    /// blank line and the See also line. This guards against accident, such as a line lost or left stale in an edit;
+    /// it does not parse Markdown, so a page written to hide its line inside a comment or a code block would pass.
     /// </summary>
     [TestMethod]
     public void EveryPageCarriesItsDefinitionLine()
@@ -339,10 +339,12 @@ public sealed class DefinitionLinksTests
             }
 
             var i = marked[0];
+            var overloads = $"[!include[Overloads](../../generated/overloads/{page}.md)]";
             if (lines[i] != expected)
                 failures.Add($"{page}: line {i + 1} is\n  {lines[i]}\nexpected\n  {expected}");
-            else if (i + 2 >= lines.Length || lines[i + 1] != "" || !lines[i + 2].StartsWith("**See also:**"))
-                failures.Add($"{page}: the Definition line is not directly above the See also line");
+            else if (i + 4 >= lines.Length || lines[i + 1] != "" || lines[i + 2] != overloads || lines[i + 3] != ""
+                || !lines[i + 4].StartsWith("**See also:**"))
+                failures.Add($"{page}: the Definition line is not followed by a blank line, {overloads}, a blank line and the See also line");
         }
 
         Assert.AreEqual(0, failures.Count, string.Join("\n", failures));

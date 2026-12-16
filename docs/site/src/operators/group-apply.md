@@ -12,4 +12,6 @@ In the diagram, `TumblingWindowLifetime(5)` puts the events at 1, 2 and 4 in `[5
 
 **Definition:** [GroupApply](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/GroupApply.md) in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/group-apply.md)]
+
 **See also:** [Count (tumbling window)](count.md), [Sum (hopping window)](sum.md), [TumblingWindowLifetime](tumbling-window.md), [SelectByKey](select-by-key.md), [Map](map.md), [Reduce](reduce.md), [Pivot](pivot.md)

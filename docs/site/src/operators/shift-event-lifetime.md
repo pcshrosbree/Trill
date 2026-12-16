@@ -12,4 +12,6 @@ A second overload, `ShiftEventLifetime(start => ...)`, takes a function of each 
 
 **Definition:** none in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/shift-event-lifetime.md)]
+
 **See also:** [AlterEventLifetime](alter-event-lifetime.md), [AlterEventDuration](alter-event-duration.md)

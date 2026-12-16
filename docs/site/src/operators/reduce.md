@@ -12,4 +12,6 @@ In the diagram, the mapper passes the input through, the key is `Key`, and the r
 
 **Definition:** [Reduce](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Reduce.md) in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/reduce.md)]
+
 **See also:** [Map](map.md), [GroupApply](group-apply.md), [Count (tumbling window)](count.md)

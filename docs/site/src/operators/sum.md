@@ -12,4 +12,6 @@ Each result is emitted as a **start edge and an end edge**: the aggregate cannot
 
 **Definition:** [Sum](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Sum.md) in verification snapshot 2, with its Haskell model [Sum.hs](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/formal/src/Trill/Formal/Sum.hs), whose comments cite rules R1–R9, R11, R15 and R16, ambiguities A1–A4, A7 and A8, and convention C3; and [SumNumeric.hs](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/formal/src/Trill/Formal/SumNumeric.hs), whose comments cite rules R1 and R3, ambiguities A3–A5, and convention C3.
 
+[!include[Overloads](../../generated/overloads/sum.md)]
+
 **See also:** [HoppingWindowLifetime](hopping-window.md), [Count (tumbling window)](count.md), [GroupApply](group-apply.md)

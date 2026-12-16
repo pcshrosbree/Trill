@@ -13,4 +13,6 @@ In the diagram, the mapper is a `Where`, so the result is the same as [Where](wh
 
 **Definition:** [Reduce](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Reduce.md), forms MP1 and MP2, in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/map.md)]
+
 **See also:** [Reduce](reduce.md), [GroupApply](group-apply.md)

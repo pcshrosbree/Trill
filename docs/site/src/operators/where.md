@@ -20,4 +20,6 @@ In each example below, the `Where` comes directly after an ingress built with `T
 
 **Definition:** [Where](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Where.md) in verification snapshot 2, with its Haskell model [Where.hs](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/formal/src/Trill/Formal/Where.hs), whose comments cite rules R1–R7, R9 and R10, and ambiguities A1–A4.
 
+[!include[Overloads](../../generated/overloads/where.md)]
+
 **See also:** [Select](select.md), [Distinct](distinct.md), [SelectMany](select-many.md), [WhereNotExists](where-not-exists.md)

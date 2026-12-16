@@ -10,4 +10,6 @@ In the diagram, `TumblingWindowLifetime(4)` puts the events at 1, 2 and 4 in `[4
 
 **Definition:** [Count](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Count.md) in verification snapshot 2, with its Haskell model [Count.hs](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/formal/src/Trill/Formal/Count.hs), whose comments cite rules R1–R7, R11 and R13, and ambiguities A1, A2 and A5.
 
+[!include[Overloads](../../generated/overloads/count.md)]
+
 **See also:** [TumblingWindowLifetime](tumbling-window.md), [Sum (hopping window)](sum.md), [GroupApply](group-apply.md)

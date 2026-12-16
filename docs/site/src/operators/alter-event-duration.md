@@ -12,4 +12,6 @@ In the diagram each one-tick input becomes a three-tick interval: `a:1` at 1 bec
 
 **Definition:** [AlterEventDuration](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/AlterEventDuration.md) in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/alter-event-duration.md)]
+
 **See also:** [ClipEventDuration](clip-event-duration.md), [TumblingWindowLifetime](tumbling-window.md), [Detect](detect.md)

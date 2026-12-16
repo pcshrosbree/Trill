@@ -16,4 +16,6 @@ With offset 1 and the same period, the boundaries are 1, 4 and 7, so `b:2 [3,9)`
 
 **Definition:** [Chop](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Chop.md) in verification snapshot 2, not pinned by the snapshot's latest agreed pin ([README](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/README.md)).
 
+[!include[Overloads](../../generated/overloads/chop.md)]
+
 **See also:** [Stitch](stitch.md), [RepetitiveHoppingWindowLifetime](repetitive-hopping-window.md)

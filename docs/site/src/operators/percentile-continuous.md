@@ -19,4 +19,6 @@ At 0, both percentiles give the smallest value, as `Min` does.
 
 **Definition:** [PercentileContinuous](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/PercentileContinuous.md) in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/percentile-continuous.md)]
+
 **See also:** [Aggregate (several aggregates)](aggregate.md), [Average (tumbling window)](average.md), [Min (hopping window)](min.md), [TumblingWindowLifetime](tumbling-window.md)

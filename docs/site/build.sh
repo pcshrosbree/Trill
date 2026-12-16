@@ -2,10 +2,16 @@
 # Build the documentation site into docs/site/_site/ with DocFX.
 #
 #   1. Publish the browser host (Trill under .NET WASM) to obj/marbles-publish.
-#   2. Build the site with DocFX (pinned in dotnet-tools.json).
-#   3. Copy the published _framework/ next to the widget script in the site.
-#   4. Remove the template's source maps, which no page loads.
-#   5. Make the 404 page's links work at any address under the site's base, /Trill/.
+#      This also builds Trill in Release, with its XML documentation file, into bin/Release/net10.0.
+#   2. Write DocFX's metadata for that build into obj/api (the metadata section of docfx.json),
+#      with DocFX pinned in dotnet-tools.json. The API reference is built from it.
+#   3. Generate each operator page's Overloads section from the same build, into generated/overloads,
+#      with Overloads/. It fails if any F# signature disagrees with its C# declaration.
+#   4. Build the site with DocFX.
+#   5. Copy the published _framework/ next to the widget script in the site.
+#   6. Remove the template's source maps, which no page loads.
+#   7. Make the 404 page's links work at any address under the site's base, /Trill/.
+#   8. Check that the template still loads its highlighter from the file main.js names.
 #
 # Run docs/site/DiagramTests first: it checks that src/marbles/catalog.json,
 # which the pages draw before Trill loads, matches the engine.
@@ -16,7 +22,13 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # A reused publish folder keeps older fingerprinted copies of each assembly; start clean so _site holds one.
 rm -rf "$here/obj/marbles-publish"
 dotnet publish "$here/Marbles/Marbles.csproj" -c Release -o "$here/obj/marbles-publish" --disable-build-servers -nodeReuse:false
-(cd "$here" && dotnet tool restore && dotnet docfx docfx.json --warningsAsErrors)
+# Start the API metadata and the Overloads sections clean too, so that nothing removed leaves a page behind.
+rm -rf "$here/obj/api" "$here/generated"
+(cd "$here" && dotnet tool restore && dotnet docfx metadata docfx.json --warningsAsErrors)
+dotnet build "$here/Overloads/Overloads.fsproj" -c Release --disable-build-servers -nodeReuse:false
+dotnet "$here/Overloads/bin/Release/net10.0/Overloads.dll" "$here" "$here/obj/api" \
+  "$here/../../bin/Release/net10.0/Microsoft.StreamProcessing.dll" "$here/generated/overloads"
+(cd "$here" && dotnet docfx build docfx.json --warningsAsErrors)
 rm -rf "$here/_site/marbles/_framework"
 cp -r "$here/obj/marbles-publish/wwwroot/_framework" "$here/_site/marbles/_framework"
 find "$here/_site/public" -name '*.map' -delete
@@ -37,4 +49,12 @@ for want in "<base href=\"$site_base\">" "<meta name=\"docfx:navrel\" content=\"
     exit 1
   fi
 done
+
+# main.js loads the template's highlighter itself, by file name, when a reader first opens an overload. A new DocFX
+# version can rename that file: fail here rather than leave the signatures uncoloured.
+highlighter="$(grep -o -E "const highlighter = '\./[A-Za-z0-9_.-]+\.js'" "$here/template/public/main.js" | grep -o -E "[A-Za-z0-9_.-]+\.js")"
+if ! grep -q -F "import(\"./$highlighter\")" "$here/_site/public/docfx.min.js" || [ ! -f "$here/_site/public/$highlighter" ]; then
+  echo "build.sh: the template no longer loads its highlighter from $highlighter; update the name in template/public/main.js" >&2
+  exit 1
+fi
 echo "Built $here/_site"

@@ -10,4 +10,6 @@ In the diagram, two `a` events overlap from 3 to 6, but the output has only one 
 
 **Definition:** none in verification snapshot 2. It is built from GroupApply and Count.
 
+[!include[Overloads](../../generated/overloads/distinct.md)]
+
 **See also:** [Where](where.md), [GroupApply](group-apply.md), [Count (tumbling window)](count.md)

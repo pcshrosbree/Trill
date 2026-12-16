@@ -14,4 +14,6 @@ A common use is after a windowed aggregate, to report each window's result once,
 
 **Definition:** [PointAtEnd](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/PointAtEnd.md) in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/point-at-end.md)]
+
 **See also:** [AlterEventDuration](alter-event-duration.md), [TumblingWindowLifetime](tumbling-window.md), [Count (tumbling window)](count.md)

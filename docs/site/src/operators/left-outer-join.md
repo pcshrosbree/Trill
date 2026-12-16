@@ -14,4 +14,6 @@ The first unmatched slice of `a:1` and of `b:2` is emitted as a **start edge and
 
 **Definition:** none in verification snapshot 2. It is built from Join, WhereNotExists and Union.
 
+[!include[Overloads](../../generated/overloads/left-outer-join.md)]
+
 **See also:** [Join](join.md), [WhereNotExists](where-not-exists.md)

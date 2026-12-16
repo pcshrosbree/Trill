@@ -17,4 +17,6 @@ Two more options:
 
 **Definition:** [Cache](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Cache.md) in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/cache.md)]
+
 **See also:** [Multicast](multicast.md), [Publish](publish.md), [GetProperties](get-properties.md)

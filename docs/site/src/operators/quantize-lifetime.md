@@ -12,4 +12,6 @@ In the diagram (size 4, period 4), `a:1 [1,5)` becomes `[0,8)`, `b:2 [3,9)` beco
 
 **Definition:** none in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/quantize-lifetime.md)]
+
 **See also:** [ProgressiveQuantizeLifetime](progressive-quantize-lifetime.md), [HoppingWindowLifetime](hopping-window.md), [TumblingWindowLifetime](tumbling-window.md)

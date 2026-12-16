@@ -12,4 +12,6 @@ The results are emitted as a **start edge and an end edge**. See [reading the di
 
 **Definition:** none in verification snapshot 2.
 
+[!include[Overloads](../../generated/overloads/sessionize.md)]
+
 **See also:** [SessionTimeoutWindow](session-timeout-window.md), [ClipEventDuration](clip-event-duration.md), [GroupApply](group-apply.md)

@@ -2,3 +2,5 @@
 _site/
 obj/
 bin/
+# The operator pages' Overloads sections, which build.sh generates in every build.
+generated/
