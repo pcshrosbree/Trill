@@ -24,10 +24,14 @@ namespace Microsoft.StreamProcessing
         /// <typeparam name="TAccumulator">Accumulator type</typeparam>
         /// <param name="source">Source stream</param>
         /// <param name="afa">AFA specification</param>
-        /// <param name="maxDuration">Maximum duration (window) for the pattern</param>
+        /// <param name="maxDuration">Maximum duration (window) for the pattern. If it is 0, Trill must know that every
+        /// event in <paramref name="source"/> has the same, known duration.</param>
         /// <param name="allowOverlappingInstances">States whether to allow more than one state machine instance to be in effect at a time</param>
         /// <param name="isDeterministic">States whether to consider the AFA as deterministic</param>
         /// <returns>A stream of the matched results</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+        /// <exception cref="InvalidOperationException"><paramref name="maxDuration"/> is 0, and Trill does not know that every event
+        /// in <paramref name="source"/> has the same, known duration.</exception>
         public static IStreamable<TKey, TRegister> Detect<TKey, TPayload, TRegister, TAccumulator>(
             this IStreamable<TKey, TPayload> source,
             Afa<TPayload, TRegister, TAccumulator> afa, long maxDuration = 0, bool allowOverlappingInstances = true, bool isDeterministic = false)
@@ -55,10 +59,14 @@ namespace Microsoft.StreamProcessing
         /// <typeparam name="TPayload">Payload type</typeparam>
         /// <param name="source">Source stream</param>
         /// <param name="pattern">Regular expression pattern specification</param>
-        /// <param name="maxDuration">Maximum duration (window) for the pattern</param>
+        /// <param name="maxDuration">Maximum duration (window) for the pattern. If it is 0, Trill must know that every
+        /// event in <paramref name="source"/> has the same, known duration.</param>
         /// <param name="allowOverlappingInstances">States whether to allow more than one state machine instance to be in effect at a time</param>
         /// <param name="isDeterministic">States whether to consider the AFA as deterministic</param>
         /// <returns>A stream of the matched results</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+        /// <exception cref="InvalidOperationException"><paramref name="maxDuration"/> is 0, and Trill does not know that every event
+        /// in <paramref name="source"/> has the same, known duration.</exception>
         public static IStreamable<TKey, Empty> Detect<TKey, TPayload>(
             this IStreamable<TKey, TPayload> source,
             Func<IAbstractPatternRoot<TKey, TPayload, Empty, bool>, IPattern<TKey, TPayload, Empty, bool>> pattern,
@@ -90,10 +98,14 @@ namespace Microsoft.StreamProcessing
         /// <param name="source">Source stream</param>
         /// <param name="defaultRegister">Default register value for the automata</param>
         /// <param name="pattern">Regular expression pattern specification</param>
-        /// <param name="maxDuration">Maximum duration (window) for the pattern</param>
+        /// <param name="maxDuration">Maximum duration (window) for the pattern. If it is 0, Trill must know that every
+        /// event in <paramref name="source"/> has the same, known duration.</param>
         /// <param name="allowOverlappingInstances">States whether to allow more than one state machine instance to be in effect at a time</param>
         /// <param name="isDeterministic">States whether to consider the AFA as deterministic</param>
         /// <returns>A stream of the matched results</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+        /// <exception cref="InvalidOperationException"><paramref name="maxDuration"/> is 0, and Trill does not know that every event
+        /// in <paramref name="source"/> has the same, known duration.</exception>
         public static IStreamable<TKey, TRegister> Detect<TKey, TPayload, TRegister>(
             this IStreamable<TKey, TPayload> source,
             TRegister defaultRegister,
@@ -128,10 +140,14 @@ namespace Microsoft.StreamProcessing
         /// <param name="defaultRegister">Default register value for the automata</param>
         /// <param name="defaultAccumulator">Default accumulator value for the automata</param>
         /// <param name="pattern">Regular expression pattern specification</param>
-        /// <param name="maxDuration">Maximum duration (window) for the pattern</param>
+        /// <param name="maxDuration">Maximum duration (window) for the pattern. If it is 0, Trill must know that every
+        /// event in <paramref name="source"/> has the same, known duration.</param>
         /// <param name="allowOverlappingInstances">States whether to allow more than one state machine instance to be in effect at a time</param>
         /// <param name="isDeterministic">States whether to consider the AFA as deterministic</param>
         /// <returns>A stream of the matched results</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="maxDuration"/> is 0, and Trill does not know that every event
+        /// in <paramref name="source"/> has the same, known duration.</exception>
         public static IStreamable<TKey, TRegister> Detect<TKey, TPayload, TRegister, TAccumulator>(
             this IStreamable<TKey, TPayload> source,
             TRegister defaultRegister,
@@ -226,9 +242,13 @@ namespace Microsoft.StreamProcessing
         /// <typeparam name="TAccumulator">Accumulator type</typeparam>
         /// <param name="source">Input pattern</param>
         /// <param name="accumulatorInitialization">Initializer function for the accumulator</param>
-        /// <param name="accumulatorBoolField"></param>
+        /// <param name="accumulatorBoolField">Its body must be one field or property of its parameter, such as
+        /// <c>a =&gt; a.Done</c>. A read-only field or a property with no setter is refused.</param>
         /// <param name="fence">Condition that must be true for the transition to occur</param>
         /// <returns>The newly constructed pattern</returns>
+        /// <exception cref="InvalidOperationException">The body of <paramref name="accumulatorBoolField"/> is not one field
+        /// or property of its parameter, or is a property with no setter.</exception>
+        /// <exception cref="ArgumentException"><paramref name="accumulatorBoolField"/> is a read-only field.</exception>
         public static IPattern<TKey, TPayload, TRegister, TAccumulator> AnyElement<TKey, TPayload, TRegister, TAccumulator>(
             this IAbstractPatternRoot<TKey, TPayload, TRegister, TAccumulator> source,
             Expression<Func<TAccumulator>> accumulatorInitialization,
@@ -266,9 +286,13 @@ namespace Microsoft.StreamProcessing
         /// <typeparam name="TAccumulator">Accumulator type</typeparam>
         /// <param name="source">Input pattern</param>
         /// <param name="accumulatorInitialization">Initializer function for the accumulator</param>
-        /// <param name="accumulatorBoolField"></param>
+        /// <param name="accumulatorBoolField">Its body must be one field or property of its parameter, such as
+        /// <c>a =&gt; a.Done</c>. A read-only field or a property with no setter is refused.</param>
         /// <param name="fence">Condition that must be true for the transition to occur</param>
         /// <returns>The newly constructed pattern</returns>
+        /// <exception cref="InvalidOperationException">The body of <paramref name="accumulatorBoolField"/> is not one field
+        /// or property of its parameter, or is a property with no setter.</exception>
+        /// <exception cref="ArgumentException"><paramref name="accumulatorBoolField"/> is a read-only field.</exception>
         public static IPattern<TKey, TPayload, TRegister, TAccumulator> AllElement<TKey, TPayload, TRegister, TAccumulator>(
             this IAbstractPatternRoot<TKey, TPayload, TRegister, TAccumulator> source,
             Expression<Func<TAccumulator>> accumulatorInitialization,
