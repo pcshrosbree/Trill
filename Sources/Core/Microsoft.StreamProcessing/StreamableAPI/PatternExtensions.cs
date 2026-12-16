@@ -22,8 +22,13 @@ namespace Microsoft.StreamProcessing
         /// <param name="firstMatch">First element in pattern</param>
         /// <param name="secondMatch">Second element in pattern</param>
         /// <param name="resultSelector">Compose result tuple using matching input events</param>
-        /// <param name="withinDuration">Pattern occurs within (strictly less than) given time duration</param>
+        /// <param name="withinDuration">Pattern occurs within (strictly less than) given time duration. If it is 0 or more,
+        /// it must be at least 2 and no more than <see cref="StreamEvent.MaxSyncTime"/>.</param>
         /// <returns>Pattern result stream</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="stream"/>, <paramref name="firstMatch"/> or
+        /// <paramref name="secondMatch"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="withinDuration"/> is 0 or 1, or is greater than
+        /// <see cref="StreamEvent.MaxSyncTime"/>.</exception>
         public static IStreamable<TKey, TResult> FollowedByImmediate<TKey, TPayload, TResult>(
             this IStreamable<TKey, TPayload> stream,
             Expression<Func<TPayload, bool>> firstMatch,
@@ -59,6 +64,7 @@ namespace Microsoft.StreamProcessing
         /// <param name="stream">Input stream</param>
         /// <param name="resultSelector">Compose result tuple using matching input events</param>
         /// <returns>Pattern result stream</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="stream"/> is null.</exception>
         public static IStreamable<TKey, TResult> ConsecutivePairs<TKey, TPayload, TResult>(
             this IStreamable<TKey, TPayload> stream,
             Expression<Func<TPayload, TPayload, TResult>> resultSelector)
@@ -84,8 +90,13 @@ namespace Microsoft.StreamProcessing
         /// <param name="firstMatch">First element in pattern</param>
         /// <param name="secondMatch">Second element in pattern</param>
         /// <param name="resultSelector">Compose result tuple using matching input events</param>
-        /// <param name="withinDuration">Pattern occurs within (strictly less than) given time duration</param>
+        /// <param name="withinDuration">Pattern occurs within (strictly less than) given time duration. If it is 0 or more,
+        /// it must be at least 2 and no more than <see cref="StreamEvent.MaxSyncTime"/>.</param>
         /// <returns>Pattern result stream</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="stream"/>, <paramref name="stream2"/>,
+        /// <paramref name="firstMatch"/> or <paramref name="secondMatch"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="withinDuration"/> is 0 or 1, or is greater than
+        /// <see cref="StreamEvent.MaxSyncTime"/>.</exception>
         public static IStreamable<TKey, TResult> FollowedByImmediate<TKey, TPayload, TPayload2, TResult>(
             this IStreamable<TKey, TPayload> stream,
             IStreamable<TKey, TPayload2> stream2,
