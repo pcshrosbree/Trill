@@ -21,6 +21,7 @@
     <Compile Include="PayloadTests.fs" />
     <Compile Include="EqualityTests.fs" />
     <Compile Include="KeyTests.fs" />
+    <Compile Include="LambdaTests.fs" />
     <Compile Include="SerializerTests.fs" />
     <Compile Include="CheckpointTests.fs" />
   </ItemGroup>
