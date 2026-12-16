@@ -20,6 +20,8 @@ namespace Microsoft.StreamProcessing
         /// </summary>
         /// <param name="source">Source streamable for the operation.</param>
         /// <param name="selector">Expression over Payload that returns the new Payload.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="selector"/> is
+        /// null.</exception>
         public static IStreamable<TKey, TResult> Select<TKey, TPayload, TResult>(
             this IStreamable<TKey, TPayload> source,
             Expression<Func<TPayload, TResult>> selector)
@@ -39,6 +41,8 @@ namespace Microsoft.StreamProcessing
         /// </summary>
         /// <param name="source">Source streamable for the operation.</param>
         /// <param name="selector">Expression over StartTime and Payload that returns the new Payload.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="selector"/> is
+        /// null.</exception>
         public static IStreamable<TKey, TResult> Select<TKey, TPayload, TResult>(
             this IStreamable<TKey, TPayload> source,
             Expression<Func<long, TPayload, TResult>> selector)
@@ -58,6 +62,8 @@ namespace Microsoft.StreamProcessing
         /// </summary>
         /// <param name="source">Source streamable for the operation.</param>
         /// <param name="selector">Expression over Key and Payload, that returns the new Payload.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="selector"/> is
+        /// null.</exception>
         public static IStreamable<TKey, TResult> SelectByKey<TKey, TPayload, TResult>(
             this IStreamable<TKey, TPayload> source,
             Expression<Func<TKey, TPayload, TResult>> selector)
@@ -77,6 +83,8 @@ namespace Microsoft.StreamProcessing
         /// </summary>
         /// <param name="source">Source streamable for the operation.</param>
         /// <param name="selector">Expression over StartTime, Key, and Payload, that returns the new Payload.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="selector"/> is
+        /// null.</exception>
         public static IStreamable<TKey, TResult> SelectByKey<TKey, TPayload, TResult>(
             this IStreamable<TKey, TPayload> source,
             Expression<Func<long, TKey, TPayload, TResult>> selector)
@@ -101,14 +109,39 @@ namespace Microsoft.StreamProcessing
         /// field that only <typeparamref name="TNew"/> has, with an <c>int</c> formula, that field gets the formula's
         /// value for the old payload, and the public fields that the two types share by name, each with the same type in
         /// both, are copied from the old payload.
+        /// <para>In this version, no numeric or string conversion is applied to a value bound to a member of
+        /// <typeparamref name="TNew"/> (#317). An <c>int</c> expression for a <c>long</c> member throws
+        /// <see cref="ArgumentException"/>, and so does an <c>int</c> field of <typeparamref name="TOld"/> copied to a
+        /// <c>long</c> field of the same name.</para>
+        /// <para>In this version, a key ending in <c>*</c> matches every member name that begins with the rest of the
+        /// key (#324). Such a key does not stop a member that <typeparamref name="TOld"/> and
+        /// <typeparamref name="TNew"/> share from being copied, even when the key matches it.</para>
         /// </remarks>
         /// <typeparam name="TKey">Type of (mapping) key in the stream</typeparam>
         /// <typeparam name="TOld">Type of the old payload</typeparam>
         /// <typeparam name="TNew">Type of the new payload</typeparam>
         /// <param name="source">Source streamable for the operation.</param>
         /// <param name="initializer">An expression with no arguments that returns a <typeparamref name="TNew"/>. It must be a constructor call alone, with no object initializer, such as <c>() =&gt; new Reading()</c></param>
-        /// <param name="newColumnFormulas">Expressions over the old payload, keyed by string</param>
+        /// <param name="newColumnFormulas">Expressions over the old payload, keyed by string. Each key must match
+        /// exactly one public member of <typeparamref name="TNew"/>, a field or a property with a setter, and the type
+        /// of its expression's body, ignoring a conversion to <see cref="object"/>, must be assignable to that member's
+        /// type.</param>
         /// <returns>A stream with the same grouping key type and the payload type <typeparamref name="TNew"/></returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="initializer"/> is
+        /// null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="initializer"/> is not a constructor call
+        /// alone.</exception>
+        /// <exception cref="ArgumentException">A key of <paramref name="newColumnFormulas"/> matches no public member
+        /// of <typeparamref name="TNew"/>, or matches one that is not a field or a property with a setter; or the type
+        /// of its expression's body, ignoring a conversion to <see cref="object"/>, cannot be assigned to the member's
+        /// type, since no numeric or string conversion is applied.</exception>
+        /// <exception cref="InvalidOperationException">A key of <paramref name="newColumnFormulas"/> matches more than
+        /// one public member of <typeparamref name="TNew"/>, as the name of an overloaded method does.</exception>
+        /// <exception cref="ArgumentException"><typeparamref name="TOld"/> and <typeparamref name="TNew"/> share the
+        /// name of a public instance field or property, not an indexer, and that name is not itself a key of
+        /// <paramref name="newColumnFormulas"/>, and in <typeparamref name="TNew"/> it is a property with no setter, or
+        /// its type in <typeparamref name="TOld"/> cannot be assigned to its type in <typeparamref name="TNew"/>, since
+        /// no numeric or string conversion is applied.</exception>
         public static IStreamable<TKey, TNew> Select<TKey, TOld, TNew>(
             this IStreamable<TKey, TOld> source,
             Expression<Func<TNew>> initializer,
@@ -142,6 +175,13 @@ namespace Microsoft.StreamProcessing
         /// <typeparamref name="TNew"/> has and <paramref name="fieldInitializer1"/> gives an <c>int</c>, that field
         /// gets its value for the old payload, and the other public fields that the two types share by name, each with
         /// the same type in both, are copied from the old payload.
+        /// <para>In this version, only the last member name of <paramref name="fieldSelector1"/> is used (#306). With
+        /// <c>n =&gt; n.Inner.Twice</c>, the field or property of <typeparamref name="TNew"/> named <c>Twice</c> is
+        /// set, not <c>Inner.Twice</c>, and if <typeparamref name="TNew"/> has no public member of that name,
+        /// <see cref="InvalidOperationException"/> is thrown.</para>
+        /// <para>In this version, no numeric or string conversion is applied to a value bound to a member of
+        /// <typeparamref name="TNew"/> (#317). An <c>int</c> field of <typeparamref name="TOld"/> copied to a
+        /// <c>long</c> field of the same name throws <see cref="ArgumentException"/>.</para>
         /// </remarks>
         /// <typeparam name="TKey">Type of (mapping) key in the stream</typeparam>
         /// <typeparam name="TOld">Type of the old payload</typeparam>
@@ -149,9 +189,31 @@ namespace Microsoft.StreamProcessing
         /// <typeparam name="TField1">Type of the field and of its expression's result</typeparam>
         /// <param name="source">Source streamable for the operation.</param>
         /// <param name="initializer">An expression with no arguments that returns a <typeparamref name="TNew"/>. It must be a constructor call alone, with no object initializer, such as <c>() =&gt; new Reading()</c></param>
-        /// <param name="fieldSelector1">An expression that must select a field or property of <typeparamref name="TNew"/> directly, such as <c>n =&gt; n.Twice</c></param>
-        /// <param name="fieldInitializer1">An expression over the old payload</param>
+        /// <param name="fieldSelector1">An expression whose body is a member access, such as <c>n =&gt; n.Twice</c>.
+        /// The name of its last member must match exactly one public member of <typeparamref name="TNew"/>, a field or
+        /// a property with a setter.</param>
+        /// <param name="fieldInitializer1">An expression over the old payload. The type of its body, ignoring a
+        /// conversion to <see cref="object"/>, must be assignable to the type of the member of
+        /// <typeparamref name="TNew"/> with the name of the last member in <paramref name="fieldSelector1"/>.</param>
         /// <returns>A stream with the same grouping key type and the payload type <typeparamref name="TNew"/></returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="initializer"/> is
+        /// null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="initializer"/> is not a constructor call
+        /// alone.</exception>
+        /// <exception cref="ArgumentException">The body of <paramref name="fieldSelector1"/> is not a member access, or
+        /// the member of <typeparamref name="TNew"/> with the name of the last member in
+        /// <paramref name="fieldSelector1"/> is not a field or a property with a setter.</exception>
+        /// <exception cref="InvalidOperationException"><typeparamref name="TNew"/> has no public member, or more than
+        /// one, with the name of the last member in <paramref name="fieldSelector1"/>.</exception>
+        /// <exception cref="ArgumentException">The type of the body of <paramref name="fieldInitializer1"/>, ignoring a
+        /// conversion to <see cref="object"/>, cannot be assigned to the type of the member of
+        /// <typeparamref name="TNew"/> with the name of the last member in <paramref name="fieldSelector1"/>, since no
+        /// numeric or string conversion is applied.</exception>
+        /// <exception cref="ArgumentException"><typeparamref name="TOld"/> and <typeparamref name="TNew"/> share the
+        /// name of a public instance field or property, not an indexer, that <paramref name="fieldSelector1"/> does not
+        /// select, and in <typeparamref name="TNew"/> it is a property with no setter, or its type in
+        /// <typeparamref name="TOld"/> cannot be assigned to its type in <typeparamref name="TNew"/>, since no numeric
+        /// or string conversion is applied.</exception>
         public static IStreamable<TKey, TNew> Select<TKey, TOld, TNew, TField1>(
             this IStreamable<TKey, TOld> source,
             Expression<Func<TNew>> initializer,
@@ -178,18 +240,64 @@ namespace Microsoft.StreamProcessing
         /// <summary>
         ///
         /// </summary>
+        /// <remarks>
+        /// <para>In this version, only the last member name of <paramref name="fieldSelector1"/> and of
+        /// <paramref name="fieldSelector2"/> is used (#306). With <c>n =&gt; n.Inner.Twice</c>, the field or property
+        /// of <typeparamref name="TNew"/> named <c>Twice</c> is set, not <c>Inner.Twice</c>, and if
+        /// <typeparamref name="TNew"/> has no public member of that name, <see cref="InvalidOperationException"/> is
+        /// thrown.</para>
+        /// <para>In this version, no numeric or string conversion is applied to a value bound to a member of
+        /// <typeparamref name="TNew"/> (#317). An <c>int</c> field of <typeparamref name="TOld"/> copied to a
+        /// <c>long</c> field of the same name throws <see cref="ArgumentException"/>.</para>
+        /// </remarks>
         /// <typeparam name="TKey"></typeparam>
         /// <typeparam name="TOld"></typeparam>
         /// <typeparam name="TNew"></typeparam>
         /// <typeparam name="TField1"></typeparam>
         /// <typeparam name="TField2"></typeparam>
         /// <param name="source"></param>
-        /// <param name="initializer"></param>
-        /// <param name="fieldSelector1"></param>
-        /// <param name="fieldInitializer1"></param>
-        /// <param name="fieldSelector2"></param>
-        /// <param name="fieldInitializer2"></param>
+        /// <param name="initializer">It must be a constructor call alone, with no object initializer, such as
+        /// <c>() =&gt; new Reading()</c></param>
+        /// <param name="fieldSelector1">Its body must be a member access. The name of its last member must match
+        /// exactly one public member of <typeparamref name="TNew"/>, a field or a property with a setter.</param>
+        /// <param name="fieldInitializer1">The type of its body, ignoring a conversion to <see cref="object"/>, must be
+        /// assignable to the type of the member of <typeparamref name="TNew"/> with the name of the last member in
+        /// <paramref name="fieldSelector1"/>.</param>
+        /// <param name="fieldSelector2">Its body must be a member access. The name of its last member must match
+        /// exactly one public member of <typeparamref name="TNew"/>, a field or a property with a setter, and differ
+        /// from the name of the last member in <paramref name="fieldSelector1"/>.</param>
+        /// <param name="fieldInitializer2">The type of its body, ignoring a conversion to <see cref="object"/>, must be
+        /// assignable to the type of the member of <typeparamref name="TNew"/> with the name of the last member in
+        /// <paramref name="fieldSelector2"/>.</param>
         /// <returns></returns>
+        /// <exception cref="ArgumentNullException"><paramref name="source"/> or <paramref name="initializer"/> is
+        /// null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="initializer"/> is not a constructor call
+        /// alone.</exception>
+        /// <exception cref="ArgumentException">The body of <paramref name="fieldSelector1"/> is not a member access, or
+        /// the member of <typeparamref name="TNew"/> with the name of the last member in
+        /// <paramref name="fieldSelector1"/> is not a field or a property with a setter.</exception>
+        /// <exception cref="ArgumentException">The body of <paramref name="fieldSelector2"/> is not a member access, or
+        /// the member of <typeparamref name="TNew"/> with the name of the last member in
+        /// <paramref name="fieldSelector2"/> is not a field or a property with a setter; or the last member in
+        /// <paramref name="fieldSelector2"/> has the same name as the last member in
+        /// <paramref name="fieldSelector1"/>.</exception>
+        /// <exception cref="InvalidOperationException"><typeparamref name="TNew"/> has no public member, or more than
+        /// one, with the name of the last member in <paramref name="fieldSelector1"/> or in
+        /// <paramref name="fieldSelector2"/>.</exception>
+        /// <exception cref="ArgumentException">The type of the body of <paramref name="fieldInitializer1"/>, ignoring a
+        /// conversion to <see cref="object"/>, cannot be assigned to the type of the member of
+        /// <typeparamref name="TNew"/> with the name of the last member in <paramref name="fieldSelector1"/>, since no
+        /// numeric or string conversion is applied.</exception>
+        /// <exception cref="ArgumentException">The type of the body of <paramref name="fieldInitializer2"/>, ignoring a
+        /// conversion to <see cref="object"/>, cannot be assigned to the type of the member of
+        /// <typeparamref name="TNew"/> with the name of the last member in <paramref name="fieldSelector2"/>, since no
+        /// numeric or string conversion is applied.</exception>
+        /// <exception cref="ArgumentException"><typeparamref name="TOld"/> and <typeparamref name="TNew"/> share the
+        /// name of a public instance field or property, not an indexer, that neither field selector selects, and in
+        /// <typeparamref name="TNew"/> it is a property with no setter, or its type in <typeparamref name="TOld"/>
+        /// cannot be assigned to its type in <typeparamref name="TNew"/>, since no numeric or string conversion is
+        /// applied.</exception>
         public static IStreamable<TKey, TNew> Select<TKey, TOld, TNew, TField1, TField2>(
             this IStreamable<TKey, TOld> source,
             Expression<Func<TNew>> initializer,
