@@ -93,7 +93,8 @@ The publish workflow does not exist yet. It will be added for the first release,
 ## Release checklist
 
 1. `master` is green in CI, and the install test passed on every operating system.
-2. `CHANGELOG.md` has a section for the version, naming the changes, any breaking change and the Roslyn version. It is brought up to date in a pull request of its own; other pull requests do not edit it.
-3. Tag the commit `vX.Y.Z` or `vX.Y.Z-preview.N`, and push the tag.
-4. The publish workflow packs from the tag and waits for approval.
-5. After publishing, check the package page: version, icon, README, dependencies and symbols.
+2. The commit's macOS build-and-test jobs are green in CI or, if no macOS runner took them, the same tests run on a Mac at that commit give the same totals as the Ubuntu job.
+3. `CHANGELOG.md` has a section for the version, naming the changes, any breaking change and the Roslyn version. It is brought up to date in a pull request of its own; other pull requests do not edit it.
+4. Tag the commit `vX.Y.Z` or `vX.Y.Z-preview.N`, and push the tag.
+5. The publish workflow packs from the tag and waits for approval.
+6. After publishing, check the package page: version, icon, README, dependencies and symbols.
