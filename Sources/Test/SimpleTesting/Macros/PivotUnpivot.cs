@@ -75,6 +75,11 @@ namespace SimpleTesting
         public int Total;
     }
 
+    public struct PivotBoxingKey
+    {
+        public long KeyNumber;
+    }
+
     /// <summary>
     /// A value-type aggregate bound to an object or nullable member of Pivot's output type, a field or a property,
     /// must arrive boxed or wrapped, on the start edge and on the end edge, and so must a value-type key bound to an
@@ -131,6 +136,26 @@ namespace SimpleTesting
         public static void KeyToInterface()
             => OnBothEdges(
                 Input().Pivot(() => new PivotBoxingInterfaceKey(), e => e.KeyNumber, e => e.Attribute, e => e.Value, w => w.Sum(v => v)),
+                p =>
+                {
+                    Assert.IsInstanceOfType(p.KeyNumber, typeof(long));
+                    Assert.AreEqual(1L, (long)p.KeyNumber);
+                    Assert.AreEqual(12, p.Total);
+                });
+
+        public static void InitializerKeyToInterface()
+            => OnBothEdges(
+                Input().Pivot(() => new PivotBoxingInterfaceKey(), e => new PivotBoxingKey { KeyNumber = e.KeyNumber }, e => e.Attribute, e => e.Value, w => w.Sum(v => v)),
+                p =>
+                {
+                    Assert.IsInstanceOfType(p.KeyNumber, typeof(long));
+                    Assert.AreEqual(1L, (long)p.KeyNumber);
+                    Assert.AreEqual(12, p.Total);
+                });
+
+        public static void AnonymousKeyToInterface()
+            => OnBothEdges(
+                Input().Pivot(() => new PivotBoxingInterfaceKey(), e => new { e.KeyNumber }, e => e.Attribute, e => e.Value, w => w.Sum(v => v)),
                 p =>
                 {
                     Assert.IsInstanceOfType(p.KeyNumber, typeof(long));
@@ -279,6 +304,12 @@ namespace SimpleTesting
 
         [TestMethod, TestCategory("Gated")]
         public void PivotBoxInterfaceKeyRow() => PivotBoxing.KeyToInterface();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxInterfaceInitializerKeyRow() => PivotBoxing.InitializerKeyToInterface();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxInterfaceAnonymousKeyRow() => PivotBoxing.AnonymousKeyToInterface();
     }
 
     [TestClass]
@@ -423,6 +454,12 @@ namespace SimpleTesting
 
         [TestMethod, TestCategory("Gated")]
         public void PivotBoxInterfaceKeyRowSmallBatch() => PivotBoxing.KeyToInterface();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxInterfaceInitializerKeyRowSmallBatch() => PivotBoxing.InitializerKeyToInterface();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxInterfaceAnonymousKeyRowSmallBatch() => PivotBoxing.AnonymousKeyToInterface();
     }
 
     [TestClass]
@@ -565,6 +602,12 @@ namespace SimpleTesting
 
         [TestMethod, TestCategory("Gated")]
         public void PivotBoxInterfaceKeyColumnar() => PivotBoxing.KeyToInterface();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxInterfaceInitializerKeyColumnar() => PivotBoxing.InitializerKeyToInterface();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxInterfaceAnonymousKeyColumnar() => PivotBoxing.AnonymousKeyToInterface();
     }
 
     [TestClass]
@@ -709,5 +752,11 @@ namespace SimpleTesting
 
         [TestMethod, TestCategory("Gated")]
         public void PivotBoxInterfaceKeyColumnarSmallBatch() => PivotBoxing.KeyToInterface();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxInterfaceInitializerKeyColumnarSmallBatch() => PivotBoxing.InitializerKeyToInterface();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotBoxInterfaceAnonymousKeyColumnarSmallBatch() => PivotBoxing.AnonymousKeyToInterface();
     }
 }
