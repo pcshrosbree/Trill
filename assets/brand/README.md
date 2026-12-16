@@ -7,6 +7,7 @@ Trill’s windowed-events symbol uses brackets to frame three event bars. Use th
 - **Clear space:** Leave at least one-quarter of the square symbol’s width on every side of the symbol or the full lockup. Measure from the edge of the asset, not from the blue bars. A 64 px symbol needs 16 px of clear space on each side. Keep text, graphics, and container edges outside that space.
 - **Standalone symbol:** Use at 16 × 16 px or larger.
 - **Horizontal lockup:** Use at 24 px high or larger (68 px wide at the minimum). If the lockup won’t fit and the name is already visible nearby, use the standalone symbol instead.
+- **Horizontal lockup on a plate:** Use at 36 px high or larger (80 px wide at the minimum) so the lockup inside is at least 24 px high.
 
 ## Choose the right colour version
 
@@ -40,6 +41,7 @@ In the file names, `dark` and `light` name the background an asset is for, and t
 | Asset | Files |
 |---|---|
 | Horizontal lockup | `lockup-<style>-<dark or light>.svg` |
+| Horizontal lockup, full colour, on a plate | `lockup-plated-<dark or light>.svg` |
 | Square symbol | `square-symbol-<style>-<dark or light>.svg` and `.png` |
 | Symbol at 16, 24, 32 and 48 px | `symbol-<size>px-<dark or light>.svg` and `.png` |
 | Symbol, 128 × 128 PNG | `symbol-<style>-128x128.png` |
