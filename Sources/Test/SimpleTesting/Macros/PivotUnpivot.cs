@@ -221,7 +221,7 @@ namespace SimpleTesting
             var input = new[] { new UnpivotNullableKeyInput { KeyNumber = 1, A = 5 } }.ToStreamable();
             var ex = Assert.ThrowsException<ArgumentException>(
                 () => input.Unpivot(() => new UnpivotUnwrapResult(), e => e.KeyNumber, e => e.Attribute, e => e.Value));
-            Assert.AreEqual("System.Linq.Expressions", ex.Source);
+            Assert.AreEqual("Argument types do not match", ex.Message);
         }
     }
 
@@ -368,7 +368,7 @@ namespace SimpleTesting
             var input = Input();
             var ex = Assert.ThrowsException<ArgumentException>(
                 () => input.Pivot(() => new PivotUnwrapKey(), e => e.GroupNumber, e => e.Attribute, e => e.Value, w => w.Sum(v => v)));
-            Assert.AreEqual("System.Linq.Expressions", ex.Source);
+            Assert.AreEqual("Argument types do not match", ex.Message);
         }
     }
 

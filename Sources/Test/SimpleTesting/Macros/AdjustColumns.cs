@@ -567,7 +567,7 @@ namespace SimpleTesting
                     {
                         { "Value", o => o.Boxed }
                     }));
-            Assert.AreEqual("System.Linq.Expressions", ex.Source);
+            Assert.AreEqual("Argument types do not match", ex.Message);
         }
 
         /// <summary>
@@ -577,7 +577,7 @@ namespace SimpleTesting
         {
             var input = new[] { new NullableTarget { Key = "a", Value = 1, Wrapped = 1 } }.ToStreamable();
             var ex = Assert.ThrowsException<ArgumentException>(() => input.Select(() => new UnwrappedTarget()));
-            Assert.AreEqual("System.Linq.Expressions", ex.Source);
+            Assert.AreEqual("Argument types do not match", ex.Message);
         }
 
         /// <summary>
@@ -592,7 +592,7 @@ namespace SimpleTesting
                     {
                         { "ToString", o => o.Key }
                     }));
-            Assert.AreEqual("System.Linq.Expressions", ex.Source);
+            Assert.AreEqual("member", ex.ParamName);
         }
 
         /// <summary>
