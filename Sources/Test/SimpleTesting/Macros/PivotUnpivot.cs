@@ -48,6 +48,7 @@ namespace SimpleTesting
         public string Attribute;
         public int Value;
         public int? NullableValue;
+        public int? GroupNumber;
     }
 
     public sealed class PivotBoxingTotal
@@ -80,20 +81,27 @@ namespace SimpleTesting
         public long KeyNumber;
     }
 
+    public sealed class PivotUnwrapKey
+    {
+        public int GroupNumber;
+        public int Total;
+    }
+
     /// <summary>
     /// A value-type aggregate bound to an object or nullable member of Pivot's output type, a field or a property,
     /// must arrive boxed or wrapped, on the start edge and on the end edge, and so must a value-type key bound to an
     /// interface or nullable member that cannot also hold the aggregate's result, such as an interface the aggregate's
     /// type does not implement. A key member that can hold it (such as object, or a nullable or interface the
     /// aggregate's type fits) also receives the aggregate, whose bind follows and overwrites the key, as before.
+    /// An int? key bound to an int member still throws when the query is built.
     /// </summary>
     internal static class PivotBoxing
     {
         private static IStreamable<Empty, PivotBoxingInput> Input()
             => new[]
             {
-                StreamEvent.CreateInterval(1, 10, new PivotBoxingInput { Key = "a", KeyNumber = 1, Attribute = "Total", Value = 5, NullableValue = 5 }),
-                StreamEvent.CreateInterval(1, 10, new PivotBoxingInput { Key = "a", KeyNumber = 1, Attribute = "Total", Value = 7, NullableValue = 7 }),
+                StreamEvent.CreateInterval(1, 10, new PivotBoxingInput { Key = "a", KeyNumber = 1, Attribute = "Total", Value = 5, NullableValue = 5, GroupNumber = 1 }),
+                StreamEvent.CreateInterval(1, 10, new PivotBoxingInput { Key = "a", KeyNumber = 1, Attribute = "Total", Value = 7, NullableValue = 7, GroupNumber = 1 }),
             }.ToObservable().ToStreamable();
 
         private static void OnBothEdges<T>(IStreamable<Empty, T> stream, Action<T> check)
@@ -162,6 +170,17 @@ namespace SimpleTesting
                     Assert.AreEqual(1L, (long)p.KeyNumber);
                     Assert.AreEqual(12, p.Total);
                 });
+
+        /// <summary>
+        /// An int? key bound to an int member is not a conversion Pivot makes: building the query throws.
+        /// </summary>
+        public static void NullableKeyToIntThrows()
+        {
+            var input = Input();
+            var ex = Assert.ThrowsException<ArgumentException>(
+                () => input.Pivot(() => new PivotUnwrapKey(), e => e.GroupNumber, e => e.Attribute, e => e.Value, w => w.Sum(v => v)));
+            Assert.AreEqual("System.Linq.Expressions", ex.Source);
+        }
     }
 
     [TestClass]
@@ -310,6 +329,9 @@ namespace SimpleTesting
 
         [TestMethod, TestCategory("Gated")]
         public void PivotBoxInterfaceAnonymousKeyRow() => PivotBoxing.AnonymousKeyToInterface();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotNullableKeyToIntThrowsRow() => PivotBoxing.NullableKeyToIntThrows();
     }
 
     [TestClass]
@@ -460,6 +482,9 @@ namespace SimpleTesting
 
         [TestMethod, TestCategory("Gated")]
         public void PivotBoxInterfaceAnonymousKeyRowSmallBatch() => PivotBoxing.AnonymousKeyToInterface();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotNullableKeyToIntThrowsRowSmallBatch() => PivotBoxing.NullableKeyToIntThrows();
     }
 
     [TestClass]
@@ -608,6 +633,9 @@ namespace SimpleTesting
 
         [TestMethod, TestCategory("Gated")]
         public void PivotBoxInterfaceAnonymousKeyColumnar() => PivotBoxing.AnonymousKeyToInterface();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotNullableKeyToIntThrowsColumnar() => PivotBoxing.NullableKeyToIntThrows();
     }
 
     [TestClass]
@@ -758,5 +786,8 @@ namespace SimpleTesting
 
         [TestMethod, TestCategory("Gated")]
         public void PivotBoxInterfaceAnonymousKeyColumnarSmallBatch() => PivotBoxing.AnonymousKeyToInterface();
+
+        [TestMethod, TestCategory("Gated")]
+        public void PivotNullableKeyToIntThrowsColumnarSmallBatch() => PivotBoxing.NullableKeyToIntThrows();
     }
 }

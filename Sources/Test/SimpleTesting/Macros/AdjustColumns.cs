@@ -93,6 +93,18 @@ namespace SimpleTesting
 
         [TestMethod, TestCategory("Gated")]
         public void AdjustColumnsBoxPropertyViaDictionaryRow() => AdjustColumnsBoxing.ViaDictionaryToProperty();
+
+        [TestMethod, TestCategory("Gated")]
+        public void AdjustColumnsObjectFormulaToIntThrowsRow() => AdjustColumnsBoxing.ObjectFormulaToIntThrows();
+
+        [TestMethod, TestCategory("Gated")]
+        public void AdjustColumnsNullableFieldToIntThrowsRow() => AdjustColumnsBoxing.NullableFieldToIntThrows();
+
+        [TestMethod, TestCategory("Gated")]
+        public void AdjustColumnsMethodKeyThrowsRow() => AdjustColumnsBoxing.MethodKeyThrows();
+
+        [TestMethod, TestCategory("Gated")]
+        public void AdjustColumnsStringFieldToObjectRow() => AdjustColumnsBoxing.StringFieldToObject();
     }
 
     [TestClass]
@@ -177,6 +189,18 @@ namespace SimpleTesting
 
         [TestMethod, TestCategory("Gated")]
         public void AdjustColumnsBoxPropertyViaDictionaryRowSmallBatch() => AdjustColumnsBoxing.ViaDictionaryToProperty();
+
+        [TestMethod, TestCategory("Gated")]
+        public void AdjustColumnsObjectFormulaToIntThrowsRowSmallBatch() => AdjustColumnsBoxing.ObjectFormulaToIntThrows();
+
+        [TestMethod, TestCategory("Gated")]
+        public void AdjustColumnsNullableFieldToIntThrowsRowSmallBatch() => AdjustColumnsBoxing.NullableFieldToIntThrows();
+
+        [TestMethod, TestCategory("Gated")]
+        public void AdjustColumnsMethodKeyThrowsRowSmallBatch() => AdjustColumnsBoxing.MethodKeyThrows();
+
+        [TestMethod, TestCategory("Gated")]
+        public void AdjustColumnsStringFieldToObjectRowSmallBatch() => AdjustColumnsBoxing.StringFieldToObject();
     }
 
     [TestClass]
@@ -260,6 +284,18 @@ namespace SimpleTesting
 
         [TestMethod, TestCategory("Gated")]
         public void AdjustColumnsBoxPropertyViaDictionaryColumnar() => AdjustColumnsBoxing.ViaDictionaryToProperty();
+
+        [TestMethod, TestCategory("Gated")]
+        public void AdjustColumnsObjectFormulaToIntThrowsColumnar() => AdjustColumnsBoxing.ObjectFormulaToIntThrows();
+
+        [TestMethod, TestCategory("Gated")]
+        public void AdjustColumnsNullableFieldToIntThrowsColumnar() => AdjustColumnsBoxing.NullableFieldToIntThrows();
+
+        [TestMethod, TestCategory("Gated")]
+        public void AdjustColumnsMethodKeyThrowsColumnar() => AdjustColumnsBoxing.MethodKeyThrows();
+
+        [TestMethod, TestCategory("Gated")]
+        public void AdjustColumnsStringFieldToObjectColumnar() => AdjustColumnsBoxing.StringFieldToObject();
     }
 
     [TestClass]
@@ -344,6 +380,18 @@ namespace SimpleTesting
 
         [TestMethod, TestCategory("Gated")]
         public void AdjustColumnsBoxPropertyViaDictionaryColumnarSmallBatch() => AdjustColumnsBoxing.ViaDictionaryToProperty();
+
+        [TestMethod, TestCategory("Gated")]
+        public void AdjustColumnsObjectFormulaToIntThrowsColumnarSmallBatch() => AdjustColumnsBoxing.ObjectFormulaToIntThrows();
+
+        [TestMethod, TestCategory("Gated")]
+        public void AdjustColumnsNullableFieldToIntThrowsColumnarSmallBatch() => AdjustColumnsBoxing.NullableFieldToIntThrows();
+
+        [TestMethod, TestCategory("Gated")]
+        public void AdjustColumnsMethodKeyThrowsColumnarSmallBatch() => AdjustColumnsBoxing.MethodKeyThrows();
+
+        [TestMethod, TestCategory("Gated")]
+        public void AdjustColumnsStringFieldToObjectColumnarSmallBatch() => AdjustColumnsBoxing.StringFieldToObject();
     }
 
     public sealed class BoxingSource
@@ -381,9 +429,24 @@ namespace SimpleTesting
         public object Boxed { get; set; }
     }
 
+    public sealed class UnwrappedTarget
+    {
+        public string Key;
+        public int Wrapped;
+    }
+
+    public sealed class StringToObjectTarget
+    {
+        public object Key;
+        public int Value;
+    }
+
     /// <summary>
     /// An int formula or an int field bound to an object member of the new type, a field or a property, must
     /// arrive boxed, and an int formula bound to an int? member must arrive wrapped.
+    /// Binds the conversion must not make legal, an object formula to an int member, an int? field to an int field
+    /// and a dictionary key that names a method, still throw when the query is built; a string field copied to an
+    /// object member arrives equal.
     /// </summary>
     internal static class AdjustColumnsBoxing
     {
@@ -490,6 +553,65 @@ namespace SimpleTesting
             {
                 Assert.AreEqual(i + 1, output[i].Value);
                 AssertBoxedInt(output[i].Boxed, i + 1);
+            }
+        }
+
+        /// <summary>
+        /// An object formula bound to an int member is not a conversion Select makes: building the query throws.
+        /// </summary>
+        public static void ObjectFormulaToIntThrows()
+        {
+            var input = new[] { new BoxingTarget { Key = "a", Value = 1, Boxed = 1 } }.ToStreamable();
+            var ex = Assert.ThrowsException<ArgumentException>(
+                () => input.Select(() => new BoxingSource(), new Dictionary<string, Expression<Func<BoxingTarget, object>>>
+                    {
+                        { "Value", o => o.Boxed }
+                    }));
+            Assert.AreEqual("System.Linq.Expressions", ex.Source);
+        }
+
+        /// <summary>
+        /// A same-named int? field copied to an int field is not a conversion Select makes: building the query throws.
+        /// </summary>
+        public static void NullableFieldToIntThrows()
+        {
+            var input = new[] { new NullableTarget { Key = "a", Value = 1, Wrapped = 1 } }.ToStreamable();
+            var ex = Assert.ThrowsException<ArgumentException>(() => input.Select(() => new UnwrappedTarget()));
+            Assert.AreEqual("System.Linq.Expressions", ex.Source);
+        }
+
+        /// <summary>
+        /// A dictionary key that names a method, not a field or a property, is left to Expression.Bind: building the
+        /// query throws.
+        /// </summary>
+        public static void MethodKeyThrows()
+        {
+            var input = Input();
+            var ex = Assert.ThrowsException<ArgumentException>(
+                () => input.Select(() => new BoxingTarget(), new Dictionary<string, Expression<Func<BoxingSource, object>>>
+                    {
+                        { "ToString", o => o.Key }
+                    }));
+            Assert.AreEqual("System.Linq.Expressions", ex.Source);
+        }
+
+        /// <summary>
+        /// A same-named string field copied to an object member arrives equal to the input.
+        /// </summary>
+        public static void StringFieldToObject()
+        {
+            var output = Input()
+                .Select(() => new StringToObjectTarget())
+                .ToAtemporalObservable()
+                .ToEnumerable()
+                .ToList();
+
+            Assert.AreEqual(3, output.Count);
+            for (int i = 0; i < output.Count; i++)
+            {
+                Assert.IsInstanceOfType(output[i].Key, typeof(string));
+                Assert.AreEqual(((char)('a' + i)).ToString(), (string)output[i].Key);
+                Assert.AreEqual(i + 1, output[i].Value);
             }
         }
     }
