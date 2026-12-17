@@ -48,7 +48,12 @@ else { #>
             if (Source.Properties.IsColumnar && !CanGenerateColumnar())
             {
                 ReportRowMode();
+<# if (i == 0) { #>
+                properties = properties.ToRowsBuiltFromColumns();
+<# }
+else { #>
                 properties = properties.ToRowBased();
+<# } #>
                 Source = Source.ColumnToRow();
             }
         }
