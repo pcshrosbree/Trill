@@ -1,0 +1,25 @@
+version: 2
+updates:
+  # NuGet versions live in Directory.Packages.props at the root.
+  - package-ecosystem: "nuget"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      # A dependency joins the first group it matches, so the Rx group comes first: the Rx packages move together.
+      reactive:
+        patterns: ["System.Reactive*"]
+      # Other minor and patch updates come as one pull request.
+      nuget-minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # StyleCop is updated by hand, with its new rules decided at the same time.
+      - dependency-name: "StyleCop.Analyzers"
+      # The test platform's major versions change with the move to Microsoft.Testing.Platform.
+      - dependency-name: "MSTest.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.NET.Test.Sdk"
+        update-types: ["version-update:semver-major"]
+      # FSharp.Core's major version follows the F# compiler in the SDK that global.json pins.
+      - dependency-name: "FSharp.Core"
+        update-types: ["version-update:semver-major"]

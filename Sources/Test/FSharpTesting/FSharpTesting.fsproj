@@ -23,10 +23,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.Reactive" Version="5.0.0" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.4.0" />
-    <PackageReference Include="MSTest.TestAdapter" Version="2.2.10" />
-    <PackageReference Include="MSTest.TestFramework" Version="2.2.10" />
+    <!-- Under central package management the F# SDK adds no FSharp.Core of its own. This names the one it would
+         add, its own version, so the tests run against the FSharp.Core of the SDK that builds them. -->
+    <PackageReference Include="FSharp.Core" VersionOverride="$(FSCorePackageVersion)" />
+    <PackageReference Include="System.Reactive" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="MSTest.TestAdapter" />
+    <PackageReference Include="MSTest.TestFramework" />
   </ItemGroup>
 
 </Project>

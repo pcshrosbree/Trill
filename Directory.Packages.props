@@ -1,0 +1,20 @@
+<Project>
+  <!-- The repository's shared package versions (NuGet central package management). A project that needs another
+       version says so with VersionOverride: SimpleTesting's Roslyn for CI's newest-Roslyn job and its FSharp.Core,
+       FSharpTesting's FSharp.Core (its SDK's own), and the docs site's Catalog, which uses a newer System.Reactive
+       than the tests. DiagramTests opts out and keeps the versions MSTest.Sdk sets. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.4.0" />
+    <PackageVersion Include="MinVer" Version="8.0.0" />
+    <PackageVersion Include="MSTest.TestAdapter" Version="2.2.10" />
+    <PackageVersion Include="MSTest.TestFramework" Version="2.2.10" />
+    <PackageVersion Include="Newtonsoft.Json" Version="13.0.1" />
+    <PackageVersion Include="StyleCop.Analyzers" Version="1.0.2" />
+    <PackageVersion Include="System.Reactive" Version="5.0.0" />
+    <PackageVersion Include="System.Reactive.Linq" Version="5.0.0" />
+  </ItemGroup>
+</Project>
