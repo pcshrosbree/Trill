@@ -670,7 +670,11 @@ namespace Microsoft.StreamProcessing
             }
         }
 
-        public override Expression Visit(Expression node) => base.Visit(node);
+        public override Expression Visit(Expression node)
+        {
+            if (this.namesInTree == null && node != null) this.namesInTree = ParameterNames.In(node);
+            return base.Visit(node);
+        }
 
         protected override Expression VisitBinary(BinaryExpression node)
         {
@@ -694,8 +698,126 @@ namespace Microsoft.StreamProcessing
             return null;
         }
 
+        // FSharp.Core writes an F# `let` as a block that declares one variable, assigns it once and yields a value.
+        // Such a block is printed as one C# 7.3 expression that evaluates the value once, before the body:
+        //     ((VALUE) is var NAME ? (BODY) : throw null)
+        // A var pattern always matches, null included, so the throw is never reached.
+        private readonly Dictionary<ParameterExpression, string> letNames = new Dictionary<ParameterExpression, string>();
+        private int letCount;
+
+        // Every parameter and variable name in the tree being printed. A generated name must be none of them: a
+        // parameter is printed by its name, so it would read the let's value, and two different trees could print
+        // the same text and so share a cache key. Visit gathers them from the first node it is given: the root.
+        private HashSet<string> namesInTree;
+
+        private string FreshLetName(string variableName)
+        {
+            var name = this.NextLetName(variableName);
+            while (this.namesInTree != null && this.namesInTree.Contains(name))
+            {
+                name = this.NextLetName(variableName);
+            }
+
+            return name;
+        }
+
+        protected bool IsLetVariable(ParameterExpression p) => this.letNames.ContainsKey(p);
+
+        // Numbered per printer, so one expression always prints the same text: cache keys are made from that text.
+        protected virtual string NextLetName(string variableName) => "__let" + (++this.letCount) + "_" + variableName;
+
+        // `var` and the conditional take their operands' types, so the variable must have its value's type and the
+        // block its body's: a narrower type could make C# bind a different overload from the one the tree binds.
+        // The value is printed before the name exists, so it must not read the variable itself.
+        private static bool IsLetBlock(Expression e)
+            => e is BlockExpression b
+            && b.Type != typeof(void)
+            && b.Variables.Count == 1
+            && b.Expressions.Count == 2
+            && b.Expressions[0] is BinaryExpression assign
+            && assign.NodeType == ExpressionType.Assign
+            && assign.Left == b.Variables[0]
+            && assign.Right.Type == b.Variables[0].Type
+            && b.Type == b.Expressions[1].Type
+            && !ParameterUse.Occurs(b.Variables[0], assign.Right);
+
+        private sealed class ParameterUse : ExpressionVisitor
+        {
+            private readonly ParameterExpression target;
+            private bool found;
+
+            private ParameterUse(ParameterExpression target) => this.target = target;
+
+            public static bool Occurs(ParameterExpression target, Expression e)
+            {
+                var me = new ParameterUse(target);
+                me.Visit(e);
+                return me.found;
+            }
+
+            protected override Expression VisitParameter(ParameterExpression node)
+            {
+                if (node == this.target) this.found = true;
+                return node;
+            }
+        }
+
+        private sealed class ParameterNames : ExpressionVisitor
+        {
+            private readonly HashSet<string> names = new HashSet<string>();
+
+            public static HashSet<string> In(Expression e)
+            {
+                var me = new ParameterNames();
+                me.Visit(e);
+                return me.names;
+            }
+
+            protected override Expression VisitParameter(ParameterExpression node)
+            {
+                if (node.Name != null) this.names.Add(node.Name);
+                return node;
+            }
+        }
+
+        private static string CSharpIdentifier(string name)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var c in name ?? string.Empty)
+            {
+                sb.Append(char.IsLetterOrDigit(c) || c == '_' ? c : '_');
+            }
+
+            return sb.ToString();
+        }
+
         protected override Expression VisitBlock(BlockExpression node)
         {
+            if (IsLetBlock(node))
+            {
+                var variable = node.Variables[0];
+                var name = this.FreshLetName(CSharpIdentifier(variable.Name));
+                this.writer.Write("((");
+                Visit(((BinaryExpression)node.Expressions[0]).Right);
+                this.writer.Write(") is var " + name + " ? (");
+
+                // The name holds only inside the body: a tree may declare the same variable again in a nested block.
+                var hadOuter = this.letNames.TryGetValue(variable, out var outer);
+                this.letNames[variable] = name;
+                try
+                {
+                    Visit(node.Expressions[1]);
+                }
+                finally
+                {
+                    if (hadOuter) this.letNames[variable] = outer;
+                    else this.letNames.Remove(variable);
+                }
+
+                this.writer.Write(") : throw null)");
+                return null;
+            }
+
             this.writer.WriteLine("{");
             Visit(node.Variables);
             foreach (var e in node.Expressions)
@@ -717,8 +839,8 @@ namespace Microsoft.StreamProcessing
         protected override Expression VisitConditional(ConditionalExpression node)
         {
             if (node.Type != typeof(void)
-                && !this.nonExpressionFeatures.Contains(node.IfTrue.NodeType)
-                && !this.nonExpressionFeatures.Contains(node.IfFalse.NodeType))
+                && (IsLetBlock(node.IfTrue) || !this.nonExpressionFeatures.Contains(node.IfTrue.NodeType))
+                && (IsLetBlock(node.IfFalse) || !this.nonExpressionFeatures.Contains(node.IfFalse.NodeType)))
             {
                 this.writer.Write("(");
                 base.Visit(node.Test);
@@ -1152,7 +1274,7 @@ namespace Microsoft.StreamProcessing
 
         protected override Expression VisitParameter(ParameterExpression node)
         {
-            this.writer.Write(node.ToString());
+            this.writer.Write(this.letNames.TryGetValue(node, out var letName) ? letName : node.ToString());
             return base.VisitParameter(node);
         }
 
@@ -1948,6 +2070,14 @@ namespace Microsoft.StreamProcessing
 
     internal sealed class ConvertToCSharpButWithStringParameters : ConvertToCSharp
     {
+        // Templates can paste one lambda several times into one C# block, where a pattern variable's scope is the whole
+        // block, so each paste needs its own names: numbered across all prints. ShuffleStreamable makes a cache key
+        // from this printer's text, so a `let` in a key's hash expression would miss that cache on every build.
+        private static int letNumber;
+
+        protected override string NextLetName(string variableName)
+            => "__let" + unchecked((uint)System.Threading.Interlocked.Increment(ref letNumber)) + "_" + variableName;
+
         private readonly Dictionary<string, string> arguments;
 
         public ConvertToCSharpButWithStringParameters(TextWriter writer, Dictionary<ParameterExpression, string> arguments)
@@ -1960,7 +2090,8 @@ namespace Microsoft.StreamProcessing
 
         protected override Expression VisitParameter(ParameterExpression node)
         {
-            if (this.arguments.TryGetValue(node.Name, out string replacement))
+            // A `let` variable is never an argument, even when it shadows one by name (F# `fun x -> let x = ...`).
+            if (!this.IsLetVariable(node) && this.arguments.TryGetValue(node.Name, out string replacement))
                 this.writer.Write(replacement);
             else base.VisitParameter(node);
 
