@@ -11,12 +11,18 @@ on:
     paths:
       - 'docs/site/**'
       - 'Sources/**'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - 'nuget.config'
       - '.github/workflows/pages.yml'
   push:
     branches: [master]
     paths:
       - 'docs/site/**'
       - 'Sources/**'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - 'nuget.config'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -44,9 +50,15 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         id: setup
         with:
-          dotnet-version: '10.0.x'
-      - name: Pin the installed SDK
-        run: dotnet new globaljson --sdk-version ${{ steps.setup.outputs.dotnet-version }} --roll-forward disable --force
+          global-json-file: global.json
+      - name: Check the SDK is .NET 10
+        shell: bash
+        env:
+          TRILL_CI_EXPECTED_SDK_MAJOR: '10'
+        run: |
+          version=$(dotnet --version)
+          echo "SDK $version"
+          if [[ "$version" != "$TRILL_CI_EXPECTED_SDK_MAJOR".* ]]; then echo "::error::The SDK is $version, not .NET $TRILL_CI_EXPECTED_SDK_MAJOR"; exit 1; fi
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'

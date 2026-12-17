@@ -39,14 +39,35 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         id: setup
         with:
-          dotnet-version: '${{ matrix.dotnet }}.0.x'
+          # .NET 10 cells install the SDK that global.json asks for; .NET 11 cells, the latest .NET 11 SDK.
+          global-json-file: ${{ matrix.dotnet == '10' && 'global.json' || '' }}
+          dotnet-version: ${{ matrix.dotnet == '11' && '11.0.x' || '' }}
       - name: Run the net10.0 target on the .NET 11 runtime
         # Set in the .NET 11 cells only: a .NET 10 cell must not set DOTNET_ROLL_FORWARD at all.
         if: matrix.dotnet == '11'
         shell: bash
         run: echo "DOTNET_ROLL_FORWARD=LatestMajor" >> "$GITHUB_ENV"
-      - name: Pin the installed SDK
-        run: dotnet new globaljson --sdk-version ${{ steps.setup.outputs.dotnet-version }} --roll-forward disable --force
+      - name: Point global.json at the .NET 11 SDK
+        # Only sdk.version changes; rollForward and anything else in the file stay.
+        if: matrix.dotnet == '11'
+        shell: pwsh
+        env:
+          TRILL_CI_SDK_VERSION: ${{ steps.setup.outputs.dotnet-version }}
+        run: |
+          if ($env:TRILL_CI_SDK_VERSION -notmatch '^11\.0\.\d+$') {
+            throw 'setup-dotnet did not return a released .NET 11 SDK version'
+          }
+          $json = Get-Content global.json -Raw | ConvertFrom-Json
+          $json.sdk.version = $env:TRILL_CI_SDK_VERSION
+          $json | ConvertTo-Json -Depth 10 | Set-Content global.json
+      - name: Check the SDK is .NET ${{ matrix.dotnet }}
+        shell: bash
+        env:
+          TRILL_CI_EXPECTED_SDK_MAJOR: ${{ matrix.dotnet }}
+        run: |
+          version=$(dotnet --version)
+          echo "SDK $version"
+          if [[ "$version" != "$TRILL_CI_EXPECTED_SDK_MAJOR".* ]]; then echo "::error::The SDK is $version, not .NET $TRILL_CI_EXPECTED_SDK_MAJOR"; exit 1; fi
       - name: Show SDK and runtimes
         run: dotnet --info
       - name: Build library
@@ -90,9 +111,15 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         id: setup
         with:
-          dotnet-version: '10.0.x'
-      - name: Pin the installed SDK
-        run: dotnet new globaljson --sdk-version ${{ steps.setup.outputs.dotnet-version }} --roll-forward disable --force
+          global-json-file: global.json
+      - name: Check the SDK is .NET 10
+        shell: bash
+        env:
+          TRILL_CI_EXPECTED_SDK_MAJOR: '10'
+        run: |
+          version=$(dotnet --version)
+          echo "SDK $version"
+          if [[ "$version" != "$TRILL_CI_EXPECTED_SDK_MAJOR".* ]]; then echo "::error::The SDK is $version, not .NET $TRILL_CI_EXPECTED_SDK_MAJOR"; exit 1; fi
       - name: Show SDK and runtimes
         run: dotnet --info
       - name: Find the newest stable Roslyn
@@ -136,9 +163,15 @@ jobs:
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         id: setup
         with:
-          dotnet-version: '10.0.x'
-      - name: Pin the installed SDK
-        run: dotnet new globaljson --sdk-version ${{ steps.setup.outputs.dotnet-version }} --roll-forward disable --force
+          global-json-file: global.json
+      - name: Check the SDK is .NET 10
+        shell: bash
+        env:
+          TRILL_CI_EXPECTED_SDK_MAJOR: '10'
+        run: |
+          version=$(dotnet --version)
+          echo "SDK $version"
+          if [[ "$version" != "$TRILL_CI_EXPECTED_SDK_MAJOR".* ]]; then echo "::error::The SDK is $version, not .NET $TRILL_CI_EXPECTED_SDK_MAJOR"; exit 1; fi
       - name: Show SDK and runtimes
         run: dotnet --info
       - name: Build library
@@ -163,8 +196,26 @@ jobs:
         id: setup
         with:
           dotnet-version: '11.0.x'
-      - name: Pin the installed SDK
-        run: dotnet new globaljson --sdk-version ${{ steps.setup.outputs.dotnet-version }} --roll-forward disable --force
+      - name: Point global.json at the .NET 11 SDK
+        # Only sdk.version changes; rollForward and anything else in the file stay.
+        shell: pwsh
+        env:
+          TRILL_CI_SDK_VERSION: ${{ steps.setup.outputs.dotnet-version }}
+        run: |
+          if ($env:TRILL_CI_SDK_VERSION -notmatch '^11\.0\.\d+$') {
+            throw 'setup-dotnet did not return a released .NET 11 SDK version'
+          }
+          $json = Get-Content global.json -Raw | ConvertFrom-Json
+          $json.sdk.version = $env:TRILL_CI_SDK_VERSION
+          $json | ConvertTo-Json -Depth 10 | Set-Content global.json
+      - name: Check the SDK is .NET 11
+        shell: bash
+        env:
+          TRILL_CI_EXPECTED_SDK_MAJOR: '11'
+        run: |
+          version=$(dotnet --version)
+          echo "SDK $version"
+          if [[ "$version" != "$TRILL_CI_EXPECTED_SDK_MAJOR".* ]]; then echo "::error::The SDK is $version, not .NET $TRILL_CI_EXPECTED_SDK_MAJOR"; exit 1; fi
       - name: Show SDK and runtimes
         run: dotnet --info
       - name: Build library

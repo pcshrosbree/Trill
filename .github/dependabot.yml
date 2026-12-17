@@ -23,3 +23,12 @@ updates:
       # FSharp.Core's major version follows the F# compiler in the SDK that global.json pins.
       - dependency-name: "FSharp.Core"
         update-types: ["version-update:semver-major"]
+  # The workflows pin each action by commit, with its version in a comment; updates keep both.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      # Minor and patch updates come as one pull request.
+      actions-minor-and-patch:
+        update-types: ["minor", "patch"]
