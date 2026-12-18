@@ -40,6 +40,33 @@ a:3 [6, 8)
 
 Run it in a .NET 10 console project that references the library and the `System.Reactive` package. The [Where](https://pcshrosbree.github.io/Trill/operators/where.html) page shows the same query as a live diagram: drag an input event, and Trill, running in your browser, computes the output again.
 
+<details>
+<summary>The same query in F#</summary>
+
+```fsharp
+open System.Reactive.Linq
+open Microsoft.StreamProcessing
+
+type Reading = { Key: string; Value: int }
+
+let input =
+    [| StreamEvent.CreateInterval(1L, 5L, { Key = "a"; Value = 1 })
+       StreamEvent.CreateInterval(3L, 9L, { Key = "b"; Value = 2 })
+       StreamEvent.CreateInterval(6L, 8L, { Key = "a"; Value = 3 }) |]
+        .ToObservable()
+        .ToStreamable()
+
+let query = input.Where(fun e -> e.Value > 1)
+
+for ev in query.ToStreamEventObservable().ToEnumerable() do
+    if ev.IsData then
+        printfn "%s:%d [%d, %d)" ev.Payload.Key ev.Payload.Value ev.StartTime ev.EndTime
+```
+
+> **Note:** An F# record runs in [row mode](https://pcshrosbree.github.io/Trill/row-mode.html) today: Trill falls back to row mode for it, and the program prints the same output as the C# program. [Issue #321](https://github.com/pcshrosbree/Trill/issues/321) tracks running F# records in columnar mode.
+
+</details>
+
 ## Get started
 
 You need the .NET 10 SDK. Until the first release on NuGet, build the library from source:
@@ -56,7 +83,7 @@ dotnet add reference ../Trill/Sources/Core/Microsoft.StreamProcessing/Microsoft.
 dotnet add package System.Reactive
 ```
 
-Then replace `Program.cs` with the program above, and run `dotnet run`.
+Then replace `Program.cs` with the C# program above, and run `dotnet run`.
 
 The namespace is still `Microsoft.StreamProcessing`. Start with [Reading the diagrams](https://pcshrosbree.github.io/Trill/introduction.html), which explains events and lifetimes, then the [operator reference](https://pcshrosbree.github.io/Trill/operators.html).
 
