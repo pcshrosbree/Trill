@@ -97,6 +97,29 @@ jobs:
       - name: Test
         run: dotnet test Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory!=SchedulerChildProcess&TestCategory!=CiRuntimeCheck&TestCategory!=CiRoslynCheck"
 
+  readme-fsharp:
+    name: README F# program (row and columnar mode)
+    # Builds the F# program from README.md and runs it in both modes; see .github/scripts/readme_fsharp.py.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - name: Check the SDK is .NET 10
+        shell: bash
+        env:
+          TRILL_CI_EXPECTED_SDK_MAJOR: '10'
+        run: |
+          version=$(dotnet --version)
+          echo "SDK $version"
+          if [[ "$version" != "$TRILL_CI_EXPECTED_SDK_MAJOR".* ]]; then echo "::error::The SDK is $version, not .NET $TRILL_CI_EXPECTED_SDK_MAJOR"; exit 1; fi
+      - name: Build and run the README's F# program
+        run: python3 .github/scripts/readme_fsharp.py
+
   newer-roslyn:
     # The library is built against its own Roslyn version; an application that references a newer Roslyn runs it on
     # that one. This job runs the tests that way, on the newest stable Roslyn on nuget.org, found when the job runs.

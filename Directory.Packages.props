@@ -1,8 +1,9 @@
 <Project>
   <!-- The repository's shared package versions (NuGet central package management). A project that needs another
        version says so with VersionOverride: SimpleTesting's Roslyn for CI's newest-Roslyn job and its FSharp.Core,
-       FSharpTesting's FSharp.Core (its SDK's own), and the docs site's Catalog, which uses a newer System.Reactive
-       than the tests. DiagramTests opts out and keeps the versions MSTest.Sdk sets. -->
+       the FSharp.Core of FSharpTesting and of the README's F# check (their SDK's own), and the docs site's Catalog,
+       which uses a newer System.Reactive than the tests. DiagramTests opts out and keeps the versions MSTest.Sdk
+       sets. -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
