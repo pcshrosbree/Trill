@@ -13,7 +13,7 @@ Trill’s windowed-events symbol uses brackets to frame three event bars. Use th
 
 - **Full colour** is the default for documentation, websites, and slides. On light backgrounds, use Ink with Stream Blue. On dark backgrounds, use Warm Paper with Light Stream Blue.
 - **One colour** is for single-ink printing or other colour-limited uses. Use Ink on light backgrounds and Warm Paper on dark backgrounds.
-- **Reversed** is for a solid, contrasting area when the background is too busy for the logo to sit directly on it. Use the Warm Paper mark on an Ink plate, or the Ink mark on a Warm Paper plate. Keep the minimum clear space inside the plate.
+- **Reversed** is for a solid, contrasting area when the background is too busy for the logo to sit directly on it. Use the Warm Paper mark on an Ink plate, or the Ink mark on a Warm Paper plate. Keep the minimum clear space inside the plate. For `lockup-reversed-*` and `square-symbol-reversed-*`, supply the plate yourself. Use `reversed-light` (Warm Paper) on Ink and `reversed-dark` (Ink) on Warm Paper. The reversed 128 × 128 symbol and banner already sit on Ink.
 - **On a plate:** Use the lockup on a plate where the page’s background cannot be known, such as a README that GitHub shows in light and dark themes.
 
 Palette: Ink **#181D25** · Stream Blue **#2A78D6** · Light Stream Blue **#79B7FF** · Warm Paper **#FAF8F2**.
@@ -37,7 +37,7 @@ Scale the logo uniformly. Don’t stretch, squash, or retype the wordmark, or ch
 
 ## Files
 
-In the file names, `dark` and `light` name the background an asset is for, and the style is `full-colour`, `one-colour` or `reversed`.
+In the file names, `dark` and `light` name the background an asset is for, and the style is `full-colour`, `one-colour` or `reversed`. In `reversed` names, `dark` and `light` name the mark’s colour instead: `reversed-dark` is the Ink mark, for a Warm Paper plate.
 
 | Asset | Files |
 |---|---|
