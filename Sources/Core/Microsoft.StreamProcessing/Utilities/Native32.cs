@@ -17,7 +17,7 @@ namespace Microsoft.StreamProcessing
     public static class NativeMethods
     {
         [DllImport("kernel32.dll")]
-        internal static extern IntPtr GetCurrentThread();
+        internal static extern nint GetCurrentThread();
         [DllImport("kernel32")]
         internal static extern uint GetCurrentThreadId();
         [DllImport("kernel32.dll", SetLastError = true)]
@@ -28,10 +28,10 @@ namespace Microsoft.StreamProcessing
         internal static extern ushort GetActiveProcessorGroupCount();
 
         [DllImport("kernel32.dll", SetLastError = true)]
-        internal static extern int SetThreadGroupAffinity(IntPtr hThread, ref GROUP_AFFINITY GroupAffinity, ref GROUP_AFFINITY PreviousGroupAffinity);
+        internal static extern int SetThreadGroupAffinity(nint hThread, ref GROUP_AFFINITY GroupAffinity, ref GROUP_AFFINITY PreviousGroupAffinity);
 
         [DllImport("kernel32.dll", SetLastError = true)]
-        internal static extern int GetThreadGroupAffinity(IntPtr hThread, ref GROUP_AFFINITY PreviousGroupAffinity);
+        internal static extern int GetThreadGroupAffinity(nint hThread, ref GROUP_AFFINITY PreviousGroupAffinity);
 
         internal static uint ALL_PROCESSOR_GROUPS = 0xffff;
 
@@ -54,7 +54,7 @@ namespace Microsoft.StreamProcessing
             GROUP_AFFINITY groupAffinityThread = default;
             GROUP_AFFINITY oldAffinityThread = default;
 
-            IntPtr thread = GetCurrentThread();
+            nint thread = GetCurrentThread();
             GetThreadGroupAffinity(thread, ref groupAffinityThread);
 
             groupAffinityThread.Mask = (ulong)1L << ((int)(threadIdx / nrOfProcessorGroups) % (int)nrOfProcsPerGroup);
@@ -76,7 +76,7 @@ namespace Microsoft.StreamProcessing
                 {
                     long AffinityMask = 1 << processor;
 #pragma warning disable CA1416 // Windows only, like the kernel32 call above
-                    pt.ProcessorAffinity = (IntPtr)(AffinityMask); // Set affinity for this
+                    pt.ProcessorAffinity = (nint)(AffinityMask); // Set affinity for this
 #pragma warning restore CA1416
                 }
             }

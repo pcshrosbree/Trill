@@ -72,9 +72,9 @@ namespace Microsoft.StreamProcessing
             {
                 for (int i = 0; i < this.totalBranches; i++)
                 {
-                    this.pool.Get(out StreamMessage<TKey, TSpray> _outbatch);
-                    _outbatch.CloneFrom(batch, false);
-                    this.Observers[i].OnNext(_outbatch);
+                    this.pool.Get(out StreamMessage<TKey, TSpray> outBatch);
+                    outBatch.CloneFrom(batch, false);
+                    this.Observers[i].OnNext(outBatch);
                 }
                 batch.Free();
                 return;

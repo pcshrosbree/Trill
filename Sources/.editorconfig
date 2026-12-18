@@ -86,6 +86,7 @@ dotnet_diagnostic.SA1028.severity = warning
 dotnet_diagnostic.SA1100.severity = warning
 dotnet_diagnostic.SA1113.severity = warning
 dotnet_diagnostic.SA1116.severity = warning
+dotnet_diagnostic.SA1121.severity = warning
 dotnet_diagnostic.SA1122.severity = warning
 dotnet_diagnostic.SA1125.severity = warning
 dotnet_diagnostic.SA1130.severity = warning
@@ -106,6 +107,7 @@ dotnet_diagnostic.SA1301.severity = warning
 dotnet_diagnostic.SA1302.severity = warning
 dotnet_diagnostic.SA1303.severity = warning
 dotnet_diagnostic.SA1309.severity = warning
+dotnet_diagnostic.SA1312.severity = warning
 dotnet_diagnostic.SA1313.severity = warning
 dotnet_diagnostic.SA1400.severity = warning
 dotnet_diagnostic.SA1403.severity = warning
@@ -236,22 +238,36 @@ dotnet_diagnostic.SA1650.severity = none
 dotnet_diagnostic.SA1651.severity = none
 dotnet_diagnostic.SA1652.severity = none
 
-# Rules that StyleCop.Analyzers 1.3.180 reports on this code and 1.0.2 did not. They are off until their
-# sites are fixed.
-dotnet_diagnostic.SA1121.severity = none
+# StyleCop.Analyzers rules disabled in #334 that stay off, each with its reason.
+# SA1137, elements at the same indentation: much of what it reports is generated code, changed only via templates.
 dotnet_diagnostic.SA1137.severity = none
+# SA1139, literal suffixes instead of casts: new in 1.1.118, and not adopted yet.
 dotnet_diagnostic.SA1139.severity = none
+# SA1141, tuple syntax: the tests write ValueTuple types out in full.
 dotnet_diagnostic.SA1141.severity = none
+# SA1142, tuple fields by name: the existing dotnet_style_explicit_tuple_names setting already requests this.
 dotnet_diagnostic.SA1142.severity = none
+# SA1143, conditional expressions formatted consistently: the code splits them across lines in more than one way.
 dotnet_diagnostic.SA1143.severity = none
-dotnet_diagnostic.SA1300.severity = none
+# SA1305, Hungarian-style prefixes: it checks parameters and out/foreach/pattern variables, whose names (pKey) stay.
 dotnet_diagnostic.SA1305.severity = none
-dotnet_diagnostic.SA1312.severity = none
+# SA1314, type parameter names begin with T: the code names some type parameters otherwise.
 dotnet_diagnostic.SA1314.severity = none
+# SA1315, parameter names match the inherited member's: renaming would change parameter names on overriding members.
 dotnet_diagnostic.SA1315.severity = none
+# SA1316, tuple element name casing: the code names tuple elements in camel case (lastPunctuation).
 dotnet_diagnostic.SA1316.severity = none
+# SA1414, tuple element names in signatures: new in 1.3.180, and not adopted yet.
 dotnet_diagnostic.SA1414.severity = none
-dotnet_diagnostic.SA1515.severity = none
+# SA1519, braces under a multi-line child statement: it covers stacked fixed statements, which the unsafe code uses.
 dotnet_diagnostic.SA1519.severity = none
+# SA1653, <content> for partial declarations: multiple parts of both Streamable and AggregateFunctions have a <summary>.
 dotnet_diagnostic.SA1653.severity = none
+# SA1654, braces for type arguments in cref attributes: new in 1.3.180, and not adopted yet.
 dotnet_diagnostic.SA1654.severity = none
+
+# Off until their sites are fixed. Some are in generated files, so those fixes go into the templates.
+# SA1300, element names begin with an upper-case letter: a local function in generated tests.
+dotnet_diagnostic.SA1300.severity = none
+# SA1515, a blank line before a single-line comment: the copyright banner after a #define.
+dotnet_diagnostic.SA1515.severity = none

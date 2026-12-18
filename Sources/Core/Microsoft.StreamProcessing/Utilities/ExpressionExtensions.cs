@@ -2402,10 +2402,10 @@ namespace Microsoft.StreamProcessing
             {
                 // then the colMember should be "col" in the expression "b.f.col"
                 if (!colMember.Name.Equals("col")) goto JustVisit;
-                if (!(colFieldAccess.Expression is MemberExpression FAccess)) goto JustVisit;
-                fieldInfo = FAccess.Member as FieldInfo;
+                if (!(colFieldAccess.Expression is MemberExpression fieldAccess)) goto JustVisit;
+                fieldInfo = fieldAccess.Member as FieldInfo;
                 if (fieldInfo == null) goto JustVisit;
-                batchVariable = FAccess.Expression as ParameterExpression;
+                batchVariable = fieldAccess.Expression as ParameterExpression;
                 if (batchVariable == null) goto JustVisit;
             }
             else if (colMember.FieldType.Equals(typeof(MultiString)))

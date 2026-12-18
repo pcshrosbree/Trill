@@ -793,8 +793,8 @@ namespace Microsoft.StreamProcessing
         ///     <c>true</c> if the type is unsupported; otherwise, <c>false</c>.
         /// </returns>
         public static bool IsUnsupported(this Type type)
-            => type == typeof(IntPtr)
-            || type == typeof(UIntPtr)
+            => type == typeof(nint)
+            || type == typeof(nuint)
             || type == typeof(object)
             || type.GetTypeInfo().ContainsGenericParameters
             || (!type.IsArray
