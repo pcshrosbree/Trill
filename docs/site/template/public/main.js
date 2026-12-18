@@ -102,7 +102,9 @@ function deferSearch() {
 // a tab saves the choice in localStorage. If storage refuses to save, a new
 // choice does not carry to the next page, though a choice saved earlier is
 // still read. If storage cannot be read, the page opens as the template
-// opens it, on the first tab.
+// opens it, on the first tab. An address naming anything but csharp or
+// fsharp loses that value first: the template puts it into a selector
+// unescaped, and a quote there stops the page's start-up.
 const tabKey = 'trill-docs-tab';
 const tabChoices = ['csharp', 'fsharp'];
 function rememberTab() {
@@ -110,9 +112,12 @@ function rememberTab() {
   let saved = null;
   try { saved = localStorage.getItem(tabKey); } catch { /* storage unavailable */ }
   const params = new URLSearchParams(location.search);
-  if (!params.has('tabs') && tabChoices.includes(saved)) {
-    params.set('tabs', saved);
-    history.replaceState(history.state, '', `${location.pathname}?${params}${location.hash}`);
+  const asked = params.get('tabs');
+  if (asked !== null && !tabChoices.includes(asked)) params.delete('tabs');
+  if (!params.has('tabs') && tabChoices.includes(saved)) params.set('tabs', saved);
+  if (params.get('tabs') !== asked) {
+    const query = params.toString();
+    history.replaceState(history.state, '', `${location.pathname}${query ? `?${query}` : ''}${location.hash}`);
   }
   const save = tab => {
     if (!tabChoices.includes(tab)) return;
@@ -170,7 +175,7 @@ const highlighter = './es-SW5M7S7F.min.js';
 function deferHighlight() {
   const signatures = [...document.querySelectorAll('details.trill-overload pre > code')];
   if (!signatures.length || !window.IntersectionObserver || navigator.userAgent.includes('docfx/pdf')
-    || document.querySelectorAll('pre code').length !== signatures.length) return;
+    || document.querySelectorAll('pre code').length !== signatures.length) return false;
   const held = signatures.map(code => {
     const stand = document.createElement('span');
     stand.className = 'trill-signature';
@@ -211,14 +216,16 @@ function deferHighlight() {
   for (const [, stand] of held) observer.observe(stand.parentElement);
   document.addEventListener('toggle', onToggle, true);
   window.addEventListener('beforeprint', restore);
+  return true;
 }
 
 // The template gives each code block a copy control as the page starts,
 // before main.js puts the held-back signatures back. This gives each of them
 // a control that looks the same when it is put back (the same classes, title
-// and icon), copying the signature's text and showing a tick for a second.
-// It is a named button, which stays in the tab order while it shows the
-// tick; main.css shows it on focus as well as on hover.
+// and icon), copying the signature's text and showing a tick for a second
+// after each copy. It is a named button, which stays in the tab order while
+// it shows the tick; main.css shows it on focus as well as on hover, and
+// always on a screen without hover.
 function addCopyControl(code) {
   const pre = code.parentElement;
   if (!pre || pre.querySelector(':scope > .code-action') || !code.textContent.trim()) return;
@@ -228,23 +235,35 @@ function addCopyControl(code) {
   button.type = 'button';
   button.title = title;
   button.setAttribute('aria-label', title);
-  let ticking = false;
   const ready = () => {
-    ticking = false;
     button.className = 'btn border-0 code-action';
     icon.className = 'bi bi-clipboard';
   };
   ready();
   button.append(icon);
+  let timer = 0;
   button.addEventListener('click', async () => {
-    if (ticking) return;
     try { await navigator.clipboard.writeText(code.innerText); } catch { return; }
-    ticking = true;
     button.className = 'btn border-0 link-success code-action';
     icon.className = 'bi bi-check-lg';
-    setTimeout(ready, 1000);
+    clearTimeout(timer);
+    timer = setTimeout(ready, 1000);
   });
   pre.append(button);
+}
+
+// On a page left to the template (see deferHighlight), the template gives
+// the signatures its own copy links, which stop being focusable while they
+// show the tick. It does so just after start() returns, in the same task, so
+// a microtask then swaps each signature's link for main.js's button. Other
+// code blocks keep the template's link.
+function replaceCopyControls() {
+  queueMicrotask(() => {
+    for (const code of document.querySelectorAll('details.trill-overload pre > code')) {
+      code.parentElement.querySelector(':scope > a.code-action')?.remove();
+      addCopyControl(code);
+    }
+  });
 }
 
 // Open the overload a link points to (#ovl-…), on arrival and when the
@@ -272,7 +291,7 @@ export default {
     nameHomeLink();
     deferSearch();
     rememberTab();
-    deferHighlight();
+    if (!deferHighlight()) replaceCopyControls();
     openLinkedOverload();
   },
 };

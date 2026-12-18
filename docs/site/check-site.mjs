@@ -72,7 +72,11 @@ await new Promise(r => server.on('listening', r));
 const base = `http://127.0.0.1:${server.address().port}${prefix.slice(0, -1)}`;
 
 const port = 9300 + Math.floor(Math.random() * 500);
+// Headless Chrome reports no hover and no pointer; the check runs it as a
+// desktop browser (hover, a fine pointer), and emulates touch where a step
+// needs it.
 const chrome = spawn(chromeBin, ['--headless=new', `--remote-debugging-port=${port}`, '--no-first-run',
+  '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
   `--user-data-dir=${profile}`, '--window-size=1000,1200', 'about:blank'], { stdio: 'ignore' });
 // A page that never goes live (a script error, say) would make every wait run
 // to its limit. Stop the whole check, and the browser with it, after 5 minutes.
@@ -1443,7 +1447,11 @@ try {
     // have a control like the template's (its classes, title and icon). The first C#
     // control must copy its signature; after F# is chosen, the first F#
     // control must copy its own.
+    // On a desktop (hover, a fine pointer: see the browser's start), the
+    // controls show on hover or focus; the touch-screen step emulates touch.
     await open('operators/sum.html', 'sum.html, copy controls');
+    if (await mustEvaluate("matchMedia('(hover: hover)').matches && matchMedia('(pointer: fine)').matches", `${where}: reading the pointer`) !== true)
+      problems.push('sum.html: the browser does not report hover and a fine pointer, so the copy-control steps prove nothing');
     await click(firstSummary);
     await settle(`(${signatures}).coloured === ${n}`);
     const copies = await mustEvaluate(`(() => { const t = document.querySelector('meta[name="loc:copy"]')?.content;
@@ -1510,8 +1518,105 @@ try {
         problems.push(`sum.html: Enter on the focused F# copy control ${copied.tick ? 'showed the tick' : 'showed no tick'} and left ${JSON.stringify((copied.text ?? '').slice(0, 60))} on the clipboard, not that signature`);
       else if (!copied.kept) problems.push('sum.html: the F# copy control lost focus when it showed the tick');
     }
+    // A repeated copy, on the second and third overloads' F# controls (A and
+    // B), which no earlier step pressed: Enter on A, then on B, whose
+    // signature must then be on the clipboard; then on A again while A still
+    // shows its tick, after which the clipboard must hold A's signature. The
+    // page records when Enter reached A and when A's tick ended: the tick
+    // must end about a second after the last press (750 to 1,250 ms), not at
+    // the first press's second, and not never.
+    const fsOf = i => `document.querySelectorAll('details.trill-overload')[${i}]?.querySelector('.tabGroup > section[data-tab=fsharp]:not([hidden]) pre > .code-action')`;
+    const [iA, iB] = [1, 2];
+    await mustEvaluate(`[${iA}, ${iB}].forEach(i => { document.querySelectorAll('details.trill-overload')[i].open = true; })`, `${where}: opening the second and third overloads`);
+    const idle = await settle(`!!${fsOf(iA)}?.querySelector('i.bi-clipboard') && !!${fsOf(iB)}?.querySelector('i.bi-clipboard')`);
+    const pair = await mustEvaluate(`(() => { const a = ${fsOf(iA)}, b = ${fsOf(iB)}; if (!a || !b) return [];
+      const icon = a.querySelector('i'); window.trillCopyA = { presses: [], ends: [] };
+      a.addEventListener('keydown', e => { if (e.key === 'Enter') window.trillCopyA.presses.push(performance.now()); }, true);
+      new MutationObserver(() => { if (icon.classList.contains('bi-clipboard')) window.trillCopyA.ends.push(performance.now()); })
+        .observe(icon, { attributes: true, attributeFilter: ['class'] });
+      return [a, b].map(c => c.parentElement.querySelector('code').innerText); })()`, `${where}: reading two F# signatures`) ?? [];
+    const enterOn = async i => {
+      const ticking = await mustEvaluate(`(() => { const c = ${fsOf(i)}; c?.focus(); return !!c?.querySelector('i.bi-check-lg'); })()`, `${where}: focusing a copy control`);
+      for (const type of ['keyDown', 'keyUp'])
+        await cdp('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) });
+      return ticking;
+    };
+    const clipboard = what => mustEvaluate('navigator.clipboard.readText()', `${where}: reading the clipboard ${what}`);
+    const firstCopy = performance.now();
+    await enterOn(iA);
+    await sleep(150);
+    await enterOn(iB);
+    await sleep(150);
+    const afterB = await clipboard('after B');
+    await sleep(Math.max(0, firstCopy + 600 - performance.now()));
+    const stillTicking = await enterOn(iA);
+    await sleep(150);
+    const again = await clipboard('after the repeated copy');
+    const ended = await settle('(() => { const t = window.trillCopyA; return !!t?.presses.length && t.ends.some(e => e > t.presses.at(-1)); })()');
+    const times = await mustEvaluate('(() => { const t = window.trillCopyA; const last = t?.presses.at(-1);'
+      + ' return { presses: t?.presses.length ?? 0, after: last === undefined ? null : (t.ends.find(e => e > last) ?? null) - last }; })()',
+      `${where}: reading when A's tick ended`) ?? {};
+    if (!idle || !pair[0] || !pair[1] || pair[0] === pair[1] || !stillTicking || times.presses !== 2)
+      problems.push(`sum.html: the repeated-copy step proves nothing (A and B idle at the start: ${idle}; two distinct signatures: ${!!pair[0] && !!pair[1] && pair[0] !== pair[1]}; A still showed its tick at the repeat: ${stillTicking}; presses on A seen: ${times.presses})`);
+    else if (afterB !== pair[1])
+      problems.push(`sum.html: after Enter on the third overload's F# copy control the clipboard holds ${JSON.stringify((afterB ?? '').slice(0, 60))}, not its signature`);
+    else if (again !== pair[0])
+      problems.push(`sum.html: Enter on the second overload's F# copy control again, while it showed its tick, left ${JSON.stringify((again ?? '').slice(0, 60))} on the clipboard, not its signature`);
+    else if (!ended) problems.push("sum.html: after a repeated copy the second overload's F# tick did not end within 10 seconds of the last press");
+    else if (!(times.after >= 750 && times.after <= 1250))
+      problems.push(`sum.html: after a repeated copy the second overload's F# tick ended ${Math.round(times.after)} ms after the last press, not about a second (750 to 1,250 ms)`);
+    // Last on this page, since Chrome keeps reporting no hover once touch
+    // emulation ends: on a touch screen (no hover, a coarse pointer), with
+    // nothing focused and the pointer away, the first F# control must show.
+    await settle(`!!${fsOf(0)}?.querySelector('i.bi-clipboard')`);
+    await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+    const touch = await mustEvaluate(`(() => { document.activeElement?.blur?.(); const c = ${fsOf(0)};
+      return { media: matchMedia('(hover: none)').matches && matchMedia('(pointer: coarse)').matches,
+        busy: !!document.querySelector('details.trill-overload pre:hover, details.trill-overload pre > .code-action:focus'),
+        shown: !!c && c.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && c.getBoundingClientRect().width > 0 }; })()`,
+      `${where}: reading the control on a touch screen`) ?? {};
+    if (!touch.media || touch.busy) problems.push(`sum.html: the touch-screen emulation took ${touch.media}, with a signature hovered or a control focused ${touch.busy}, so the touch step proves nothing`);
+    else if (!touch.shown) problems.push('sum.html: on a touch screen (no hover, a coarse pointer) the first copy control is not shown');
+    await cdp('Emulation.setTouchEmulationEnabled', { enabled: false });
     for (const e of pageErrors()) problems.push(`sum.html, copy controls: console error: ${e}`);
     await setSaved(null);
+    // An address whose tabs value is no language (a quote, which the template
+    // would put into a selector): publish.html must still start, without a
+    // console error, with the quote gone from the address and a copy control
+    // on each signature.
+    await visit('operators/publish.html?tabs=%22');
+    await settle('window.docfx?.ready === true');
+    const odd = await mustEvaluate(`({ ready: window.docfx?.ready === true, tabs: new URLSearchParams(location.search).get('tabs'),
+      signatures: document.querySelectorAll('details.trill-overload pre > code').length,
+      controls: document.querySelectorAll('details.trill-overload pre > .code-action').length })`, `${where}: reading publish.html?tabs=%22`) ?? {};
+    const oddErrors = pageErrors();
+    if (!odd.ready || oddErrors.length || odd.tabs === '"' || !odd.signatures || odd.controls !== odd.signatures)
+      problems.push(`publish.html?tabs=%22: started ${odd.ready}, tabs ${JSON.stringify(odd.tabs)}, ${odd.controls} copy controls for ${odd.signatures} signatures, console errors ${JSON.stringify(oddErrors).slice(0, 300)}; want started, the quote dropped, a control on each, no error`);
+    // publish.html has another code block, so the template highlights it at
+    // load. Its signatures' controls must still be named buttons that keep
+    // focus while they show the tick; the other block keeps the template's link.
+    await visit('operators/publish.html');
+    await settle('window.docfx?.ready === true');
+    const pubControl = "document.querySelector('details.trill-overload[open] .tabGroup > section:not([hidden]) pre > .code-action')";
+    const pub = await mustEvaluate(`(() => { const c = ${pubControl};
+      return { tag: c?.tagName ?? null, name: c?.getAttribute('aria-label') ?? '', text: c?.parentElement.querySelector('code').innerText ?? null,
+        other: [...document.querySelectorAll('pre > .code-action')].filter(a => !a.closest('details.trill-overload')).map(a => a.tagName).join() }; })()`,
+      `${where}: reading publish.html's copy controls`) ?? {};
+    if (pub.tag !== 'BUTTON' || !pub.name.trim()) problems.push(`publish.html: the first signature's copy control is a ${pub.tag} named ${JSON.stringify(pub.name)}, not a named button`);
+    else {
+      await mustEvaluate(`${pubControl}.focus()`, `${where}: focusing publish.html's copy control`);
+      for (const type of ['keyDown', 'keyUp'])
+        await cdp('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) });
+      await settle(`!!${pubControl}?.querySelector('i.bi-check-lg')`);
+      const pubCopied = await mustEvaluate(`(async () => { await new Promise(r => setTimeout(r, 150)); const c = ${pubControl};
+        return { tick: !!c?.querySelector('i.bi-check-lg'), kept: !!c && document.activeElement === c && !c.matches(':disabled') && c.tabIndex >= 0,
+          text: await navigator.clipboard.readText() }; })()`, `${where}: reading the clipboard on publish.html`) ?? {};
+      if (!pubCopied.tick || pubCopied.text !== pub.text || !pubCopied.kept)
+        problems.push(`publish.html: Enter on the first signature's copy control: tick ${pubCopied.tick}, its signature copied ${pubCopied.text === pub.text}, focus kept ${pubCopied.kept}`);
+    }
+    if (pub.other !== 'A') problems.push(`publish.html: the other code block's copy controls are [${pub.other}], not the template's one link`);
+    for (const e of pageErrors()) problems.push(`publish.html: console error: ${e}`);
     // At a phone's width (375 px), with every overload open, each description on detect.html keeps at least 80 % of
     // its list's width, and nothing makes the page scroll sideways.
     await cdp('Emulation.setDeviceMetricsOverride', { width: 375, height: 800, deviceScaleFactor: 1, mobile: true });
@@ -1573,7 +1678,7 @@ try {
     const pdf = await mustEvaluate(signatures, `${where}: reading sum.html as the PDF build`) ?? {};
     if (pdf.held || pdf.coloured !== n || fetched(from) !== 1) problems.push(`sum.html as DocFX's PDF build: ${pdf.held} held back, ${pdf.coloured} of ${n} coloured, highlighter fetched ${fetched(from)} times; want 0, all, once`);
     await cdp('Emulation.setUserAgentOverride', { userAgent: agent });
-    scenarioEnd(where, problems, `every operator page has its generated section; parsed, each page shows the generated overload ids in order, none inside another, each with one tab group whose C# and F# tabs control their own panels, each panel holding the generated signature; sum.html loads the highlighter only when an overload opens, then colours each of its ${n} signatures; printing first puts them back plain; on a fresh sum.html all ${n} signatures have a copy control like the template's, and the first C# and the first F# control each copy their signature; with the pointer away, Tab from the F# tab reaches its shown control, a button with a name, and Enter copies the signature while the control keeps focus; where.html colours its signatures when scrolled to; after a failed load from opening an overload out of sight, reopening it loads the highlighter again and colours every signature; links open their overload; F# and C# carry between pages, chosen by click or keyboard (arrows wrap, Home and End select the first and last tabs, Home on the first and End on the last leave the scroll position alone, Alt, Ctrl, Meta and Shift with an arrow, Home or End are not prevented and change nothing, and Tab and Shift+Tab leave the tab list); with storage refusing the tab key, tabs still switch; at 375 px, detect.html's descriptions keep at least 80 % of their list's width and nothing overflows sideways`);
+    scenarioEnd(where, problems, `every operator page has its generated section; parsed, each page shows the generated overload ids in order, none inside another, each with one tab group whose C# and F# tabs control their own panels, each panel holding the generated signature; sum.html loads the highlighter only when an overload opens, then colours each of its ${n} signatures; printing first puts them back plain; on a fresh sum.html all ${n} signatures have a copy control like the template's, and the first C# and the first F# control each copy their signature; with the pointer away, Tab from the F# tab reaches its shown control, a button with a name, and Enter copies the signature while the control keeps focus; on a touch screen the control shows without hover or focus; a second copy while the tick shows copies again and restarts the tick; publish.html, which the template highlights, starts with ?tabs=%22 (the quote dropped) and gives its signatures named buttons that keep focus while they tick; where.html colours its signatures when scrolled to; after a failed load from opening an overload out of sight, reopening it loads the highlighter again and colours every signature; links open their overload; F# and C# carry between pages, chosen by click or keyboard (arrows wrap, Home and End select the first and last tabs, Home on the first and End on the last leave the scroll position alone, Alt, Ctrl, Meta and Shift with an arrow, Home or End are not prevented and change nothing, and Tab and Shift+Tab leave the tab list); with storage refusing the tab key, tabs still switch; at 375 px, detect.html's descriptions keep at least 80 % of their list's width and nothing overflows sideways`);
   }
 
   // With the API reference in the index, a search for an operator's name
