@@ -1,8 +1,16 @@
 version: 2
 updates:
-  # NuGet versions live in Directory.Packages.props at the root.
+  # NuGet versions live in Directory.Packages.props at the root. Dependabot reads only the solution and project
+  # files directly in each directory named here, so each one is named: Trill.sln's folder, FSharpTesting (in no
+  # solution), and the docs site's projects. docs/site/Overloads is left out: the F# Compiler Service pins one
+  # exact FSharp.Core, so that pair is moved by hand.
   - package-ecosystem: "nuget"
-    directory: "/"
+    directories:
+      - "/Sources"
+      - "/Sources/Test/FSharpTesting"
+      - "/docs/site/Catalog"
+      - "/docs/site/DiagramTests"
+      - "/docs/site/Marbles"
     schedule:
       interval: "weekly"
     groups:
