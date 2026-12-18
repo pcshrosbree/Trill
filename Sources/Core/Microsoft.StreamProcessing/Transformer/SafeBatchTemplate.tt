@@ -393,7 +393,7 @@ if (f.Type == this.payloadType) {
 <# if (f.OptimizeString()) { #>
             this.<#= f.Name #>.AddString((<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null));
 <# } else { #>
-            <#= f.Name #>_col[offset] = (<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null);
+            <#= f.Name #>_col[count] = (<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null);
 <# } #>
 
 <#
@@ -482,7 +482,7 @@ if (f.Type == this.payloadType) {
 <# if (f.OptimizeString()) { #>
             this.<#= f.Name #>.AddString((<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null));
 <# } else { #>
-            <#= f.Name #>_col[offset] = (<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null);
+            <#= f.Name #>_col[count] = (<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null);
 <# } #>
 
 <#
@@ -575,7 +575,7 @@ if (f.Type == this.payloadType) {
 <# if (f.OptimizeString()) { #>
             this.<#= f.Name #>.AddString((<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null));
 <# } else { #>
-            <#= f.Name #>_col[offset] = (<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null);
+            <#= f.Name #>_col[count] = (<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null);
 <# } #>
 
 <#
@@ -668,7 +668,7 @@ if (f.Type == this.payloadType) {
 <# if (f.OptimizeString()) { #>
             this.<#= f.Name #>.AddString((<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null));
 <# } else { #>
-            <#= f.Name #>_col[offset] = (<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null);
+            <#= f.Name #>_col[count] = (<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null);
 <# } #>
 
 <#
@@ -762,7 +762,7 @@ if (f.Type == this.payloadType) {
 <# if (f.OptimizeString()) { #>
             this.<#= f.Name #>.AddString((<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null));
 <# } else { #>
-            <#= f.Name #>_col[offset] = (<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null);
+            <#= f.Name #>_col[count] = (<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null);
 <# } #>
 
 <#
@@ -844,7 +844,7 @@ if (f.Type == this.payloadType) {
 <# if (f.OptimizeString()) { #>
             this.<#= f.Name #>.AddString((<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null));
 <# } else { #>
-            <#= f.Name #>_col[offset] = (<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null);
+            <#= f.Name #>_col[count] = (<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null);
 <# } #>
 
 <#
@@ -930,7 +930,7 @@ if (f.Type == this.payloadType) {
 <# if (f.OptimizeString()) { #>
             this.<#= f.Name #>.AddString((<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null));
 <# } else { #>
-            <#= f.Name #>_col[offset] = (<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null);
+            <#= f.Name #>_col[count] = (<#= f.Type.GetCSharpSourceSyntax() #>) this.<#= f.OriginalName #>_Property.GetValue(payload, null);
 <# } #>
 
 <#

@@ -533,7 +533,7 @@ if (f.Type == this.payloadType) {
  } else { 
             this.Write("            ");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.Name));
-            this.Write("_col[offset] = (");
+            this.Write("_col[count] = (");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.Type.GetCSharpSourceSyntax()));
             this.Write(") this.");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.OriginalName));
@@ -648,7 +648,7 @@ if (f.Type == this.payloadType) {
  } else { 
             this.Write("            ");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.Name));
-            this.Write("_col[offset] = (");
+            this.Write("_col[count] = (");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.Type.GetCSharpSourceSyntax()));
             this.Write(") this.");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.OriginalName));
@@ -774,7 +774,7 @@ if (f.Type == this.payloadType) {
  } else { 
             this.Write("            ");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.Name));
-            this.Write("_col[offset] = (");
+            this.Write("_col[count] = (");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.Type.GetCSharpSourceSyntax()));
             this.Write(") this.");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.OriginalName));
@@ -895,7 +895,7 @@ if (f.Type == this.payloadType) {
  } else { 
             this.Write("            ");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.Name));
-            this.Write("_col[offset] = (");
+            this.Write("_col[count] = (");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.Type.GetCSharpSourceSyntax()));
             this.Write(") this.");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.OriginalName));
@@ -1018,7 +1018,7 @@ if (f.Type == this.payloadType) {
  } else { 
             this.Write("            ");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.Name));
-            this.Write("_col[offset] = (");
+            this.Write("_col[count] = (");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.Type.GetCSharpSourceSyntax()));
             this.Write(") this.");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.OriginalName));
@@ -1127,7 +1127,7 @@ if (f.Type == this.payloadType) {
  } else { 
             this.Write("            ");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.Name));
-            this.Write("_col[offset] = (");
+            this.Write("_col[count] = (");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.Type.GetCSharpSourceSyntax()));
             this.Write(") this.");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.OriginalName));
@@ -1241,7 +1241,7 @@ if (f.Type == this.payloadType) {
  } else { 
             this.Write("            ");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.Name));
-            this.Write("_col[offset] = (");
+            this.Write("_col[count] = (");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.Type.GetCSharpSourceSyntax()));
             this.Write(") this.");
             this.Write(this.ToStringHelper.ToStringWithCulture(f.OriginalName));
