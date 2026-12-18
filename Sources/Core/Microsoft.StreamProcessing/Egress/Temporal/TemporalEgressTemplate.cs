@@ -81,8 +81,9 @@ internal sealed class ");
         { 
             this.Write("            else if (col_vother[i] == PartitionedStreamEvent.LowWatermarkOtherTim" +
                     "e)\r\n            {\r\n                this.observer.OnNext(PartitionedStreamEvent.C" +
-                    "reateLowWatermark<TKey, TPayload>(col_vsync[i]));\r\n                continue;\r\n  " +
-                    "          }\r\n");
+                    "reateLowWatermark<");
+            this.Write(this.ToStringHelper.ToStringWithCulture(genericArguments));
+            this.Write(">(col_vsync[i]));\r\n                continue;\r\n            }\r\n");
       }
     } 
             this.Write("                 ");

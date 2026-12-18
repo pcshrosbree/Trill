@@ -48,7 +48,7 @@ internal sealed class <#= className #> : EgressBoundary<<#= inputKey #>, <#= TPa
         { #>
             else if (col_vother[i] == PartitionedStreamEvent.LowWatermarkOtherTime)
             {
-                this.observer.OnNext(PartitionedStreamEvent.CreateLowWatermark<TKey, TPayload>(col_vsync[i]));
+                this.observer.OnNext(PartitionedStreamEvent.CreateLowWatermark<<#= genericArguments #>>(col_vsync[i]));
                 continue;
             }
 <#      }
