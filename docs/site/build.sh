@@ -22,8 +22,8 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # A reused publish folder keeps older fingerprinted copies of each assembly; start clean so _site holds one.
 rm -rf "$here/obj/marbles-publish"
 dotnet publish "$here/Marbles/Marbles.csproj" -c Release -o "$here/obj/marbles-publish" --disable-build-servers -nodeReuse:false
-# Start the API metadata and the Overloads sections clean too, so that nothing removed leaves a page behind.
-rm -rf "$here/obj/api" "$here/generated"
+# Start the API metadata, the Overloads sections and the site clean too, so that nothing removed leaves a page behind.
+rm -rf "$here/obj/api" "$here/generated" "$here/_site"
 (cd "$here" && dotnet tool restore && dotnet docfx metadata docfx.json --warningsAsErrors)
 dotnet build "$here/Overloads/Overloads.fsproj" -c Release --disable-build-servers -nodeReuse:false
 dotnet "$here/Overloads/bin/Release/net10.0/Overloads.dll" "$here" "$here/obj/api" \
@@ -52,7 +52,10 @@ done
 
 # main.js loads the template's highlighter itself, by file name, when a reader first opens an overload. A new DocFX
 # version can rename that file: fail here rather than leave the signatures uncoloured.
-highlighter="$(grep -o -E "const highlighter = '\./[A-Za-z0-9_.-]+\.js'" "$here/template/public/main.js" | grep -o -E "[A-Za-z0-9_.-]+\.js")"
+if ! highlighter="$(grep -o -E "const highlighter = '\./[A-Za-z0-9_.-]+\.js'" "$here/template/public/main.js" | grep -o -E "[A-Za-z0-9_.-]+\.js")"; then
+  echo "build.sh: could not read the highlighter's file name from template/public/main.js; want a line const highlighter = './NAME.js'" >&2
+  exit 1
+fi
 if ! grep -q -F "import(\"./$highlighter\")" "$here/_site/public/docfx.min.js" || [ ! -f "$here/_site/public/$highlighter" ]; then
   echo "build.sh: the template no longer loads its highlighter from $highlighter; update the name in template/public/main.js" >&2
   exit 1

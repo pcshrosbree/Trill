@@ -215,33 +215,36 @@ function deferHighlight() {
 
 // The template gives each code block a copy control as the page starts,
 // before main.js puts the held-back signatures back. This gives each of them
-// the same control when it is put back: the same classes, title and icon,
-// copying the signature's text and showing a tick for a second.
+// a control that looks the same when it is put back (the same classes, title
+// and icon), copying the signature's text and showing a tick for a second.
+// It is a named button, which stays in the tab order while it shows the
+// tick; main.css shows it on focus as well as on hover.
 function addCopyControl(code) {
   const pre = code.parentElement;
-  if (!pre || pre.querySelector(':scope > a.code-action') || !code.textContent.trim()) return;
+  if (!pre || pre.querySelector(':scope > .code-action') || !code.textContent.trim()) return;
   const title = document.querySelector('meta[name="loc:copy"]')?.content ?? 'Copy';
-  const link = document.createElement('a');
+  const button = document.createElement('button');
   const icon = document.createElement('i');
+  button.type = 'button';
+  button.title = title;
+  button.setAttribute('aria-label', title);
+  let ticking = false;
   const ready = () => {
-    link.className = 'btn border-0 code-action';
-    link.title = title;
-    link.href = '#';
+    ticking = false;
+    button.className = 'btn border-0 code-action';
     icon.className = 'bi bi-clipboard';
   };
   ready();
-  link.append(icon);
-  link.addEventListener('click', async e => {
-    e.preventDefault();
-    if (!link.hasAttribute('href')) return;
+  button.append(icon);
+  button.addEventListener('click', async () => {
+    if (ticking) return;
     try { await navigator.clipboard.writeText(code.innerText); } catch { return; }
-    link.className = 'btn border-0 link-success code-action';
-    link.removeAttribute('title');
-    link.removeAttribute('href');
+    ticking = true;
+    button.className = 'btn border-0 link-success code-action';
     icon.className = 'bi bi-check-lg';
     setTimeout(ready, 1000);
   });
-  pre.append(link);
+  pre.append(button);
 }
 
 // Open the overload a link points to (#ovl-…), on arrival and when the

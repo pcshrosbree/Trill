@@ -29,6 +29,10 @@ details.trill-overload > summary { padding: .5rem 0; cursor: pointer; }
 details.trill-overload > summary code { white-space: normal; }
 details.trill-overload[open] > summary { border-bottom: 1px solid var(--bs-border-color); margin-bottom: .5rem; }
 details.trill-overload pre, details.trill-overload pre > code { white-space: pre-wrap; word-break: break-word; }
+/* The template hides a copy control (display: none) unless the pointer is over the code, which also takes it out of
+   the tab order. The signatures' controls (main.js) stay in it, transparent until hover or focus. */
+details.trill-overload pre > .code-action { display: block; opacity: 0; }
+details.trill-overload pre:hover > .code-action, details.trill-overload pre > .code-action:focus { opacity: 1; }
 .trill-overload-text { margin-bottom: .75rem; }
 dl.trill-overload-doc { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; }
 dl.trill-overload-doc dt { font-weight: 600; }

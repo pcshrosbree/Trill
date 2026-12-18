@@ -15,12 +15,12 @@
 // constraints. The F# text shown must also equal the text derived from the C# metadata alone (expectedFSharp): names,
 // types and the result as F# shows them, the ? of an optional parameter, the constraints, and the call form, which
 // returns an out parameter instead of passing it. Each section is then read back from the file written: overload
-// blocks must open and close in turn, with no block inside another and every code block inside one; every overload
-// block must hold one C# body and one F# body; the C# body must be the declaration of exactly one method of its
-// group's type; the group heading above it must be that method's receiver group; and the F# body must be that
-// derived text. Every public method of the four types with an operator
-// page's name must be read back exactly once. Any mismatch, an overload with no F# signature, or a page with no
-// overload fails the run (exit 1), and with it build.sh.
+// blocks must open and close in turn, with no block inside another and every code block, a csharp or fsharp one,
+// inside one; every overload block must hold one C# body and one F# body; the C# body must be the declaration of
+// exactly one method of its group's type, and on Select's and FollowedByImmediate's pages a method that page's filter
+// keeps; the group heading above it must be that method's receiver group; and the F# body must be that derived text.
+// Every public method of the four types with an operator page's name must be read back exactly once. Any mismatch, an
+// overload with no F# signature, or a page with no overload fails the run (exit 1), and with it build.sh.
 //
 // Usage: dotnet run --project Overloads -- SITE_DIR METADATA_DIR ASSEMBLY OUT_DIR
 //   SITE_DIR      docs/site (reads src/operators/*.md)
@@ -82,7 +82,8 @@ let fsharpSignatures (assembly: string) (typeNames: string list) : Map<string, F
     let dir = Directory.CreateTempSubdirectory("trill-overloads-")
     try
         let scriptPath = Path.Combine(dir.FullName, "probe.fsx")
-        let source = sprintf "#r @\"%s\"\nopen Microsoft.StreamProcessing\nlet x = 1\n" (Path.GetFullPath assembly)
+        // A verbatim string escapes a quote by doubling it.
+        let source = sprintf "#r @\"%s\"\nopen Microsoft.StreamProcessing\nlet x = 1\n" ((Path.GetFullPath assembly).Replace("\"", "\"\""))
         File.WriteAllText(scriptPath, source)
         let opts, diags =
             checker.GetProjectOptionsFromScript(scriptPath, SourceText.ofString source, assumeDotNetFramework = false, useSdkRefs = true)
@@ -459,20 +460,30 @@ type Block = { Group: string; Id: string; CSharp: ResizeArray<string>; FSharp: R
 /// Reads a written section back: each overload block, the whole id of the group heading it sits under (such as
 /// streamable-map-definition), and the bodies of the csharp and fsharp code fences inside it. The overload open at
 /// each line is tracked: an overload opened inside another, a closing tag with no overload open, a code block outside
-/// an open overload, and an overload or code block still open at the end each fail the run.
+/// an open overload, a code block opened by anything but ```csharp or ```fsharp, and an overload or code block still
+/// open at the end each fail the run.
 let readBack (page: string) (md: string) =
     let blocks = ResizeArray<Block>()
     let mutable group = ""
     let mutable current : Block option = None
-    let mutable fence : (string * Block option * ResizeArray<string>) option = None
+    // (the opening run of backticks or tildes, the language, the overload, the body)
+    let mutable fence : (string * string * Block option * ResizeArray<string>) option = None
+    // Markdown's fences, as DocFX reads them: up to three spaces, then three or more backticks or tildes; a fence
+    // closes on a run of its own character at least as long, with nothing after it.
+    let opener = Regex(@"^ {0,3}(`{3,}|~{3,})(.*)$")
+    let closer = Regex(@"^ {0,3}(`{3,}|~{3,})[ \t]*$")
+    let closes (run: string) line =
+        let c = closer.Match line
+        c.Success && c.Groups.[1].Value.[0] = run.[0] && c.Groups.[1].Value.Length >= run.Length
     for line in md.Split('\n') do
         match fence with
-        | Some (lang, owner, body) when line = "```" ->
-            match owner with
-            | Some b -> (if lang = "csharp" then b.CSharp else b.FSharp).Add(String.Join("\n", body))
-            | None -> ()
+        | Some (run, lang, owner, body) when closes run line ->
+            match owner, lang with
+            | Some b, "csharp" -> b.CSharp.Add(String.Join("\n", body))
+            | Some b, "fsharp" -> b.FSharp.Add(String.Join("\n", body))
+            | _ -> ()
             fence <- None
-        | Some (_, _, body) -> body.Add line
+        | Some (_, _, _, body) -> body.Add line
         | None ->
             let h = Regex.Match(line, "<h3 id=\"overloads-([a-z-]+)\"")
             if h.Success then group <- h.Groups.[1].Value
@@ -488,9 +499,13 @@ let readBack (page: string) (md: string) =
                 match current with
                 | Some _ -> current <- None
                 | None -> problems.Add(sprintf "read back %s.md: a closing </details> with no overload open" page)
-            if line = "```csharp" || line = "```fsharp" then
-                if current.IsNone then problems.Add(sprintf "read back %s.md: a %s code block outside an open overload" page (line.Substring 3))
-                fence <- Some (line.Substring 3, current, ResizeArray())
+            let f = opener.Match line
+            if f.Success then
+                let lang = if line = "```csharp" || line = "```fsharp" then line.Substring 3 else ""
+                if lang = "" then problems.Add(sprintf "read back %s.md: a code block opened by %s, not ```csharp or ```fsharp" page (line.Trim()))
+                if current.IsNone then
+                    problems.Add(sprintf "read back %s.md: %s code block outside an open overload" page (if lang = "" then "an unsupported" else "a " + lang))
+                fence <- Some (f.Groups.[1].Value, lang, current, ResizeArray())
     match current with
     | Some b -> problems.Add(sprintf "read back %s.md: overload %s is still open at the end of the section" page b.Id)
     | None -> ()
@@ -581,6 +596,10 @@ let main argv =
                             problems.Add(sprintf "read back %s.md: %s sits under heading overloads-%s, but its receiver's group is overloads-%s%s"
                                              page b.Id b.Group (key.ToLowerInvariant()) suffix)
                         | _ -> ()
+                        // On a split operator (Select, FollowedByImmediate), each overload must be on its own page.
+                        if not (keep i) then
+                            problems.Add(sprintf "read back %s.md: %s is %s, which belongs on the other page of the %s split"
+                                             page b.Id i.CommentId name)
                         shown.Add((name, i.CommentId))
                     | found -> problems.Add(sprintf "read back %s.md: %s: its C# body is the declaration of %d methods of %s, not one" page b.Id found.Length key)
                 | Some _, cs, fs -> problems.Add(sprintf "read back %s.md: %s has %d C# and %d F# bodies, not one of each" page b.Id cs.Length fs.Length)
@@ -599,5 +618,5 @@ let main argv =
         for p in problems do eprintfn "  %s" p
         1
     else
-        printfn "Overloads: %d pages, %d overloads of Streamable, Properties, Window and FilteredWindow (no other type's methods, such as the pattern interfaces' Detect, are covered); every F# signature matches its C# declaration (parameter names and types, result type, optional and out parameters, generic constraints); each written section, read back, has its overload blocks closed in turn, one C# and one F# body per block, each block under its receiver's group heading, and the F# body the text the C# declaration implies; and every public method of the four types with an operator page's name is read back once" pages.Length total
+        printfn "Overloads: %d pages, %d overloads of Streamable, Properties, Window and FilteredWindow (no other type's methods, such as the pattern interfaces' Detect, are covered); every F# signature matches its C# declaration (parameter names and types, result type, optional and out parameters, generic constraints); each written section, read back, has its overload blocks closed in turn, no code block but one C# and one F# body per block, each block under its receiver's group heading and on its own page of a split operator, and the F# body the text the C# declaration implies; and every public method of the four types with an operator page's name is read back once" pages.Length total
         0

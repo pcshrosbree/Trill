@@ -1094,14 +1094,21 @@ try {
   // light-background file, loaded. In the dark theme the stylesheet swaps in
   // the dark-background file, which the server must then be asked for. The
   // favicon is the fork's square symbol, and the title ends with the site's
-  // name, "Trill documentation".
+  // name, "Trill documentation". The page opens with the OS preference
+  // emulated light, and must show the light theme, so that the switch to dark
+  // below is a real change even where Chrome prefers dark.
   {
     const where = 'mark';
     const problems = [];
     resetErrors();
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+    const opened = served.length;
     await cdp('Page.navigate', { url: `${base}/introduction.html` });
     if (!await settle(`document.readyState === 'complete' && window.docfx?.ready === true`))
       problems.push('introduction.html did not finish loading within 10 seconds');
+    const theme = await mustEvaluate("document.documentElement.getAttribute('data-bs-theme')", `${where}: reading the theme`);
+    if (theme !== 'light' || served.slice(opened).includes(`${prefix}public/brand/lockup-full-colour-dark.svg`))
+      problems.push(`introduction.html opened in the ${theme} theme${theme === 'light' ? ' but asked for the dark-background lockup' : ''}, not the light theme, so the switch to dark proves nothing`);
     const light = `${base}/public/brand/lockup-full-colour-light.svg`, dark = `${base}/public/brand/lockup-full-colour-dark.svg`;
     const icon = `${base}/public/brand/favicon.svg`;
     const mark = await mustEvaluate(`(() => { const l = document.querySelector('#logo');
@@ -1135,7 +1142,8 @@ try {
     if (!swapped.includes(dark)) problems.push(`in the dark theme the logo shows ${swapped}, not ${dark}`);
     if (!served.slice(from).includes(`${prefix}public/brand/lockup-full-colour-dark.svg`))
       problems.push('in the dark theme the page did not ask the server for the dark-background lockup');
-    scenarioEnd(where, problems, 'the top bar shows the lockup, and its dark file in the dark theme; the home link shows only the lockup and Chrome names it "Trill documentation home"; the favicon and the title are the fork\'s');
+    await cdp('Emulation.setEmulatedMedia', { features: [] });
+    scenarioEnd(where, problems, 'opened with the OS preference light, the top bar shows the lockup, and its dark file in the dark theme; the home link shows only the lockup and Chrome names it "Trill documentation home"; the favicon and the title are the fork\'s');
   }
 
   // The Overloads section of each operator page (generated/overloads, and
@@ -1432,7 +1440,7 @@ try {
     await setSaved(null);
     // Copy controls, on a fresh sum.html, never printed, whose signatures come
     // back when the first overload is opened with a click. Each signature must
-    // have the template's control (its classes, title and icon). The first C#
+    // have a control like the template's (its classes, title and icon). The first C#
     // control must copy its signature; after F# is chosen, the first F#
     // control must copy its own.
     await open('operators/sum.html', 'sum.html, copy controls');
@@ -1440,12 +1448,12 @@ try {
     await settle(`(${signatures}).coloured === ${n}`);
     const copies = await mustEvaluate(`(() => { const t = document.querySelector('meta[name="loc:copy"]')?.content;
       const pres = [...document.querySelectorAll('details.trill-overload pre')];
-      return { pres: pres.length, controls: pres.filter(p => { const a = p.querySelector(':scope > a.btn.border-0.code-action[href="#"]');
+      return { pres: pres.length, controls: pres.filter(p => { const a = p.querySelector(':scope > .btn.border-0.code-action');
         return !!a && !!t && a.title === t && !!a.querySelector(':scope > i.bi.bi-clipboard'); }).length }; })()`, `${where}: reading the copy controls`) ?? {};
-    if (copies.pres !== n || copies.controls !== n) problems.push(`sum.html: ${copies.controls} of ${copies.pres} signatures have the template's copy control; want all ${n}`);
+    if (copies.pres !== n || copies.controls !== n) problems.push(`sum.html: ${copies.controls} of ${copies.pres} signatures have a copy control like the template's; want all ${n}`);
     await cdp('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'], origin: new URL(base).origin });
     const copyFrom = async lang => {
-      const control = `document.querySelector('details.trill-overload[open] .tabGroup > section[data-tab=${lang}]:not([hidden]) pre > a.code-action')`;
+      const control = `document.querySelector('details.trill-overload[open] .tabGroup > section[data-tab=${lang}]:not([hidden]) pre > .code-action')`;
       const signatureText = await mustEvaluate(`${control}?.parentElement.querySelector('code').innerText`, `${where}: reading the first ${lang} signature`);
       // The template shows the control only while the pointer is over the code block.
       const overCode = await mustEvaluate(`(() => { const p = ${control}.parentElement; p.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -1462,6 +1470,46 @@ try {
     await copyFrom('csharp');
     await pickTab('fsharp');
     await copyFrom('fsharp');
+    // The keyboard alone, with the pointer away from every signature: Tab
+    // from the chosen F# tab must reach the first F# control, shown while it
+    // has focus; Enter must copy the signature, and the control must keep
+    // focus while it shows the tick.
+    const fsControl = "document.querySelector('details.trill-overload[open] .tabGroup > section[data-tab=fsharp]:not([hidden]) pre > .code-action')";
+    await settle(`!!${fsControl}?.querySelector('i.bi-clipboard')`);
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+    await mustEvaluate("navigator.clipboard.writeText('')", `${where}: clearing the clipboard`);
+    await mustEvaluate("document.querySelector('details.trill-overload[open] .tabGroup > ul > li > a[data-tab=fsharp]').focus()", `${where}: focusing the F# tab`);
+    await key('Tab', KEYS.Tab);
+    const focused = await mustEvaluate(`(() => { const c = ${fsControl}, a = document.activeElement;
+      return { on: !!c && a === c, hovered: !!document.querySelector('details.trill-overload pre:hover'),
+        shown: !!c && c.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && c.getBoundingClientRect().width > 0,
+        at: a?.closest('summary') ? 'a summary' : a?.localName ?? null }; })()`, `${where}: reading the focus after Tab`) ?? {};
+    if (focused.hovered) problems.push('sum.html: the pointer is over a signature, so the keyboard copy proves nothing');
+    else if (!focused.on) problems.push(`sum.html: Tab from the chosen F# tab reaches ${focused.at}, not the first F# copy control`);
+    else if (!focused.shown) problems.push('sum.html: the first F# copy control has focus but is not shown');
+    else {
+      // A button, with the name Chrome computes for it: a focusable link would pass the steps below too.
+      await cdp('Accessibility.enable', {});
+      const controlNode = (await cdp('Runtime.evaluate', { expression: fsControl })).result?.result?.objectId;
+      const controlAx = controlNode ? (await cdp('Accessibility.getPartialAXTree', { objectId: controlNode, fetchRelatives: false })).result?.nodes ?? [] : [];
+      await cdp('Accessibility.disable', {});
+      const tag = await mustEvaluate(`${fsControl}.tagName`, `${where}: reading the first F# copy control's element`);
+      const role = controlAx[0]?.role?.value ?? null, name = controlAx[0]?.name?.value ?? '';
+      if (tag !== 'BUTTON' || role !== 'button' || !name.trim())
+        problems.push(`sum.html: the first F# copy control is a ${tag} with role ${role} and name ${JSON.stringify(name)}, not a button with a name`);
+      const signatureText = await mustEvaluate(`${fsControl}.parentElement.querySelector('code').innerText`, `${where}: reading the first fsharp signature`);
+      for (const type of ['keyDown', 'keyUp'])
+        await cdp('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' ? { text: '\r' } : {}) });
+      await settle(`!!${fsControl}?.querySelector('i.bi-check-lg')`);
+      // Chrome moves focus off an element that stops being focusable only at its next rendering update, so the focus
+      // is read after a short wait (still within the tick's second), and the control must still be focusable then.
+      const copied = await mustEvaluate(`(async () => { await new Promise(r => setTimeout(r, 150)); const c = ${fsControl};
+        return { tick: !!c?.querySelector('i.bi-check-lg'), kept: !!c && document.activeElement === c && !c.matches(':disabled') && c.tabIndex >= 0,
+          text: await navigator.clipboard.readText() }; })()`, `${where}: reading the clipboard after Enter`) ?? {};
+      if (!copied.tick || !signatureText || copied.text !== signatureText)
+        problems.push(`sum.html: Enter on the focused F# copy control ${copied.tick ? 'showed the tick' : 'showed no tick'} and left ${JSON.stringify((copied.text ?? '').slice(0, 60))} on the clipboard, not that signature`);
+      else if (!copied.kept) problems.push('sum.html: the F# copy control lost focus when it showed the tick');
+    }
     for (const e of pageErrors()) problems.push(`sum.html, copy controls: console error: ${e}`);
     await setSaved(null);
     // At a phone's width (375 px), with every overload open, each description on detect.html keeps at least 80 % of
@@ -1525,7 +1573,7 @@ try {
     const pdf = await mustEvaluate(signatures, `${where}: reading sum.html as the PDF build`) ?? {};
     if (pdf.held || pdf.coloured !== n || fetched(from) !== 1) problems.push(`sum.html as DocFX's PDF build: ${pdf.held} held back, ${pdf.coloured} of ${n} coloured, highlighter fetched ${fetched(from)} times; want 0, all, once`);
     await cdp('Emulation.setUserAgentOverride', { userAgent: agent });
-    scenarioEnd(where, problems, `every operator page has its generated section; parsed, each page shows the generated overload ids in order, none inside another, each with one tab group whose C# and F# tabs control their own panels, each panel holding the generated signature; sum.html loads the highlighter only when an overload opens, then colours each of its ${n} signatures; printing first puts them back plain; on a fresh sum.html all ${n} signatures have the template's copy control, and the first C# and the first F# control each copy their signature; where.html colours its signatures when scrolled to; after a failed load from opening an overload out of sight, reopening it loads the highlighter again and colours every signature; links open their overload; F# and C# carry between pages, chosen by click or keyboard (arrows wrap, Home and End select the first and last tabs, Home on the first and End on the last leave the scroll position alone, Alt, Ctrl, Meta and Shift with an arrow, Home or End are not prevented and change nothing, and Tab and Shift+Tab leave the tab list); with storage refusing the tab key, tabs still switch; at 375 px, detect.html's descriptions keep at least 80 % of their list's width and nothing overflows sideways`);
+    scenarioEnd(where, problems, `every operator page has its generated section; parsed, each page shows the generated overload ids in order, none inside another, each with one tab group whose C# and F# tabs control their own panels, each panel holding the generated signature; sum.html loads the highlighter only when an overload opens, then colours each of its ${n} signatures; printing first puts them back plain; on a fresh sum.html all ${n} signatures have a copy control like the template's, and the first C# and the first F# control each copy their signature; with the pointer away, Tab from the F# tab reaches its shown control, a button with a name, and Enter copies the signature while the control keeps focus; where.html colours its signatures when scrolled to; after a failed load from opening an overload out of sight, reopening it loads the highlighter again and colours every signature; links open their overload; F# and C# carry between pages, chosen by click or keyboard (arrows wrap, Home and End select the first and last tabs, Home on the first and End on the last leave the scroll position alone, Alt, Ctrl, Meta and Shift with an arrow, Home or End are not prevented and change nothing, and Tab and Shift+Tab leave the tab list); with storage refusing the tab key, tabs still switch; at 375 px, detect.html's descriptions keep at least 80 % of their list's width and nothing overflows sideways`);
   }
 
   // With the API reference in the index, a search for an operator's name
