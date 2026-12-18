@@ -11,6 +11,8 @@
     <WarningLevel>4</WarningLevel>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <NoWarn>1591</NoWarn> <!-- No need to provide xml documentation for test code -->
+    <NoWarn>$(NoWarn);TRILL0001</NoWarn> <!-- Test code may use the test-only batch ingress (StreamMessageIngress.cs) -->
+
     
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>$(MSBuildThisFileDirectory)..\TrillKey.snk</AssemblyOriginatorKeyFile>
