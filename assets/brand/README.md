@@ -14,6 +14,7 @@ Trill’s windowed-events symbol uses brackets to frame three event bars. Use th
 - **Full colour** is the default for documentation, websites, and slides. On light backgrounds, use Ink with Stream Blue. On dark backgrounds, use Warm Paper with Light Stream Blue.
 - **One colour** is for single-ink printing or other colour-limited uses. Use Ink on light backgrounds and Warm Paper on dark backgrounds.
 - **Reversed** is for a solid, contrasting area when the background is too busy for the logo to sit directly on it. Use the Warm Paper mark on an Ink plate, or the Ink mark on a Warm Paper plate. Keep the minimum clear space inside the plate.
+- **On a plate:** Use the lockup on a plate where the page’s background cannot be known, such as a README that GitHub shows in light and dark themes.
 
 Palette: Ink **#181D25** · Stream Blue **#2A78D6** · Light Stream Blue **#79B7FF** · Warm Paper **#FAF8F2**.
 

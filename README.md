@@ -1,6 +1,6 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/lockup-full-colour-dark.svg">
-  <img src="assets/brand/lockup-full-colour-light.svg" alt="Trill" height="56">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/lockup-plated-dark.svg">
+  <img src="assets/brand/lockup-plated-light.svg" alt="Trill" height="84">
 </picture>
 
 # Trill (maintained fork)
