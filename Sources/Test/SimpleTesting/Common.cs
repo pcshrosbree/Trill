@@ -345,6 +345,7 @@ namespace SimpleTesting
         [TestInitialize]
         public virtual void Setup()
         {
+            ConfigGate.CloseLeakedScopes("when " + this.GetType().Name + " started a test");
             this.confmod = this.modifier.Modify();
             MemoryManager.Free(true);
         }
@@ -374,7 +375,11 @@ namespace SimpleTesting
         internal TestWithConfigSettingsWithoutMemoryLeakDetection(ConfigModifier modifier) => this.modifier = modifier;
 
         [TestInitialize]
-        public virtual void Setup() => this.confmod = this.modifier.Modify();
+        public virtual void Setup()
+        {
+            ConfigGate.CloseLeakedScopes("when " + this.GetType().Name + " started a test");
+            this.confmod = this.modifier.Modify();
+        }
 
         [TestCleanup]
         public virtual void TearDown()
