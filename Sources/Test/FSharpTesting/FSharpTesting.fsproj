@@ -20,6 +20,7 @@
     <Compile Include="KeyTests.fs" />
     <Compile Include="SerializerTests.fs" />
     <Compile Include="CheckpointTests.fs" />
+    <Compile Include="LetTests.fs" />
   </ItemGroup>
 
   <ItemGroup>
