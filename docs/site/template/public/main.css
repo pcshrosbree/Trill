@@ -23,6 +23,16 @@
 #logo { height: 32px; width: auto; }
 [data-bs-theme=dark] #logo { content: url("brand/lockup-full-colour-dark.svg"); }
 
+/* The footer (_appFooter in docfx.json) wraps onto a second line on a narrow screen: the template's fixed height
+   would cut it off. */
+body > footer, body[data-layout] > footer { height: auto; min-height: 60px; }
+
+/* The home page's entry cards (src/index.md): side by side where they fit, one above another on a narrow screen. */
+ul.trill-cards { list-style: none; padding: 0; margin: 1.5rem 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
+ul.trill-cards > li { border: 1px solid var(--bs-border-color); border-radius: .375rem; padding: 1rem; }
+ul.trill-cards > li > a { font-size: 1.125rem; font-weight: 600; }
+ul.trill-cards > li > p { margin: .5rem 0 0; }
+
 /* The Overloads section of an operator page (generated/overloads): one collapsible block per overload. */
 details.trill-overload { border: 1px solid var(--bs-border-color); border-radius: .375rem; margin: .5rem 0; padding: 0 .75rem; }
 details.trill-overload > summary { padding: .5rem 0; cursor: pointer; }

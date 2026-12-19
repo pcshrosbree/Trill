@@ -1,10 +1,10 @@
-- name: "Reading the diagrams"
-  href: introduction.md
 - name: "Operators"
   href: operators/
   topicHref: operators.md
 - name: "Concepts"
   items:
+  - name: "Reading the diagrams"
+    href: introduction.md
   - name: "Row mode and the RowModeReporter hook"
     href: row-mode.md
   - name: "Lambdas must not change their argument"
@@ -15,3 +15,5 @@
     href: scheduler.md
 - name: "API reference"
   href: ../obj/api/
+- name: "GitHub"
+  href: https://github.com/pcshrosbree/Trill

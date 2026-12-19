@@ -1,7 +1,8 @@
 // Browser check of the built site: every URL in urls.txt is served (an
-// article, one of the two redirects, or the contents page toc.html), the
-// menus link to every article, the 404 page works at a nested address, every
-// diagram goes live with no
+// article, the redirect print.html, or the contents page toc.html), the
+// menus link to every article, the 404 page works at a nested address, the
+// home page's diagram, cards, footer and link-preview tags work, the sitemap
+// lists the pages, every diagram goes live with no
 // console error (a live output that differs from catalog.json is reported as
 // one), the index page lists the catalogue's operators, search loads only once
 // a reader uses the search box and then finds pages, every API reference page
@@ -357,14 +358,15 @@ try {
   // the README, in issues and elsewhere point at them. Add to the list; never
   // remove from it.
   const urls = (await readFile(new URL('urls.txt', import.meta.url), 'utf8')).split('\n').map(u => u.trim()).filter(Boolean);
-  // Each must serve an article, except the two old URLs, which must redirect
-  // where they say, and DocFX's contents page for the top bar (toc.html,
+  // Each must serve an article, except the old print URL, which must redirect
+  // to the home page, and DocFX's contents page for the top bar (toc.html,
   // mdBook's contents page before). No other URL may redirect: that would turn
-  // an article into a pointer to another page.
+  // an article into a pointer to another page. The home page, index.html, is
+  // an article.
   // Each body is parsed by the browser's own HTML parser (DOMParser), so a
   // refresh or an article is found however its markup is spelled, and an
   // article inside a comment does not count.
-  const redirects = new Map([['index.html', 'introduction.html'], ['print.html', 'index.html']]);
+  const redirects = new Map([['print.html', 'index.html']]);
   // A refresh's target is resolved as the browser would: against the page's
   // own URL and any <base> in it, so a target that leaves /Trill/ is caught.
   const parse = (body, url) => evaluate(`(() => {
@@ -388,16 +390,18 @@ try {
   }
   if (gone.length) fail(`${gone.length} of ${urls.length} URLs are not served: ${gone.join(', ')}`);
   for (const w of wrong) fail(w);
-  if (!gone.length && !wrong.length) console.log(`ok   all ${urls.length} URLs in urls.txt are served; only ${[...redirects.keys()].join(' and ')} redirect, as they should`);
+  if (!gone.length && !wrong.length) console.log(`ok   all ${urls.length} URLs in urls.txt are served; only ${[...redirects.keys()].join(' and ')} redirects, as it should`);
   // Parsing cannot show that Chrome follows a refresh (one inside <noscript>
-  // is inert while scripts run), so Chrome opens each redirect and must arrive
-  // at the introduction within 3 seconds: index.html directly, print.html by
-  // way of index.html.
-  for (const u of redirects.keys()) {
-    const end = `${base}/introduction.html`;
+  // is inert while scripts run), so Chrome opens the redirect and must arrive
+  // at the home page within 3 seconds, in one hop: the only pages it opens on
+  // the way are print.html and index.html.
+  for (const [u, to] of redirects) {
+    const end = `${base}/${to}`;
     // The 3 seconds run from just before the navigation, on the monotonic clock.
     const deadline = performance.now() + 3000;
     resetErrors();
+    // Each page Chrome opens from here on is a new document (doc), with its address.
+    const firstDoc = doc + 1;
     await cdp('Page.navigate', { url: `${base}/${u}` });
     let at = '';
     let seenAt = Infinity;
@@ -407,9 +411,12 @@ try {
       if (at === end) seenAt = performance.now();
     }
     // The arrival counts only if it was seen within the 3 seconds.
+    const opened = [...docUrl].filter(([d]) => d >= firstDoc).map(([, url]) => url);
     if (at !== end) fail(`${u}: Chrome did not reach ${end} within 3 seconds; last URL: ${at || 'unknown'}`);
     else if (seenAt > deadline) fail(`${u}: Chrome first reported ${end} after the 3-second deadline`);
-    else console.log(`ok   ${u}: Chrome arrives at introduction.html`);
+    else if (opened.length !== 2 || opened[0] !== `${base}/${u}` || opened[1] !== end)
+      fail(`${u}: Chrome opened ${opened.join(', then ')} on the way to ${to}; want ${u}, then ${to}, in one hop`);
+    else console.log(`ok   ${u}: Chrome arrives at ${to} in one hop`);
   }
   // The check-only page is removed before publishing, and the 404 page is no
   // search result: the search index must list neither.
@@ -711,7 +718,7 @@ try {
   const problems404 = [
     ...(base404 === prefix ? [] : [`its base is ${base404 ?? 'missing'}, not ${prefix}`]),
     ...(page?.status === 404 ? [] : [`the page was answered with ${page?.status}, not 404`]),
-    ...(missing.heading === 'Document not found (404)' ? [] : [`the heading is "${missing.heading}"`]),
+    ...(missing.heading === 'Page not found' ? [] : [`the heading is "${missing.heading}"`]),
     ...failed.map(f => `request failed: ${f}`),
     ...(missing.sheets.length >= 2 && missing.sheets.every(n => n > 0) ? [] : [`stylesheet rules ${JSON.stringify(missing.sheets)}`]),
     ...(introBar && missing.bar === introBar ? [] : [`top bar "${missing.bar}", on the introduction "${introBar}"`]),
@@ -728,10 +735,16 @@ try {
 
   // The navigation readers get is drawn by the template's script; each menu is
   // checked on its own, as drawn. The top bar on the introduction must link to
-  // exactly the articles outside operators/ (operators.html among them), and
+  // exactly the articles outside operators/ (operators.html among them) but
+  // the home page, which its logo links, and the repository on GitHub; and
   // the sidebar on the page its Operators link opens must link to exactly
   // operators.html and every operator page. Links are compared as full URLs,
-  // so a link off the site is caught, and each needs a label that is not blank.
+  // so any other link off the site is caught, and each needs a label that is
+  // not blank. The top bar's entries must be, in order, each with its own
+  // destination: Operators (operators.html), Concepts (a menu of its five
+  // pages in order, "Reading the diagrams", the introduction, first), API
+  // reference (its first page) and GitHub (the repository). The logo must
+  // link the home page, on the introduction and on where.html.
   const links = sel => evaluate(`[...document.querySelectorAll('${sel}')].filter(a => !a.getAttribute('href').startsWith('#'))
     .map(a => [a.href, a.textContent.trim()])`);
   const menuProblems = (menu, found, want) => {
@@ -743,7 +756,8 @@ try {
     ];
   };
   const articles = urls.filter(u => !['index.html', 'print.html', '404.html', 'toc.html'].includes(u));
-  const wantBar = articles.filter(u => !u.startsWith('operators/')).map(u => `${base}/${u}`);
+  const gitHub = 'https://github.com/pcshrosbree/Trill';
+  const wantBar = [...articles.filter(u => !u.startsWith('operators/')).map(u => `${base}/${u}`), gitHub];
   const wantSide = articles.filter(u => u === 'operators.html' || u.startsWith('operators/')).map(u => `${base}/${u}`);
   // A reader must also be able to reach the links: each of the top bar's
   // menus is opened with a real click, and every top-bar link must be visible
@@ -824,6 +838,27 @@ try {
   const apiLinks = barLinks.filter(([href]) => href === `${base}/api/Microsoft.StreamProcessing.html`).length;
   const apiInMenu = await evaluate(`[...document.querySelectorAll('#navbar .dropdown-menu a[href]')].some(a => a.href === '${base}/api/Microsoft.StreamProcessing.html')`);
   if (apiLinks !== 1 || apiInMenu) navProblems.push(`top bar: ${apiLinks} links to the API reference${apiInMenu ? ', one inside a menu' : ''}; want one, at the top level`);
+  // Each top-level entry as [its label, its own destination], or, for a menu,
+  // [its label, null, its links in order, each as [label, destination]].
+  const barShape = await evaluate(`[...document.querySelectorAll('#navbar ul.navbar-nav > li')].map(li => {
+    const top = li.querySelector(':scope > a'), menu = li.querySelector(':scope > ul.dropdown-menu');
+    const label = top?.textContent.trim() ?? null;
+    return menu ? [label, null, [...menu.querySelectorAll('a[href]')].map(a => [a.textContent.trim(), a.href])] : [label, top?.href ?? null];
+  })`) ?? [];
+  const wantShape = [
+    ['Operators', `${base}/operators.html`],
+    ['Concepts', null, [['Reading the diagrams', 'introduction.html'], ['Row mode and the RowModeReporter hook', 'row-mode.html'],
+      ['Lambdas must not change their argument', 'lambdas.html'], ['How Trill compares keys and payloads', 'equality.html'],
+      ['The scheduler: call Stop() before the program exits', 'scheduler.html']].map(([label, page]) => [label, `${base}/${page}`])],
+    ['API reference', `${base}/api/Microsoft.StreamProcessing.html`],
+    ['GitHub', gitHub],
+  ];
+  if (JSON.stringify(barShape) !== JSON.stringify(wantShape))
+    navProblems.push(`top bar: the entries are ${JSON.stringify(barShape)}; want ${JSON.stringify(wantShape)}`);
+  // The logo is the top bar's link to the home page, here and one folder down (below).
+  const logoLink = "document.querySelector('a.navbar-brand')?.href ?? null";
+  const logoIntro = await evaluate(logoLink);
+  if (logoIntro !== `${base}/index.html`) navProblems.push(`introduction.html: the logo links ${logoIntro}; want ${base}/index.html`);
   const operatorsLink = `[...document.querySelectorAll('#navbar a[href]')].find(a => a.href === '${base}/operators.html')`;
   if (await evaluate(`!!${operatorsLink}`)) {
     await click(operatorsLink);
@@ -835,6 +870,8 @@ try {
   resetErrors();
   await cdp('Page.navigate', { url: `${base}/operators/where.html` });
   navProblems.push(...await sidebar('operators/where.html'));
+  const logoWhere = await evaluate(logoLink);
+  if (logoWhere !== `${base}/index.html`) navProblems.push(`operators/where.html: the logo links ${logoWhere}; want ${base}/index.html`);
   // Let where.html's diagram finish loading before leaving, so that none of
   // its requests is cut off by the next navigation.
   let whereLive = false;
@@ -846,7 +883,7 @@ try {
   for (const p of navProblems) fail(`navigation: ${p}`);
   for (const e of pageErrors()) fail(`operators/where.html: console error: ${e}`);
   if (!navProblems.length)
-    console.log(`ok   navigation: the top bar shows its ${wantBar.length} pages; clicking Operators opens the sidebar of all ${wantSide.length}, on operators.html and on where.html`);
+    console.log(`ok   navigation: the top bar shows its ${wantBar.length} links, its entries in order with their own destinations, and the logo links the home page; clicking Operators opens the sidebar of all ${wantSide.length}, on operators.html and on where.html`);
 
   // Search starts only when a reader first uses the search box (main.js in
   // template/public). A cold load of operators/join.html, waited on until its
@@ -1148,6 +1185,191 @@ try {
       problems.push('in the dark theme the page did not ask the server for the dark-background lockup');
     await cdp('Emulation.setEmulatedMedia', { features: [] });
     scenarioEnd(where, problems, 'opened with the OS preference light, the top bar shows the lockup, and its dark file in the dark theme; the home link shows only the lockup and Chrome names it "Trill documentation home"; the favicon and the title are the fork\'s');
+  }
+
+  // The home page (src/index.md), and what every article shares with it. The
+  // values expected come from docfx.json beside this script: the footer
+  // (_appFooter), the description (_description), the site's published
+  // address (_siteUrl, which GitHub Pages serves at /Trill/, as the server
+  // here does) and the link-preview image under it (_ogImagePath).
+  const meta = JSON.parse(await readFile(new URL('docfx.json', import.meta.url), 'utf8')).build?.globalMetadata ?? {};
+  const siteUrl = meta._siteUrl ?? '';
+  // The server's address for a published address under the site, or null.
+  const local = url => siteUrl.startsWith('https://') && siteUrl.endsWith(prefix) && url?.startsWith(siteUrl)
+    ? `${base}/${url.slice(siteUrl.length)}` : null;
+  // Null if the address is answered with 200 and one article that is not
+  // empty, and no refresh; otherwise what is wrong.
+  const servesArticle = async url => {
+    const r = await fetch(url);
+    if (r.status !== 200) return `${url} is answered with ${r.status}`;
+    const { targets = ['?'], articles = [] } = await parse(await r.text(), url) ?? {};
+    if (targets.length) return `${url} redirects`;
+    return articles.length !== 1 || !articles[0] ? `${url} has ${articles.length ? 'an empty article' : 'no article'}` : null;
+  };
+
+  // The home page must load with no console error, and its Where diagram must
+  // go live, keep every glyph inside it, and answer a reader's drag: moving
+  // b:2 from [3, 9) three ticks on must put an event at [6, 12) in the
+  // output. Its three cards must link, in order, to the introduction, the
+  // operator index and the API reference's first page, each served with one
+  // article; each card has a title, which is its one link, and a sentence. At
+  // a phone's width of 375 pixels the cards must stand one above another,
+  // nothing may extend past the right edge, and the footer must hold all of
+  // its text.
+  {
+    const where = 'home page';
+    const problems = [];
+    const { total, live } = await visit('index.html');
+    if (!total || live !== total) problems.push(`${where}: ${live ?? 0} of ${total ?? 0} diagrams went live`);
+    problems.push(...(await geometryProblems()).map(c => `${where}: ${c}`));
+    const b2 = "[...document.querySelectorAll('.trill-marbles g.ev')].find(g => g.querySelector('title')?.textContent.startsWith('[3, 9)  b:2'))";
+    if (!await evaluate(`!!${b2}`)) problems.push(`${where}: the diagram has no input b:2 at [3, 9) to drag`);
+    else {
+      await drag(`${b2}.querySelector('.fill')`, 3);
+      const out = await evaluate("JSON.parse(document.querySelector('.trill-marbles').dataset.output)") ?? [];
+      if (!out.some(e => e.start === 6 && e.end === 12))
+        problems.push(`${where}: after a 3-tick drag of b:2 the output is ${JSON.stringify(out)}; want an event at [6, 12)`);
+      const states = await evaluate("[...document.querySelectorAll('.trill-marbles')].map(d => d.dataset.ready)") ?? [];
+      if (!states.length || states.some(s => s !== 'live')) problems.push(`${where}: after the drag the diagrams are ${states.join(', ') || 'gone'}, not live`);
+    }
+    problems.push(...pageErrors().map(e => `${where}: console error: ${e}`));
+    const cards = await evaluate(`[...document.querySelectorAll('article ul.trill-cards > li')].map(li => ({
+      links: [...li.querySelectorAll('a[href]')].map(a => a.href), title: li.querySelector(':scope > a')?.textContent.trim() ?? '',
+      text: li.querySelector(':scope > p')?.textContent.trim() ?? '' }))`) ?? [];
+    const wantCards = ['introduction.html', 'operators.html', 'api/Microsoft.StreamProcessing.html'].map(u => `${base}/${u}`);
+    if (cards.length !== wantCards.length) problems.push(`${where}: ${cards.length} cards; want ${wantCards.length}`);
+    for (const [i, want] of wantCards.entries()) {
+      const card = cards[i];
+      if (!card) continue;
+      if (!card.title || !card.text) problems.push(`${where}: card ${i + 1} has the title "${card.title}" and the text "${card.text}"; want both`);
+      if (card.links.length !== 1 || card.links[0] !== want) problems.push(`${where}: card ${i + 1} links ${JSON.stringify(card.links)}; want only ${want}`);
+      else {
+        const wrong = await servesArticle(want);
+        if (wrong) problems.push(`${where}: card ${i + 1}: ${wrong}`);
+      }
+    }
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 375, height: 800, deviceScaleFactor: 1, mobile: true });
+    await visit('index.html');
+    const narrow = await evaluate(`(() => { const f = document.querySelector('body > footer');
+      const r = [...document.querySelectorAll('article ul.trill-cards > li')].map(li => li.getBoundingClientRect());
+      return { viewport: innerWidth, scrollWidth: document.documentElement.scrollWidth, cards: r.length,
+        stacked: r.every((b, i) => i === 0 || b.top >= r[i - 1].bottom),
+        footer: f && { content: f.scrollHeight, box: f.clientHeight } }; })()`) ?? {};
+    await cdp('Emulation.clearDeviceMetricsOverride', {});
+    if (narrow.viewport !== 375 || !(narrow.scrollWidth <= narrow.viewport))
+      problems.push(`${where} at 375 px: the page is ${narrow.scrollWidth} px wide in a ${narrow.viewport} px viewport`);
+    if (!narrow.cards || !narrow.stacked) problems.push(`${where} at 375 px: the ${narrow.cards ?? 0} cards do not stand one above another`);
+    if (!narrow.footer || narrow.footer.content > narrow.footer.box)
+      problems.push(`${where} at 375 px: the footer's content is ${narrow.footer?.content} px high in a box of ${narrow.footer?.box} px`);
+    scenarioEnd(where, problems, 'loads with no console error; its Where diagram goes live, fits, and a drag of b:2 moves its output to [6, 12); its three cards link the introduction, the operator index and the API reference, each an article; at 375 px the cards stack, nothing overflows sideways and the footer holds its text');
+  }
+
+  // Every article shows the footer from docfx.json, which must link the licence
+  // and the repository, and carries the description and the link-preview
+  // (Open Graph) tags, one of each: og:title, not empty; og:description, the
+  // description; og:type, website; og:url, the page's own published address;
+  // and og:image, an address under the site's that the site serves with the
+  // bytes of the brand's banner, assets/brand/banner-full-colour-1280x640.png,
+  // unchanged. A sample of pages is read, one of each kind, each parsed by
+  // the browser's own HTML parser; the 404 page is read as served at a
+  // missing address.
+  {
+    const where = 'footer and page metadata';
+    const problems = [];
+    const footer = await evaluate(`(() => { const d = new DOMParser().parseFromString(${JSON.stringify(`<footer>${meta._appFooter ?? ''}</footer>`)}, 'text/html');
+      return { text: d.body.textContent.replace(/\\s+/g, ' ').trim(), links: [...d.querySelectorAll('a[href]')].map(a => a.getAttribute('href')) }; })()`) ?? {};
+    for (const want of ['https://github.com/pcshrosbree/Trill/blob/master/LICENSE', gitHub])
+      if (!footer.links?.includes(want)) problems.push(`${where}: the footer in docfx.json does not link ${want}`);
+    if (!meta._description?.trim()) problems.push(`${where}: docfx.json gives no description`);
+    if (!local(siteUrl)) problems.push(`${where}: the site's address in docfx.json, "${siteUrl}", is not an https address ending ${prefix}`);
+    const image = siteUrl + (meta._ogImagePath ?? '');
+    const sample = ['index.html', 'introduction.html', 'operators/where.html', 'api/Microsoft.StreamProcessing.html', 'a/b/missing.html'];
+    for (const page of sample) {
+      const body = await (await fetch(`${base}/${page}`)).text();
+      const got = await evaluate(`(() => { const d = new DOMParser().parseFromString(${JSON.stringify(body)}, 'text/html');
+        const f = d.querySelector('body > footer');
+        const m = sel => [...d.querySelectorAll(sel)].map(x => x.getAttribute('content'));
+        return { footer: f && { text: f.textContent.replace(/\\s+/g, ' ').trim(), links: [...f.querySelectorAll('a[href]')].map(a => a.getAttribute('href')) },
+          description: m('meta[name=description]'), title: m('meta[property="og:title"]'), ogDescription: m('meta[property="og:description"]'),
+          type: m('meta[property="og:type"]'), url: m('meta[property="og:url"]'), image: m('meta[property="og:image"]') }; })()`) ?? {};
+      const at = `${where}: ${page}`;
+      if (JSON.stringify(got.footer) !== JSON.stringify(footer)) problems.push(`${at}: the footer is ${JSON.stringify(got.footer)}; want ${JSON.stringify(footer)}`);
+      const one = (name, found, want) => {
+        if (found?.length !== 1 || (want === undefined ? !found[0]?.trim() : found[0] !== want))
+          problems.push(`${at}: ${name} is ${JSON.stringify(found)}; want ${want === undefined ? 'one that is not empty' : JSON.stringify(want)}`);
+      };
+      one('the description', got.description, meta._description);
+      one('og:title', got.title);
+      one('og:description', got.ogDescription, meta._description);
+      one('og:type', got.type, 'website');
+      one('og:url', got.url, `${siteUrl}${page === 'a/b/missing.html' ? '404.html' : page}`);
+      one('og:image', got.image, image);
+    }
+    // The image, as the site serves it.
+    const banner = await readFile(new URL('../../assets/brand/banner-full-colour-1280x640.png', import.meta.url));
+    const r = local(image) && await fetch(local(image));
+    const served = r?.status === 200 ? Buffer.from(await r.arrayBuffer()) : null;
+    if (!served?.equals(banner))
+      problems.push(`${where}: og:image ${image} is ${!r ? 'not under the site\'s address' : r.status !== 200 ? `answered with ${r.status}` : 'served with other bytes'}; want the brand's banner, unchanged`);
+    scenarioEnd(where, problems, `${sample.join(', ')} show the footer from docfx.json, which links the licence and the repository, and carry the description, og:title, og:description, og:type, og:url and og:image; the site serves ${image} as the brand's banner, unchanged`);
+  }
+
+  // DocFX's sitemap (build.sitemap in docfx.json), from which build.sh drops
+  // the 404 page and the check-only page: every address in it must be under
+  // the site's published address and name a file the site has, and it must
+  // list the home page and every operator page, and neither the 404 page nor
+  // any page under check/. build.sh also drops DocFX's lastmod dates (the
+  // build's time, on a 12-hour clock): none may remain.
+  {
+    const where = 'sitemap';
+    const problems = [];
+    const xml = await readFile(join(root, 'sitemap.xml'), 'utf8').catch(() => null);
+    if (xml === null) problems.push(`${where}: sitemap.xml is missing`);
+    else {
+      const { locs = [], lastmods, error = 'nothing was parsed' } = await evaluate(`(() => {
+        const d = new DOMParser().parseFromString(${JSON.stringify(xml.replace(/^\uFEFF/, ''))}, 'application/xml');
+        return { error: d.querySelector('parsererror')?.textContent.slice(0, 200) ?? null,
+          locs: [...d.getElementsByTagNameNS('http://www.sitemaps.org/schemas/sitemap/0.9', 'loc')].map(l => l.textContent.trim()),
+          lastmods: d.getElementsByTagNameNS('*', 'lastmod').length }; })()`) ?? {};
+      if (error) problems.push(`${where}: sitemap.xml does not parse: ${error}`);
+      if (lastmods !== 0) problems.push(`${where}: it has ${lastmods} lastmod dates; want none`);
+      const listed = [];
+      for (const loc of locs) {
+        if (!local(loc)) { problems.push(`${where}: it lists ${loc}, which is not under ${siteUrl}`); continue; }
+        const rel = loc.slice(siteUrl.length);
+        listed.push(rel);
+        if (rel === '404.html' || rel.startsWith('check/')) problems.push(`${where}: it lists ${rel}`);
+        else if (!(await stat(join(root, rel)).catch(() => null))?.isFile()) problems.push(`${where}: it lists ${rel}, which the site does not have`);
+      }
+      const operatorPages = (await readdir(join(root, 'operators'))).filter(f => f.endsWith('.html') && f !== 'toc.html').map(f => `operators/${f}`);
+      for (const p of ['index.html', ...operatorPages]) if (!listed.includes(p)) problems.push(`${where}: it does not list ${p}`);
+    }
+    scenarioEnd(where, problems, 'every address in sitemap.xml is under the site\'s and names a file the site has; it lists the home page and every operator page, and neither the 404 page nor a check-only page; it has no lastmod dates');
+  }
+
+  // GitHub Pages answers a missing address at any depth with 404.html, so the
+  // 404 page's links must not depend on the address. Two folders down, at
+  // a/b/missing.html, the page must load every file it asks for, and its
+  // article's links must be the home page and the operator index, each served
+  // with one article.
+  {
+    const where = '404 page at a/b/missing.html';
+    const problems = [];
+    resetErrors(); requests = [];
+    const loader = (await cdp('Page.navigate', { url: `${base}/a/b/missing.html` })).result?.loaderId;
+    if (!await settle(navReady)) problems.push(`${where}: the top bar and the search box did not load within 10 seconds`);
+    const own = requests.filter(r => r.loader === loader);
+    const page = own.find(r => r.type === 'Document');
+    if (page?.status !== 404) problems.push(`${where}: the page was answered with ${page?.status}, not 404`);
+    problems.push(...own.filter(r => r !== page && r.status !== 200).map(r => `${where}: request failed: ${r.url} (${r.status})`));
+    const links = await evaluate("[...document.querySelectorAll('article a[href]')].filter(a => !a.getAttribute('href').startsWith('#')).map(a => a.href)") ?? [];
+    const want = [`${base}/index.html`, `${base}/operators.html`];
+    if (JSON.stringify(links) !== JSON.stringify(want)) problems.push(`${where}: the article links ${JSON.stringify(links)}; want ${JSON.stringify(want)}`);
+    else for (const u of want) {
+      const wrong = await servesArticle(u);
+      if (wrong) problems.push(`${where}: ${wrong}`);
+    }
+    scenarioEnd(where, problems, `every file the page asks for loads, and its links lead to ${want.join(' and ')}, each an article`);
   }
 
   // The Overloads section of each operator page (generated/overloads, and

@@ -7,11 +7,13 @@
 #      with DocFX pinned in dotnet-tools.json. The API reference is built from it.
 #   3. Generate each operator page's Overloads section from the same build, into generated/overloads,
 #      with Overloads/. It fails if any F# signature disagrees with its C# declaration.
-#   4. Build the site with DocFX.
+#   4. Check that template/layout/_master.tmpl is still the pinned DocFX's layout, apart from the site's lines, and
+#      build the site with DocFX.
 #   5. Copy the published _framework/ next to the widget script in the site.
 #   6. Remove the template's source maps, which no page loads.
 #   7. Make the 404 page's links work at any address under the site's base, /Trill/.
-#   8. Check that the template still loads its highlighter from the file main.js names.
+#   8. Drop the 404 page and the check-only page, and every entry's lastmod date, from the sitemap.
+#   9. Check that the template still loads its highlighter from the file main.js names.
 #
 # Run docs/site/DiagramTests first: it checks that src/marbles/catalog.json,
 # which the pages draw before Trill loads, matches the engine.
@@ -28,6 +30,21 @@ rm -rf "$here/obj/api" "$here/generated" "$here/_site"
 dotnet build "$here/Overloads/Overloads.fsproj" -c Release --disable-build-servers -nodeReuse:false
 dotnet "$here/Overloads/bin/Release/net10.0/Overloads.dll" "$here" "$here/obj/api" \
   "$here/../../bin/Release/net10.0/Microsoft.StreamProcessing.dll" "$here/generated/overloads"
+# template/layout/_master.tmpl is the pinned DocFX's own layout with the site's lines added, each ending {{!trill}}.
+# Without those lines it must still be DocFX's, so that a new DocFX version cannot be built with an old copy of its layout.
+docfx_version="$(grep -o -E '"version": "[0-9][0-9.]*"' "$here/dotnet-tools.json" | grep -o -E '[0-9][0-9.]*')"
+# The restore above used NuGet's global-packages folder: NUGET_PACKAGES, else a NuGet.Config's globalPackagesFolder,
+# else ~/.nuget/packages. Ask NuGet for it, from here, so the same configuration files apply.
+if ! nuget_packages="$(cd "$here" && dotnet nuget locals global-packages --list | sed -n -e 's/^global-packages: //p')" \
+    || [ -z "$nuget_packages" ]; then
+  echo "build.sh: could not read NuGet's global-packages folder from dotnet nuget locals global-packages --list" >&2
+  exit 1
+fi
+docfx_master="${nuget_packages%/}/docfx/$docfx_version/templates/modern/layout/_master.tmpl"
+if ! grep -v -F '{{!trill}}' "$here/template/layout/_master.tmpl" | cmp -s - "$docfx_master"; then
+  echo "build.sh: template/layout/_master.tmpl without its {{!trill}} lines is not DocFX $docfx_version's $docfx_master" >&2
+  exit 1
+fi
 (cd "$here" && dotnet docfx build docfx.json --warningsAsErrors)
 rm -rf "$here/_site/marbles/_framework"
 cp -r "$here/obj/marbles-publish/wwwroot/_framework" "$here/_site/marbles/_framework"
@@ -49,6 +66,28 @@ for want in "<base href=\"$site_base\">" "<meta name=\"docfx:navrel\" content=\"
     exit 1
   fi
 done
+
+# DocFX's sitemap lists every built article. Drop the 404 page and the check-only pages, which CI does not publish.
+# Each entry is a <url> block of lines, with its address on the line after <url>. Exactly the entries matched must go:
+# grep -c exits 1 when it counts nothing, so its count is kept either way.
+loc_skip="<loc>https\?://[^/<]*${site_base}\(404\.html\|check/[^<]*\)</loc>"
+urls_before="$(grep -c -e '^ *<url>$' "$here/_site/sitemap.xml" || true)"
+urls_skipped="$(grep -c -e "${loc_skip}" "$here/_site/sitemap.xml" || true)"
+sed -i -e "/^ *<url>\$/{N;\\%${loc_skip}\$%{:a;N;\\%</url>\$%!ba;d}}" "$here/_site/sitemap.xml"
+urls_after="$(grep -c -e '^ *<url>$' "$here/_site/sitemap.xml" || true)"
+if [ "$urls_after" -ne $((urls_before - urls_skipped)) ] || grep -q -e "${loc_skip}" "$here/_site/sitemap.xml" \
+    || ! grep -q -F "<loc>" "$here/_site/sitemap.xml"; then
+  echo "build.sh: the sitemap's format changed; could not drop the 404 and check-only pages from it" \
+    "($urls_before entries, $urls_skipped to drop, $urls_after left)" >&2
+  exit 1
+fi
+# DocFX stamps every entry with the build's time, on a 12-hour clock, so the date is both wrong and the same for every
+# page. lastmod is optional in the sitemap protocol: drop it.
+sed -i -e '/^ *<lastmod>[^<]*<\/lastmod>$/d' "$here/_site/sitemap.xml"
+if grep -q -F "<lastmod" "$here/_site/sitemap.xml"; then
+  echo "build.sh: the sitemap's format changed; could not drop its lastmod dates" >&2
+  exit 1
+fi
 
 # main.js loads the template's highlighter itself, by file name, when a reader first opens an overload. A new DocFX
 # version can rename that file: fail here rather than leave the signatures uncoloured.

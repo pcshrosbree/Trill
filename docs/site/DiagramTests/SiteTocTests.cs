@@ -6,7 +6,7 @@ namespace TrillDocs.Tests;
 /// <summary>
 /// The navigation, read from the top bar (src/toc.yml) through the folder entries that open each sidebar, lists every
 /// page under src/ exactly once, and every entry names a page or a folder that exists, except the generated API
-/// reference (ApiReference below). DocFX builds every Markdown file
+/// reference (ApiReference below) and the repository on GitHub (GitHub below). DocFX builds every Markdown file
 /// it is given, listed or not, so without this a page could be published but unreachable.
 /// </summary>
 [TestClass]
@@ -15,15 +15,21 @@ public sealed class SiteTocTests
     static string Src([CallerFilePath] string here = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "src"));
 
     // The only line forms the navigation uses, each a YAML form with one meaning: a name in double quotes with no
-    // escapes, and a path made of letters, digits, '.', '-', '_' and '/'. Any other line fails the test, so an entry
-    // cannot escape the checks by being spelled another way (a comment, a block scalar, a flow mapping, a tab).
-    static readonly Regex Name = new(@"^(?<indent> *)- name: ""[^""\\]*[^""\\\s][^""\\]*""$");
-    static readonly Regex Link = new(@"^(?<indent> +)(?<key>href|topicHref): (?<value>[A-Za-z0-9._][A-Za-z0-9._/-]*)$");
+    // escapes, and a path made of letters, digits, '.', '-', '_' and '/', or the one address off the site, GitHub
+    // below. Any other line fails the test, so an entry cannot escape the checks by being spelled another way (a
+    // comment, a block scalar, a flow mapping, a tab).
+    static readonly Regex Name = new(@"^(?<indent> *)- name: ""(?<name>[^""\\]*[^""\\\s][^""\\]*)""$");
+    static readonly Regex Link = new(@"^(?<indent> +)(?<key>href|topicHref): (?<value>https://github\.com/pcshrosbree/Trill|[A-Za-z0-9._][A-Za-z0-9._/-]*)$");
     static readonly Regex Items = new(@"^(?<indent> +)items:$");
 
-    // The pages kept out of the navigation on purpose: the 404 page, and the two old URLs that redirect.
+    // The pages kept out of the navigation on purpose: the 404 page, the home page (the top bar's logo leads to it),
+    // and the old URL that redirects to the home page.
     static readonly string[] OffNavigation = ["404.md", "index.md", "print.md"];
-    static readonly string[] Redirects = ["index.md", "print.md"];
+    static readonly string[] Redirects = ["print.md"];
+
+    // The top bar's link to the repository, the one entry that leaves the site. The top bar must link it exactly
+    // once, at its top level, named "GitHub", with no topicHref and no items.
+    const string GitHub = "https://github.com/pcshrosbree/Trill";
 
     // The top bar's API reference. DocFX writes its pages and their toc.yml into obj/api when it builds the site, from
     // the built assembly (the metadata section of docfx.json), so the folder does not exist when this test runs. The
@@ -31,10 +37,11 @@ public sealed class SiteTocTests
     // checks that its sidebar lists every page built there.
     const string ApiReference = "../obj/api/";
 
-    sealed class Entry(int column, int line)
+    sealed class Entry(int column, int line, string name)
     {
         public int Column { get; } = column;
         public int Line { get; } = line;
+        public string Name { get; } = name;
         public string? Href, TopicHref;
         public bool HasItems;
         public int Children;
@@ -67,7 +74,7 @@ public sealed class SiteTocTests
                     continue;
                 }
                 if (parent is not null) parent.Children++;
-                var entry = new Entry(column, i + 1);
+                var entry = new Entry(column, i + 1, n.Groups["name"].Value);
                 entries.Add(entry);
                 open.Add(entry);
                 continue;
@@ -117,6 +124,7 @@ public sealed class SiteTocTests
         var visited = new HashSet<string>();
         var queue = new Queue<string>([Path.Combine(src, "toc.yml")]);
         var apiEntries = 0;
+        var gitHubEntries = 0;
         while (queue.Count > 0)
         {
             var toc = queue.Dequeue();
@@ -139,6 +147,14 @@ public sealed class SiteTocTests
                     apiEntries++;
                     if (label != "toc.yml" || entry.Column != 0) problems.Add($"{where}: the API reference may be linked only from the top bar's top level");
                     if (entry.TopicHref is not null || entry.HasItems) problems.Add($"{where}: the API reference entry has a topicHref or items");
+                    continue;
+                }
+                if (entry.Href == GitHub)
+                {
+                    gitHubEntries++;
+                    if (label != "toc.yml" || entry.Column != 0) problems.Add($"{where}: GitHub may be linked only from the top bar's top level");
+                    if (entry.TopicHref is not null || entry.HasItems) problems.Add($"{where}: the GitHub entry has a topicHref or items");
+                    if (entry.Name != "GitHub") problems.Add($"{where}: the GitHub entry is named \"{entry.Name}\", not \"GitHub\"");
                     continue;
                 }
                 var target = Path.GetFullPath(Path.Combine(dir, entry.Href));
@@ -170,7 +186,7 @@ public sealed class SiteTocTests
 
         var pages = Directory.EnumerateFiles(src, "*.md", SearchOption.AllDirectories)
             .Select(f => Relative(src, f)).OrderBy(p => p, StringComparer.Ordinal).ToList();
-        // Only the two old URLs redirect: a redirect_url key in any other page's front matter would turn an article
+        // Only the old print URL redirects: a redirect_url key in any other page's front matter would turn an article
         // into a redirect. (The site check also refuses a redirect in any other built page.)
         foreach (var page in pages)
         {
@@ -185,6 +201,7 @@ public sealed class SiteTocTests
         problems.AddRange(OffNavigation.Where(p => !pages.Contains(p)).Select(p => $"{p} is missing"));
         problems.AddRange(articles.Where(p => !listed.Contains(p)).Select(p => $"{p} is not in the navigation"));
         if (apiEntries != 1) problems.Add($"the navigation links the API reference {apiEntries} times; want once");
+        if (gitHubEntries != 1) problems.Add($"the navigation links GitHub {gitHubEntries} times; want once");
         Assert.AreEqual(0, problems.Count, string.Join("; ", problems));
         Assert.IsTrue(articles.Count > 50, $"only {articles.Count} pages found under {src}");
     }
