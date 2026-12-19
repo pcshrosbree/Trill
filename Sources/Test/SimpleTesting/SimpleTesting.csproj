@@ -11,7 +11,7 @@
     <PackageReference Include="MSTest.TestAdapter" />
     <PackageReference Include="MSTest.TestFramework" />
     <PackageReference Include="Newtonsoft.Json" />
-    <PackageReference Include="FSharp.Core" VersionOverride="10.1.404" />
+    <PackageReference Include="FSharp.Core" VersionOverride="10.1.405" />
   </ItemGroup>
 
   <!--
