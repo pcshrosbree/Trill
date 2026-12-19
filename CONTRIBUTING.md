@@ -44,11 +44,13 @@ The diagram tests read the tag `verification-snapshot-2` with git, and a clone w
 
 ## Contributor agreement
 
-**OPEN: the maintainer's decision.** What a contributor must agree to before a pull request can land, including whether to say when AI assistance was used, is not settled yet.
+Unless you say otherwise in your pull request, a contribution you submit for inclusion in this repository is licensed under the [MIT licence](LICENSE), with no additional terms or conditions. There is no contributor licence agreement to sign and no sign-off line to add.
+
+If AI tools wrote a substantial part of your change, please say so in the pull request. This does not stop a change from landing.
 
 ## Code of conduct
 
-**OPEN: the maintainer's decision.** The code of conduct this project follows is not settled yet.
+This project follows the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md). By taking part, you agree to follow it. Report unacceptable behaviour to the maintainer at <trill@rydra.dev>.
 
 ## AI assistance
 
@@ -56,4 +58,4 @@ The maintainer's own changes are prepared with AI assistance (Anthropic Claude, 
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). The Trill logo in `assets/brand` is not; see its [README](assets/brand/README.md).
+The code is under the [MIT licence](LICENSE). The Trill logo in `assets/brand` is not; see its [README](assets/brand/README.md). [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), adapted from the Contributor Covenant 2.1, is under CC BY 4.0.
