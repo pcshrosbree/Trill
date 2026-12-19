@@ -345,6 +345,7 @@ namespace SimpleTesting
         [TestInitialize]
         public virtual void Setup()
         {
+            ConfigGate.CloseLeakedScopes("when " + this.GetType().Name + " started a test");
             this.confmod = this.modifier.Modify();
             MemoryManager.Free(true);
         }
@@ -353,13 +354,35 @@ namespace SimpleTesting
         public virtual void TearDown()
         {
             var cm = System.Threading.Interlocked.Exchange(ref this.confmod, null);
-            if (cm != null) { cm.Dispose(); }
+            Exception closeFailure = null;
+            try
+            {
+                if (cm != null) { cm.Dispose(); }
+            }
+            catch (Exception e)
+            {
+                // Not rethrown yet: a caller's exception filter would run before the audit below.
+                closeFailure = e;
+            }
+
+            // The audit runs after the close, even if the close threw, as it does when a test left a nested scope
+            // open; if both fail, both are reported.
             var leaked = MemoryManager.Leaked().Any();
             var msg = string.Empty;
             if (leaked)
             {
                 msg = "Memory Leak!\n" + MemoryManager.GetStatusReport();
+                if (closeFailure != null)
+                {
+                    throw new AggregateException("Closing the test's Config scope failed, and memory leaked.", closeFailure, new AssertFailedException(msg));
+                }
             }
+
+            if (closeFailure != null)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(closeFailure).Throw();
+            }
+
             Assert.IsFalse(leaked, msg);
         }
     }
@@ -374,7 +397,11 @@ namespace SimpleTesting
         internal TestWithConfigSettingsWithoutMemoryLeakDetection(ConfigModifier modifier) => this.modifier = modifier;
 
         [TestInitialize]
-        public virtual void Setup() => this.confmod = this.modifier.Modify();
+        public virtual void Setup()
+        {
+            ConfigGate.CloseLeakedScopes("when " + this.GetType().Name + " started a test");
+            this.confmod = this.modifier.Modify();
+        }
 
         [TestCleanup]
         public virtual void TearDown()
