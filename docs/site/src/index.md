@@ -6,7 +6,7 @@ _layout: landing
 
 Trill is a one-pass, in-memory streaming analytics engine for .NET, created at Microsoft Research, that runs temporal queries over live or recorded events.
 
-This fork, maintained by Peter Shrosbree and not affiliated with Microsoft, fixes faults in the engine and keeps Trill working on .NET 10.
+This fork, maintained by Peter Shrosbree and not affiliated with Microsoft, fixes faults in the engine and keeps Trill working on current .NET: it targets .NET 10 and is tested on .NET 10 and .NET 11.
 
 Drag an input event in the diagram below, and Trill, running in your browser, computes the output again. The [Where](operators/where.md) page explains this query.
 

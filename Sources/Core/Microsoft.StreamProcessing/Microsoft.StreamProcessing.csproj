@@ -20,7 +20,7 @@
     <Authors>Peter Shrosbree</Authors>
     <!-- No company field: the SDK would otherwise copy Authors into the assembly's AssemblyCompany attribute. -->
     <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
-    <Description>Trill, a high-performance one-pass in-memory streaming analytics engine, for .NET 10. An independent fork of microsoft/Trill, not affiliated with Microsoft. The assembly and namespace remain Microsoft.StreamProcessing; do not reference this package together with Microsoft's Trill package.</Description>
+    <Description>Trill is a high-performance, one-pass, in-memory streaming analytics engine for current .NET: it targets .NET 10 and is tested on .NET 10 and .NET 11. An independent fork of microsoft/Trill, not affiliated with Microsoft. The assembly and namespace remain Microsoft.StreamProcessing; do not reference this package together with Microsoft's Trill package.</Description>
     <Copyright>Copyright (c) Microsoft Corporation. Copyright (c) 2026 Peter Shrosbree.</Copyright>
     <PackageTags>streaming;temporal;stream-processing;analytics;columnar</PackageTags>
     <PackageProjectUrl>https://pcshrosbree.github.io/Trill/</PackageProjectUrl>

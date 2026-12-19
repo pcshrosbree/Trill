@@ -1,13 +1,15 @@
+<h1 align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/brand/lockup-plated-dark.svg">
-  <img src="assets/brand/lockup-plated-light.svg" alt="Trill" height="84">
+  <img src="assets/brand/lockup-plated-light.svg" alt="Trill" height="128">
 </picture>
+</h1>
 
-# Trill (maintained fork)
+<p align="center">A maintained fork of Microsoft's Trill, a stream query engine for .NET.</p>
 
 Trill is a one-pass, in-memory streaming analytics engine for .NET, created at Microsoft Research, that runs temporal queries over live or recorded events.
 
-This fork, maintained by Peter Shrosbree, fixes faults in the engine and keeps Trill working on .NET 10: Microsoft's last release, in 2021, mistakes .NET 7 and later for .NET Framework. The fork is not affiliated with Microsoft, and it is not StreamInsight, Azure Stream Analytics or Reactive Extensions.
+This fork, maintained by Peter Shrosbree, fixes faults in the engine and keeps Trill working on current .NET: it targets .NET 10 and is tested on .NET 10 and .NET 11. Microsoft's last release, in 2021, mistakes .NET 7 and later for .NET Framework. The fork is not affiliated with Microsoft, and it is not StreamInsight, Azure Stream Analytics or Reactive Extensions.
 
 [![CI](https://github.com/pcshrosbree/Trill/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/pcshrosbree/Trill/actions/workflows/ci.yml) [![Docs](https://github.com/pcshrosbree/Trill/actions/workflows/pages.yml/badge.svg?branch=master)](https://pcshrosbree.github.io/Trill/) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 

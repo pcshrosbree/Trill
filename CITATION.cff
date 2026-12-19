@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this fork of Trill, please cite it as below. To cite Trill's design, cite the paper listed under references."
 type: software
 title: "Trill (maintained fork)"
-abstract: "A maintained fork of Microsoft's Trill, a one-pass, in-memory streaming analytics engine for .NET created at Microsoft Research. The fork fixes faults in the engine and keeps Trill working on .NET 10."
+abstract: "A maintained fork of Microsoft's Trill, a one-pass, in-memory streaming analytics engine for .NET created at Microsoft Research. The fork fixes faults in the engine and keeps Trill working on current .NET: it targets .NET 10 and is tested on .NET 10 and .NET 11."
 authors:
   - family-names: "Shrosbree"
     given-names: "Peter"
