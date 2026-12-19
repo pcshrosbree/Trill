@@ -9,6 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../Sources/Core/Microsoft.StreamProcessing/Microsoft.StreamProcessing.csproj" />
-    <PackageReference Include="System.Reactive" VersionOverride="6.0.1" />
+    <PackageReference Include="System.Reactive" />
   </ItemGroup>
 </Project>
