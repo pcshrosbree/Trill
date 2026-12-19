@@ -6,6 +6,8 @@ Row mode normally gives the same results as columnar mode. Where a known differe
 
 Fallback is automatic. Before this hook was added, a fallback left a trace in the operator's `ErrorMessages` only when code generation failed. The hook reports each fallback as it happens, with its reason.
 
+An application cannot turn fallback off, so where these pages say "when fallback is allowed", that is always so in an application. In tests, Trill can reject a query that would otherwise fall back to row mode. Only Trill's own tests use the internal setting that does this, `Config.CodegenOptions.DontFallBackToRowBasedExecution` (strict columnar mode). Where these pages say what happens with fallback disabled or in strict columnar mode, they describe what those tests check.
+
 The diagrams on this site run every query in row mode on purpose, through `Config.ForceRowBasedExecution`, because the browser cannot compile the generated code. The hook is not called when that setting is on.
 
 ## Forcing row mode

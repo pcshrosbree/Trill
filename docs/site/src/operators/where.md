@@ -12,7 +12,7 @@ The predicate must not change the payload it is given: `Where` is defined on the
 
 > **Columnar mode differs on a null payload:** if the payload can be null, guard it in the predicate: write `e != null && e.Value > 1`, not `e.Value > 1`. Without the guard, row mode throws `NullReferenceException`, and columnar mode may return events for the null payload, with no error. A predicate that calls a method on a null payload throws in both modes. (#179)
 
-In each example below, the `Where` comes directly after an ingress built with `ToStreamable()`, so Trill fuses it into the ingress ([Row mode](../row-mode.md#setting-the-hook)). With fallback to row mode allowed, columnar mode runs each of these predicates in row mode, and [`Config.RowModeReporter`](../row-mode.md#setting-the-hook) reports `CodeGenerationFailed`. Both modes give the same outcome.
+In each example below, the `Where` comes directly after an ingress built with `ToStreamable()`, so Trill fuses it into the ingress ([Row mode](../row-mode.md#setting-the-hook)). With [fallback to row mode allowed](../row-mode.md), columnar mode runs each of these predicates in row mode, and [`Config.RowModeReporter`](../row-mode.md#setting-the-hook) reports `CodeGenerationFailed`. Both modes give the same outcome.
 
 - **Checked cast:** with values 5 and 40000, `checked((short)e.Value) == -25536` throws `OverflowException`. With values 5 and 6, `checked((short)e.Value) == 5` falls back too, although neither overflows, and keeps the 5.
 - **Checked arithmetic:** with a value of 1, `checked(e.Value + int.MaxValue) < 0` throws `OverflowException`.
