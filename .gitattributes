@@ -1,0 +1,21 @@
+# LF line endings for every text file, on every platform, including Windows checkouts.
+* text=auto eol=lf
+
+# Binary: never convert line endings, never diff as text.
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.ico    binary
+*.pdf    binary
+*.docx   binary
+*.snk    binary
+*.dll    binary
+*.exe    binary
+*.pdb    binary
+*.nupkg  binary
+*.snupkg binary
+*.zip    binary
+*.gz     binary
+*.woff   binary
+*.woff2  binary
