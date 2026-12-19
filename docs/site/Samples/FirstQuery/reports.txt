@@ -1,0 +1,5 @@
+# The mode each query ends in, and the reports of Config.RowModeReporter in each run. run_samples.py fails if a run
+# makes other reports. A report line is "MODE: OPERATOR | REASON | TYPE | DETAIL'S FIRST LINE".
+#
+# The one query, input.Where(...), ends in row mode in the row-mode run and in columnar mode in the columnar run,
+# with no report in either.

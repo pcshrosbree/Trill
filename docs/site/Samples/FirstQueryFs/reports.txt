@@ -1,0 +1,7 @@
+# The mode each query ends in, and the reports of Config.RowModeReporter in each run. run_samples.py fails if a run
+# makes other reports. A report line is "MODE: OPERATOR | REASON | TYPE | DETAIL'S FIRST LINE".
+#
+# The one query, input.Where(...), ends in row mode in both runs. In the columnar run the ingress, and the Where fused
+# into it, fall back to row mode, because an F# record's fields are not public (issue #321).
+columnar: StreamEventIngressStreamable | TypeNotColumnar | Reading | field Key@ is not public
+columnar: StreamEventIngressStreamableFused | TypeNotColumnar | Reading | field Key@ is not public

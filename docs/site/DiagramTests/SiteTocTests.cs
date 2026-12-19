@@ -7,7 +7,8 @@ namespace TrillDocs.Tests;
 /// The navigation, read from the top bar (src/toc.yml) through the folder entries that open each sidebar, lists every
 /// page under src/ exactly once, and every entry names a page or a folder that exists, except the generated API
 /// reference (ApiReference below) and the repository on GitHub (GitHub below). DocFX builds every Markdown file
-/// it is given, listed or not, so without this a page could be published but unreachable.
+/// it is given, listed or not, so without this a page could be published but unreachable. The top bar's entries
+/// must also be those of TopBar below, in its order.
 /// </summary>
 [TestClass]
 public sealed class SiteTocTests
@@ -36,6 +37,11 @@ public sealed class SiteTocTests
     // top bar must link it exactly once, at its top level, as a folder with no topicHref and no items; check-site.mjs
     // checks that its sidebar lists every page built there.
     const string ApiReference = "../obj/api/";
+
+    // The top bar's entries, in order, each as its name and its href (null for the Concepts menu). Get started comes
+    // first. check-site.mjs checks the same order in the built top bar, with each entry's destination.
+    static readonly (string Name, string Href)[] TopBar =
+        [("Get started", "get-started.md"), ("Operators", "operators/"), ("Concepts", null), ("API reference", ApiReference), ("GitHub", GitHub)];
 
     sealed class Entry(int column, int line, string name)
     {
@@ -125,6 +131,7 @@ public sealed class SiteTocTests
         var queue = new Queue<string>([Path.Combine(src, "toc.yml")]);
         var apiEntries = 0;
         var gitHubEntries = 0;
+        var topBar = new List<(string Name, string Href)>();
         while (queue.Count > 0)
         {
             var toc = queue.Dequeue();
@@ -135,6 +142,7 @@ public sealed class SiteTocTests
             foreach (var entry in Parse(toc, label, problems))
             {
                 var where = $"{label} line {entry.Line}";
+                if (label == "toc.yml" && entry.Column == 0) topBar.Add((entry.Name, entry.Href));
                 if (entry.HasItems && entry.Children == 0) problems.Add($"{where}: an items list with no entries");
                 if (entry.Href is null)
                 {
@@ -202,6 +210,8 @@ public sealed class SiteTocTests
         problems.AddRange(articles.Where(p => !listed.Contains(p)).Select(p => $"{p} is not in the navigation"));
         if (apiEntries != 1) problems.Add($"the navigation links the API reference {apiEntries} times; want once");
         if (gitHubEntries != 1) problems.Add($"the navigation links GitHub {gitHubEntries} times; want once");
+        static string Show(IEnumerable<(string Name, string Href)> bar) => string.Join(", ", bar.Select(e => $"{e.Name} ({e.Href ?? "a menu"})"));
+        if (!topBar.SequenceEqual(TopBar)) problems.Add($"the top bar's entries are {Show(topBar)}; want {Show(TopBar)}");
         Assert.AreEqual(0, problems.Count, string.Join("; ", problems));
         Assert.IsTrue(articles.Count > 50, $"only {articles.Count} pages found under {src}");
     }

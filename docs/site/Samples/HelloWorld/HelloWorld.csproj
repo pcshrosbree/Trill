@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A port of Microsoft's HelloWorld sample (github.com/microsoft/TrillSamples, MIT), shown on the Get started page
+    (src/get-started.md) with HelloWorld.out. The port makes the payload type public and keeps only the recorded data,
+    with no keyboard menu. CI runs it twice, with row mode forced and with columnar mode allowed:
+    see ../run_samples.py. reports.txt records the mode each query ends in.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../../Sources/Core/Microsoft.StreamProcessing/Microsoft.StreamProcessing.csproj" />
+    <PackageReference Include="System.Reactive" />
+  </ItemGroup>
+
+</Project>

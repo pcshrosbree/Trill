@@ -14,8 +14,8 @@ Drag an input event in the diagram below, and Trill, running in your browser, co
 
 <ul class="trill-cards">
 <li class="trill-card">
-<a href="introduction.md">Reading the diagrams</a>
-<p>How the diagrams draw events and their lifetimes: the place to start.</p>
+<a href="get-started.md">Get started</a>
+<p>Build the library from source and run a first query, in C# or F#: the place to start.</p>
 </li>
 <li class="trill-card">
 <a href="operators.md">Operators</a>

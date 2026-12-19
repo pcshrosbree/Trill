@@ -1,0 +1,6 @@
+# The sample projects: one folder name per line. run_samples.py runs exactly these, and fails if a folder here is
+# missing, holds other than one project file, or is not listed. SampleCodeTests accepts a page's C# or F# include only
+# from these folders. ModeHook is not a sample.
+FirstQuery
+FirstQueryFs
+HelloWorld

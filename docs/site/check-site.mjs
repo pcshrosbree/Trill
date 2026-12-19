@@ -1,7 +1,8 @@
 // Browser check of the built site: every URL in urls.txt is served (an
 // article, the redirect print.html, or the contents page toc.html), the
 // menus link to every article, the 404 page works at a nested address, the
-// home page's diagram, cards, footer and link-preview tags work, the sitemap
+// home page's diagram, cards, footer and link-preview tags work, the Get
+// started page's tabs show its samples' code and output, the sitemap
 // lists the pages, every diagram goes live with no
 // console error (a live output that differs from catalog.json is reported as
 // one), the index page lists the catalogue's operators, search loads only once
@@ -741,7 +742,7 @@ try {
   // operators.html and every operator page. Links are compared as full URLs,
   // so any other link off the site is caught, and each needs a label that is
   // not blank. The top bar's entries must be, in order, each with its own
-  // destination: Operators (operators.html), Concepts (a menu of its five
+  // destination: Get started (get-started.html), Operators (operators.html), Concepts (a menu of its five
   // pages in order, "Reading the diagrams", the introduction, first), API
   // reference (its first page) and GitHub (the repository). The logo must
   // link the home page, on the introduction and on where.html.
@@ -846,6 +847,7 @@ try {
     return menu ? [label, null, [...menu.querySelectorAll('a[href]')].map(a => [a.textContent.trim(), a.href])] : [label, top?.href ?? null];
   })`) ?? [];
   const wantShape = [
+    ['Get started', `${base}/get-started.html`],
     ['Operators', `${base}/operators.html`],
     ['Concepts', null, [['Reading the diagrams', 'introduction.html'], ['Row mode and the RowModeReporter hook', 'row-mode.html'],
       ['Lambdas must not change their argument', 'lambdas.html'], ['How Trill compares keys and payloads', 'equality.html'],
@@ -1210,7 +1212,7 @@ try {
   // The home page must load with no console error, and its Where diagram must
   // go live, keep every glyph inside it, and answer a reader's drag: moving
   // b:2 from [3, 9) three ticks on must put an event at [6, 12) in the
-  // output. Its three cards must link, in order, to the introduction, the
+  // output. Its three cards must link, in order, to Get started, the
   // operator index and the API reference's first page, each served with one
   // article; each card has a title, which is its one link, and a sentence. At
   // a phone's width of 375 pixels the cards must stand one above another,
@@ -1236,7 +1238,7 @@ try {
     const cards = await evaluate(`[...document.querySelectorAll('article ul.trill-cards > li')].map(li => ({
       links: [...li.querySelectorAll('a[href]')].map(a => a.href), title: li.querySelector(':scope > a')?.textContent.trim() ?? '',
       text: li.querySelector(':scope > p')?.textContent.trim() ?? '' }))`) ?? [];
-    const wantCards = ['introduction.html', 'operators.html', 'api/Microsoft.StreamProcessing.html'].map(u => `${base}/${u}`);
+    const wantCards = ['get-started.html', 'operators.html', 'api/Microsoft.StreamProcessing.html'].map(u => `${base}/${u}`);
     if (cards.length !== wantCards.length) problems.push(`${where}: ${cards.length} cards; want ${wantCards.length}`);
     for (const [i, want] of wantCards.entries()) {
       const card = cards[i];
@@ -1261,7 +1263,78 @@ try {
     if (!narrow.cards || !narrow.stacked) problems.push(`${where} at 375 px: the ${narrow.cards ?? 0} cards do not stand one above another`);
     if (!narrow.footer || narrow.footer.content > narrow.footer.box)
       problems.push(`${where} at 375 px: the footer's content is ${narrow.footer?.content} px high in a box of ${narrow.footer?.box} px`);
-    scenarioEnd(where, problems, 'loads with no console error; its Where diagram goes live, fits, and a drag of b:2 moves its output to [6, 12); its three cards link the introduction, the operator index and the API reference, each an article; at 375 px the cards stack, nothing overflows sideways and the footer holds its text');
+    scenarioEnd(where, problems, 'loads with no console error; its Where diagram goes live, fits, and a drag of b:2 moves its output to [6, 12); its three cards link Get started, the operator index and the API reference, each an article; at 375 px the cards stack, nothing overflows sideways and the footer holds its text');
+  }
+
+  // The Get started page must load with no console error. Its one tab group
+  // holds a C# tab and an F# tab, in that order, and real clicks on them must
+  // switch which panel shows. Each panel must show its sample's program
+  // (Samples/FirstQuery/Program.cs or Samples/FirstQueryFs/Program.fs, from
+  // line 6, after the file's header) and then its .out file. HelloWorld's
+  // program (the whole file) and its .out file must follow the tabs. Every
+  // link in the article must be one of the expected kinds: a link to the site,
+  // served with one article, or an address on GitHub, Microsoft's .NET
+  // download site or Microsoft's samples. The links named below must be there,
+  // and the paragraph on HelloWorld's join must link the equality page.
+  {
+    const where = 'Get started';
+    const problems = [];
+    const sample = async (rel, from = 0) => (await readFile(new URL(`Samples/${rel}`, import.meta.url), 'utf8'))
+      .replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').split('\n').slice(from).join('\n').replace(/\n+$/, '');
+    const want = {
+      csharp: { code: await sample('FirstQuery/Program.cs', 5), out: await sample('FirstQuery/FirstQuery.out') },
+      fsharp: { code: await sample('FirstQueryFs/Program.fs', 5), out: await sample('FirstQueryFs/FirstQueryFs.out') },
+      hello: { code: await sample('HelloWorld/Program.cs'), out: await sample('HelloWorld/HelloWorld.out') },
+    };
+    resetErrors(); requests = [];
+    await cdp('Page.navigate', { url: `${base}/get-started.html` });
+    await settle(navReady, `${where}: get-started.html: the top bar and the search box did not load within 10 seconds`);
+    // The text of a code block, as the reader sees it: highlighting adds markup, not text.
+    const text = sel => `[...document.querySelectorAll(${JSON.stringify(sel)})].map(c => c.textContent.replace(/\\n+$/, ''))`;
+    const groups = await evaluate("document.querySelectorAll('article .tabGroup').length") ?? 0;
+    if (groups !== 1) problems.push(`${where}: ${groups} tab groups; want 1`);
+    // The template adds a copy of the tab list for print, hidden on screen: only the tabs a reader sees count.
+    const tab = "[...document.querySelectorAll('article .tabGroup > ul > li > a[role=tab]')].filter(a => a.checkVisibility())";
+    const tabs = await evaluate(`${tab}.map(a => [a.textContent.trim(), a.dataset.tab])`) ?? [];
+    if (JSON.stringify(tabs) !== JSON.stringify([['C#', 'csharp'], ['F#', 'fsharp']]))
+      problems.push(`${where}: the tabs are ${JSON.stringify(tabs)}; want [["C#","csharp"],["F#","fsharp"]]`);
+    const shownPanels = "[...document.querySelectorAll('article .tabGroup > section[data-tab]')].filter(s => !s.hidden && s.checkVisibility()).map(s => s.dataset.tab)";
+    for (const [lang, other] of [['fsharp', 'csharp'], ['csharp', 'fsharp']]) {
+      await click(`${tab}.find(a => a.dataset.tab === '${lang}')`);
+      const shown = await evaluate(shownPanels) ?? [];
+      if (JSON.stringify(shown) !== JSON.stringify([lang])) problems.push(`${where}: after a click on the ${lang} tab the panels shown are ${JSON.stringify(shown)}; want ["${lang}"]`);
+      const panel = `article .tabGroup > section[data-tab=${lang}]`;
+      const code = await evaluate(text(`${panel} pre > code.lang-${lang}`)) ?? [];
+      if (code.length !== 1 || code[0] !== want[lang].code) problems.push(`${where}: the ${lang} panel shows ${code.length} ${lang} blocks${code.length ? `, the first ${JSON.stringify(code[0].slice(0, 120))}…` : ''}; want one, its sample's program`);
+      const out = await evaluate(text(`${panel} pre > code.lang-text`)) ?? [];
+      if (out.length !== 1 || out[0] !== want[lang].out) problems.push(`${where}: the ${lang} panel shows the output blocks ${JSON.stringify(out)}; want one, ${JSON.stringify(want[lang].out)}`);
+      if (await evaluate(`[...document.querySelectorAll('article .tabGroup > section[data-tab=${other}] pre')].some(p => p.checkVisibility())`))
+        problems.push(`${where}: after a click on the ${lang} tab, code in the ${other} panel shows`);
+    }
+    // HelloWorld: outside the tab group, its program and then its output.
+    const hello = await evaluate(text("article > pre > code.lang-csharp")) ?? [];
+    if (hello.length !== 1 || hello[0] !== want.hello.code) problems.push(`${where}: ${hello.length} C# blocks outside the tabs; want one, HelloWorld's program`);
+    const helloOut = await evaluate(text("article > pre > code.lang-text")) ?? [];
+    if (helloOut.length !== 1 || helloOut[0] !== want.hello.out) problems.push(`${where}: the output blocks outside the tabs are ${JSON.stringify(helloOut)}; want one, HelloWorld's`);
+    const links = await evaluate("[...document.querySelectorAll('article a[href]')].map(a => a.href)") ?? [];
+    const offSite = /^https:\/\/(github\.com\/(pcshrosbree\/Trill|microsoft\/TrillSamples)\/|dotnet\.microsoft\.com\/download\/)/;
+    for (const href of new Set(links)) {
+      if (href.startsWith(`${base}/`)) {
+        const wrong = await servesArticle(href.replace(/#.*$/, ''));
+        if (wrong) problems.push(`${where}: the link to ${href}: ${wrong}`);
+      } else if (!offSite.test(href)) problems.push(`${where}: the link to ${href} is neither to the site nor to an expected address`);
+    }
+    for (const need of ['row-mode.html', 'equality.html', 'introduction.html', 'operators.html', 'api/Microsoft.StreamProcessing.html'].map(u => `${base}/${u}`)
+      .concat(['https://github.com/pcshrosbree/Trill/issues/321']))
+      if (!links.includes(need)) problems.push(`${where}: no link to ${need}`);
+    // The one paragraph that says HelloWorld's join runs in row mode must itself link the equality page.
+    const joinLine = await evaluate(`[...document.querySelectorAll('article p')]
+      .filter(p => p.textContent.includes('runs in row mode') && p.textContent.includes('NotSupported'))
+      .map(p => [...p.querySelectorAll('a[href]')].map(a => a.href))`) ?? [];
+    if (joinLine.length !== 1 || !joinLine[0].includes(`${base}/equality.html`))
+      problems.push(`${where}: ${joinLine.length} paragraphs say that HelloWorld's join runs in row mode, linking ${JSON.stringify(joinLine)}; want one, linking ${base}/equality.html`);
+    await shot('get-started');
+    scenarioEnd(where, problems, 'loads with no console error; clicks on its C# and F# tabs switch the panel shown, each showing its sample\'s program and output; HelloWorld\'s program and output follow; its links to the site serve articles, and the others are to the expected addresses; the paragraph on HelloWorld\'s join links the equality page');
   }
 
   // Every article shows the footer from docfx.json, which must link the licence

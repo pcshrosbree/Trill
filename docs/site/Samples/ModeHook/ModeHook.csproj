@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Not a sample: the startup hook that run_samples.py loads into each sample to choose its mode and record its row-mode
+    reports (see StartupHook.cs). It uses the library that the sample itself loads, so it ships no copy of its own.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../../Sources/Core/Microsoft.StreamProcessing/Microsoft.StreamProcessing.csproj" Private="false" />
+  </ItemGroup>
+
+</Project>

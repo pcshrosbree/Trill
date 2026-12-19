@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The first query on the Get started page (src/get-started.md), which shows Program.cs and FirstQuery.out. The program
+    is the README's. CI runs it twice, with row mode forced and with columnar mode allowed:
+    see ../run_samples.py. reports.txt records the mode each query ends in.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../../Sources/Core/Microsoft.StreamProcessing/Microsoft.StreamProcessing.csproj" />
+    <PackageReference Include="System.Reactive" />
+  </ItemGroup>
+
+</Project>
