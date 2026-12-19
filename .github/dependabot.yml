@@ -2,17 +2,23 @@ version: 2
 updates:
   # NuGet versions live in Directory.Packages.props at the root. Dependabot reads only the solution and project
   # files directly in each directory named here, so each one is named: Trill.sln's folder, FSharpTesting (in no
-  # solution), and the docs site's projects. docs/site/Overloads is left out: the F# Compiler Service pins one
-  # exact FSharp.Core, so that pair is moved by hand.
+  # solution), and the docs site's projects. /docs/site holds the DocFX tool manifest, dotnet-tools.json.
+  # docs/site/Overloads is left out: the F# Compiler Service pins one exact FSharp.Core, so that pair is moved
+  # by hand.
   - package-ecosystem: "nuget"
     directories:
       - "/Sources"
       - "/Sources/Test/FSharpTesting"
+      - "/docs/site"
       - "/docs/site/Catalog"
       - "/docs/site/DiagramTests"
       - "/docs/site/Marbles"
     schedule:
       interval: "weekly"
+    # Commit messages and pull request titles read "build(deps): ...", as the repository's other build changes do.
+    commit-message:
+      prefix: "build"
+      include: "scope"
     groups:
       # A dependency joins the first group it matches, so the Rx group comes first: the Rx packages move together.
       reactive:
@@ -31,11 +37,26 @@ updates:
       # FSharp.Core's major version follows the F# compiler in the SDK that global.json pins.
       - dependency-name: "FSharp.Core"
         update-types: ["version-update:semver-major"]
+  # The .NET SDK in global.json. The library targets .NET 10, so a new major SDK is moved by hand.
+  - package-ecosystem: "dotnet-sdk"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "build"
+      include: "scope"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   # The workflows pin each action by commit, with its version in a comment; updates keep both.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    # Commit messages and pull request titles read "ci(deps): ...", as the repository's other workflow changes do.
+    commit-message:
+      prefix: "ci"
+      include: "scope"
     groups:
       # Minor and patch updates come as one pull request.
       actions-minor-and-patch:
