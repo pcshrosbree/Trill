@@ -105,6 +105,6 @@ jobs:
           </configuration>
           EOF
           dotnet add "$app/PackageInstall.csproj" package Rydra.Trill --version "$version"
-          dotnet add "$app/PackageInstall.csproj" package System.Reactive --version 6.0.1
+          dotnet add "$app/PackageInstall.csproj" package System.Reactive --version 7.0.0
           cp .github/package-install/Program.cs "$app/Program.cs"
           dotnet run --project "$app/PackageInstall.csproj" -c Release

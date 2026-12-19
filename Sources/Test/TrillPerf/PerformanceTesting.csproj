@@ -8,7 +8,6 @@
 
   <ItemGroup>
     <PackageReference Include="System.Reactive" />
-    <PackageReference Include="System.Reactive.Linq" />
     <PackageReference Include="Newtonsoft.Json" />
   </ItemGroup>
 
