@@ -5,6 +5,8 @@ name: Operator docs
 # the recorded runs against the engine, and check-site.mjs requests every URL in
 # urls.txt, then opens the pages with diagrams in headless Chrome and requires
 # each diagram to go live under .NET WASM with output equal to its recorded run.
+# The sample projects that the Get started page shows run in row and in columnar
+# mode, and each must print its committed output.
 
 on:
   pull_request:
@@ -73,6 +75,10 @@ jobs:
         run: |
           dotnet build docs/site/DiagramTests/DiagramTests.csproj -c Release
           dotnet docs/site/DiagramTests/bin/Release/net10.0/DiagramTests.dll
+      - name: Run the sample projects in row and columnar mode
+        # The projects under docs/site/Samples, whose code and output the Get started page shows. Each runs in both
+        # modes and must print its .out file's lines, in any order; see docs/site/Samples/run_samples.py.
+        run: python3 docs/site/Samples/run_samples.py
       - name: Build the site
         # build.sh restores DocFX at the version pinned in docs/site/dotnet-tools.json.
         run: bash docs/site/build.sh

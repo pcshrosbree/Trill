@@ -1,3 +1,5 @@
+- name: "Get started"
+  href: get-started.md
 - name: "Operators"
   href: operators/
   topicHref: operators.md

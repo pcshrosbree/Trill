@@ -1,6 +1,7 @@
 404.html
 api/Microsoft.StreamProcessing.html
 equality.html
+get-started.html
 index.html
 introduction.html
 lambdas.html
