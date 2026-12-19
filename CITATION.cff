@@ -1,0 +1,43 @@
+cff-version: 1.2.0
+message: "If you use this fork of Trill, please cite it as below. To cite Trill's design, cite the paper listed under references."
+type: software
+title: "Trill (maintained fork)"
+abstract: "A maintained fork of Microsoft's Trill, a one-pass, in-memory streaming analytics engine for .NET created at Microsoft Research. The fork fixes faults in the engine and keeps Trill working on .NET 10."
+authors:
+  - family-names: "Shrosbree"
+    given-names: "Peter"
+  - family-names: "Burbea"
+    given-names: "Amir"
+repository-code: "https://github.com/pcshrosbree/Trill"
+url: "https://pcshrosbree.github.io/Trill/"
+license: MIT
+keywords:
+  - "stream processing"
+  - "temporal queries"
+  - "complex event processing"
+  - ".NET"
+references:
+  - type: article
+    title: "Trill: A High-Performance Incremental Query Processor for Diverse Analytics"
+    authors:
+      - family-names: "Chandramouli"
+        given-names: "Badrish"
+      - family-names: "Goldstein"
+        given-names: "Jonathan"
+      - family-names: "Barnett"
+        given-names: "Mike"
+      - family-names: "DeLine"
+        given-names: "Robert"
+      - family-names: "Fisher"
+        given-names: "Danyel"
+      - family-names: "Platt"
+        given-names: "John C."
+      - family-names: "Terwilliger"
+        given-names: "James F."
+      - family-names: "Wernsing"
+        given-names: "John"
+    journal: "Proceedings of the VLDB Endowment"
+    volume: 8
+    issue: 4
+    year: 2014
+    url: "https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/trill-vldb2015.pdf"
