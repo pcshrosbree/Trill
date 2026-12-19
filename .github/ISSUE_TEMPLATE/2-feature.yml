@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest an operator, an option, or a change in how Trill behaves.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do
+      description: The problem you are trying to solve, and why the current operators do not solve it.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: What you suggest
+      description: How you would like Trill to support it. A sketch of the query you would like to write helps.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you have tried
+      description: Workarounds or other approaches, if any.

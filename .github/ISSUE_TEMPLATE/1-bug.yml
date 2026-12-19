@@ -1,0 +1,56 @@
+name: Bug report
+description: Report a wrong result, an exception, a hang, or generated code that does not compile.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a problem. Please search the [open issues](https://github.com/pcshrosbree/Trill/issues) first: the faults found so far are listed there.
+
+        To report a security vulnerability, do not open an issue. Follow [SECURITY.md](https://github.com/pcshrosbree/Trill/blob/master/SECURITY.md) instead.
+  - type: textarea
+    id: what-happens
+    attributes:
+      label: What happens
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Execution mode
+      description: "Which modes show the problem? [Row and columnar mode](https://pcshrosbree.github.io/Trill/row-mode.html) explains them."
+      multiple: true
+      options:
+        - Row mode (Config.ForceRowBasedExecution = true)
+        - Columnar mode (the default)
+        - Strict columnar mode (fallback to row mode disabled; only in this repository's tests)
+        - Not checked
+    validations:
+      required: true
+  - type: textarea
+    id: program
+    attributes:
+      label: A short program that shows it
+      description: The smallest C# or F# program you can make, and what it prints. Please paste text, not a screenshot.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Trill version or commit
+      description: The commit of this fork you built (`git rev-parse HEAD`), or the package version.
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: .NET runtime and operating system
+      placeholder: .NET 10.0.1 on Linux x64
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: A stack trace, the `Config.RowModeReporter` output, or anything you tried.

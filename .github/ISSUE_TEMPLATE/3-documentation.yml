@@ -1,0 +1,19 @@
+name: Documentation
+description: Report a mistake or a gap in the documentation site, the README or the guides.
+labels: ["documentation"]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: The address of the page, or the file in this repository.
+      placeholder: https://pcshrosbree.github.io/Trill/operators/where.html
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or missing
+      description: Quote the text if it is wrong, and say what you expected to find.
+    validations:
+      required: true

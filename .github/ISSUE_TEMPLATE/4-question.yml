@@ -1,0 +1,21 @@
+name: Question
+description: Ask how to use Trill or how it behaves.
+labels: ["question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What you want to know, and what you are trying to do.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you have tried
+      description: Code you ran and what it printed, or pages you read.
+  - type: input
+    id: version
+    attributes:
+      label: Trill version or commit
+      description: If you are using a build of this fork, its commit or package version.
