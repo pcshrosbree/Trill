@@ -276,6 +276,23 @@ namespace Microsoft.StreamProcessing
         }
 
         /// <summary>
+        /// When set, the array ingresses flush at the end of each array segment once the batch holds
+        /// <see cref="ArraySegmentFlushMinRows"/> rows or has been open for <see cref="ArraySegmentFlushMaxAge"/>.
+        /// Internal and off by default until it has been measured.
+        /// </summary>
+        internal static bool ArraySegmentFlush { get; set; }
+
+        /// <summary>
+        /// The rows a batch must hold for a segment-end flush when <see cref="ArraySegmentFlush"/> is set.
+        /// </summary>
+        internal static int ArraySegmentFlushMinRows { get; set; } = 1;
+
+        /// <summary>
+        /// The age at which a non-empty batch is flushed at a segment end when <see cref="ArraySegmentFlush"/> is set.
+        /// </summary>
+        internal static TimeSpan ArraySegmentFlushMaxAge { get; set; } = TimeSpan.MaxValue;
+
+        /// <summary>
         /// Optimize strings in generated batches.
         /// </summary>
         internal static bool UseMultiString

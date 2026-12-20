@@ -147,6 +147,19 @@ namespace Microsoft.StreamProcessing
             return this;
         }
 
+        public ConfigModifier ArraySegmentFlush(bool value, int minRows = 1, TimeSpan? maxAge = null)
+        {
+            this.modifications.Add(GatedModification<(bool, int, TimeSpan)>.Create(
+                (value, minRows, maxAge ?? TimeSpan.MaxValue),
+                v =>
+                {
+                    var old = (Config.ArraySegmentFlush, Config.ArraySegmentFlushMinRows, Config.ArraySegmentFlushMaxAge);
+                    (Config.ArraySegmentFlush, Config.ArraySegmentFlushMinRows, Config.ArraySegmentFlushMaxAge) = v;
+                    return old;
+                }));
+            return this;
+        }
+
         public ConfigModifier UseMultiString(bool value)
         {
             this.modifications.Add(GatedModification<bool>.Create(

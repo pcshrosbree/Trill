@@ -62,6 +62,25 @@ namespace Microsoft.StreamProcessing
                     FlushContents();
                 }
             }
+
+            if (Config.ArraySegmentFlush) FlushAtSegmentEnd();
+        }
+
+        // Stopwatch time at the end of the first segment that added rows to the current batch; 0 when none.
+        private long batchOpenedAt;
+
+        private void FlushAtSegmentEnd()
+        {
+            int count = this.currentBatch.Count;
+            if (count == 0) return;
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (this.batchOpenedAt == 0) this.batchOpenedAt = now;
+            if (count >= Config.ArraySegmentFlushMinRows
+                || System.Diagnostics.Stopwatch.GetElapsedTime(this.batchOpenedAt, now) >= Config.ArraySegmentFlushMaxAge)
+            {
+                // OnFlush, not FlushContents: operators downstream hold partial output until a flush reaches them.
+                OnFlush();
+            }
         }
 
         protected override void OnCompleted(long punctuationTime)
@@ -73,6 +92,7 @@ namespace Microsoft.StreamProcessing
         // Every send passes here; Add writes no hash, and a pooled batch can hold old ones.
         protected override void FlushContents()
         {
+            this.batchOpenedAt = 0;
             if (this.currentBatch != null) System.Array.Clear(this.currentBatch.hash.col, 0, this.currentBatch.Count);
             base.FlushContents();
         }
@@ -145,6 +165,25 @@ namespace Microsoft.StreamProcessing
                     FlushContents();
                 }
             }
+
+            if (Config.ArraySegmentFlush) FlushAtSegmentEnd();
+        }
+
+        // Stopwatch time at the end of the first segment that added rows to the current batch; 0 when none.
+        private long batchOpenedAt;
+
+        private void FlushAtSegmentEnd()
+        {
+            int count = this.currentBatch.Count;
+            if (count == 0) return;
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (this.batchOpenedAt == 0) this.batchOpenedAt = now;
+            if (count >= Config.ArraySegmentFlushMinRows
+                || System.Diagnostics.Stopwatch.GetElapsedTime(this.batchOpenedAt, now) >= Config.ArraySegmentFlushMaxAge)
+            {
+                // OnFlush, not FlushContents: operators downstream hold partial output until a flush reaches them.
+                OnFlush();
+            }
         }
 
         protected override void OnCompleted(long punctuationTime)
@@ -156,6 +195,7 @@ namespace Microsoft.StreamProcessing
         // Every send passes here; Add writes no hash, and a pooled batch can hold old ones.
         protected override void FlushContents()
         {
+            this.batchOpenedAt = 0;
             if (this.currentBatch != null) System.Array.Clear(this.currentBatch.hash.col, 0, this.currentBatch.Count);
             base.FlushContents();
         }
