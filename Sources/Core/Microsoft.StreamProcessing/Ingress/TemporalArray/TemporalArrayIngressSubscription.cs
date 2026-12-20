@@ -163,13 +163,11 @@ namespace Microsoft.StreamProcessing
                 {
                     var current = value.Array[offset];
                     if (current.SyncTime < this.currentTime) current = StreamEvent.CreatePunctuation<TPayload>(this.currentTime);
-                    Array.Clear(this.currentBatch.hash.col, 0, this.currentBatch.hash.col.Length);
                     OnPunctuation(current);
                     offset++;
                 }
                 else if (full)
                 {
-                    Array.Clear(this.currentBatch.hash.col, 0, this.currentBatch.hash.col.Length);
                     FlushContents();
                 }
             }
@@ -178,6 +176,13 @@ namespace Microsoft.StreamProcessing
         protected override void OnCompleted(long punctuationTime)
         {
             OnNext(new ArraySegment<StreamEvent<TPayload>>(new[] { StreamEvent.CreatePunctuation<TPayload>(punctuationTime) }));
+        }
+
+        // Every send passes here; Add writes no hash, and a pooled batch can hold old ones.
+        protected override void FlushContents()
+        {
+            if (this.currentBatch != null) Array.Clear(this.currentBatch.hash.col, 0, this.currentBatch.Count);
+            base.FlushContents();
         }
     }
 
@@ -250,7 +255,6 @@ namespace Microsoft.StreamProcessing
 
                 if (full)
                 {
-                    Array.Clear(this.currentBatch.hash.col, 0, this.currentBatch.hash.col.Length);
                     FlushContents();
                 }
             }
@@ -260,6 +264,13 @@ namespace Microsoft.StreamProcessing
         {
             this.currentBatch.AddPunctuation(punctuationTime);
             OnFlush();
+        }
+
+        // Every send passes here; Add writes no hash, and a pooled batch can hold old ones.
+        protected override void FlushContents()
+        {
+            if (this.currentBatch != null) Array.Clear(this.currentBatch.hash.col, 0, this.currentBatch.Count);
+            base.FlushContents();
         }
     }
 
@@ -319,7 +330,6 @@ namespace Microsoft.StreamProcessing
 
                 if (full)
                 {
-                    Array.Clear(this.currentBatch.hash.col, 0, this.currentBatch.hash.col.Length);
                     FlushContents();
                 }
             }
@@ -330,7 +340,6 @@ namespace Microsoft.StreamProcessing
             var count = this.currentBatch.Count;
             this.currentBatch.AddLowWatermark(punctuationTime);
             this.currentBatch.bitvector.col[count >> 6] |= 1L << (count & 0x3f);
-            Array.Clear(this.currentBatch.hash.col, 0, this.currentBatch.hash.col.Length);
             OnFlush();
         }
     }
@@ -412,7 +421,6 @@ namespace Microsoft.StreamProcessing
 
                 if (full)
                 {
-                    Array.Clear(this.currentBatch.hash.col, 0, this.currentBatch.hash.col.Length);
                     FlushContents();
                 }
             }

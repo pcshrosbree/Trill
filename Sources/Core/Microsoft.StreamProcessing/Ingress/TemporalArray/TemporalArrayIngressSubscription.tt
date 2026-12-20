@@ -240,7 +240,6 @@ foreach (string ingressType in new string[] { "StreamEvent", "Interval" })
                 {
                     var current = value.Array[offset];
                     if (current.SyncTime < this.currentTime) current = <#= partitionString #>StreamEvent.CreatePunctuation<<#= genericArguments #>>(this.currentTime);
-                    Array.Clear(this.currentBatch.hash.col, 0, this.currentBatch.hash.col.Length);
                     OnPunctuation(current);
                     offset++;
                 }
@@ -250,7 +249,6 @@ foreach (string ingressType in new string[] { "StreamEvent", "Interval" })
                 if (full)
 <# } #>
                 {
-                    Array.Clear(this.currentBatch.hash.col, 0, this.currentBatch.hash.col.Length);
                     FlushContents();
                 }
             }
@@ -264,7 +262,6 @@ foreach (string ingressType in new string[] { "StreamEvent", "Interval" })
             var count = this.currentBatch.Count;
             this.currentBatch.AddLowWatermark(punctuationTime);
             this.currentBatch.bitvector.col[count >> 6] |= 1L << (count & 0x3f);
-            Array.Clear(this.currentBatch.hash.col, 0, this.currentBatch.hash.col.Length);
             OnFlush();
 <#          }
             else
@@ -276,6 +273,15 @@ foreach (string ingressType in new string[] { "StreamEvent", "Interval" })
             OnFlush();
 <# } #>
         }
+<#  if (!partitioned) { #>
+
+        // Every send passes here; Add writes no hash, and a pooled batch can hold old ones.
+        protected override void FlushContents()
+        {
+            if (this.currentBatch != null) Array.Clear(this.currentBatch.hash.col, 0, this.currentBatch.Count);
+            base.FlushContents();
+        }
+<#  } #>
     }
 
 <#
