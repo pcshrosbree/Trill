@@ -10,6 +10,10 @@ namespace SimpleTesting
     [TestClass]
     public class CountAggregate : TestWithConfigSettingsAndMemoryLeakDetection
     {
+        public CountAggregate() : this(new ConfigModifier()) { }
+
+        internal CountAggregate(ConfigModifier modifier) : base(modifier) { }
+
         [TestMethod, TestCategory("Gated")]
         public void TestCountAggregate_NoNulls()
         {
@@ -242,5 +246,11 @@ namespace SimpleTesting
             Assert.AreEqual(5UL, sum(0, 5));
             Assert.AreEqual(3UL, difference(sum(3, 4), 4));
         }
+    }
+
+    [TestClass]
+    public class CountAggregateRow : CountAggregate
+    {
+        public CountAggregateRow() : base(new ConfigModifier().ForceRowBasedExecution(true)) { }
     }
 }

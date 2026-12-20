@@ -10,6 +10,10 @@ namespace SimpleTesting
     [TestClass]
     public class MaxAggregate : TestWithConfigSettingsAndMemoryLeakDetection
     {
+        public MaxAggregate() : this(new ConfigModifier()) { }
+
+        internal MaxAggregate(ConfigModifier modifier) : base(modifier) { }
+
         [TestMethod, TestCategory("Gated")]
         public void TestMaxAggregate()
         {
@@ -53,5 +57,11 @@ namespace SimpleTesting
 
             Assert.IsTrue(output.IsEquivalentTo(correct));
         }
+    }
+
+    [TestClass]
+    public class MaxAggregateRow : MaxAggregate
+    {
+        public MaxAggregateRow() : base(new ConfigModifier().ForceRowBasedExecution(true)) { }
     }
 }

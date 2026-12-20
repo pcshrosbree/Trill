@@ -10,6 +10,10 @@ namespace SimpleTesting
     [TestClass]
     public class MinAggregate : TestWithConfigSettingsAndMemoryLeakDetection
     {
+        public MinAggregate() : this(new ConfigModifier()) { }
+
+        internal MinAggregate(ConfigModifier modifier) : base(modifier) { }
+
         [TestMethod, TestCategory("Gated")]
         public void TestMinAggregate()
         {
@@ -53,5 +57,11 @@ namespace SimpleTesting
 
             Assert.IsTrue(output.IsEquivalentTo(correct));
         }
+    }
+
+    [TestClass]
+    public class MinAggregateRow : MinAggregate
+    {
+        public MinAggregateRow() : base(new ConfigModifier().ForceRowBasedExecution(true)) { }
     }
 }

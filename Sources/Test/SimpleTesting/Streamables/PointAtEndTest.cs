@@ -16,6 +16,10 @@ namespace SimpleTesting
     [TestClass]
     public class PointAtEndTest : TestWithConfigSettingsAndMemoryLeakDetection
     {
+        public PointAtEndTest() : this(new ConfigModifier()) { }
+
+        internal PointAtEndTest(ConfigModifier modifier) : base(modifier) { }
+
         private static readonly StreamEvent<string> END = StreamEvent.CreatePunctuation<string>(StreamEvent.InfinitySyncTime);
         private static readonly StreamEvent<StructTuple<string, int>> END2 = StreamEvent.CreatePunctuation<StructTuple<string, int>>(StreamEvent.InfinitySyncTime);
 
@@ -221,4 +225,9 @@ namespace SimpleTesting
         }
     }
 
+    [TestClass]
+    public class PointAtEndTestRow : PointAtEndTest
+    {
+        public PointAtEndTestRow() : base(new ConfigModifier().ForceRowBasedExecution(true)) { }
+    }
 }

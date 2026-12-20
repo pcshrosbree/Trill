@@ -10,6 +10,10 @@ namespace SimpleTesting
     [TestClass]
     public class AverageAggregate : TestWithConfigSettingsAndMemoryLeakDetection
     {
+        public AverageAggregate() : this(new ConfigModifier()) { }
+
+        internal AverageAggregate(ConfigModifier modifier) : base(modifier) { }
+
         [TestMethod, TestCategory("Gated")]
         public void TestAverageAggregate_Int()
         {
@@ -424,5 +428,11 @@ namespace SimpleTesting
             Assert.IsTrue(output.IsEquivalentTo(correct));
         }
 
+    }
+
+    [TestClass]
+    public class AverageAggregateRow : AverageAggregate
+    {
+        public AverageAggregateRow() : base(new ConfigModifier().ForceRowBasedExecution(true)) { }
     }
 }

@@ -10,6 +10,10 @@ namespace SimpleTesting
     [TestClass]
     public class SumAggregate : TestWithConfigSettingsAndMemoryLeakDetection
     {
+        public SumAggregate() : this(new ConfigModifier()) { }
+
+        internal SumAggregate(ConfigModifier modifier) : base(modifier) { }
+
         [TestMethod, TestCategory("Gated")]
         public void TestSumAggregate_INT()
         {
@@ -463,5 +467,11 @@ namespace SimpleTesting
             Assert.IsTrue(output.IsEquivalentTo(correct));
         }
 
+    }
+
+    [TestClass]
+    public class SumAggregateRow : SumAggregate
+    {
+        public SumAggregateRow() : base(new ConfigModifier().ForceRowBasedExecution(true)) { }
     }
 }

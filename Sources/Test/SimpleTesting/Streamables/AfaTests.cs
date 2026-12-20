@@ -747,8 +747,13 @@ namespace SimpleTesting
     [TestClass]
     public class AfaTestsWithoutCodegen : AfaTests
     {
-        public AfaTestsWithoutCodegen() : base(new ConfigModifier().CodeGenAfa(false))
+        public AfaTestsWithoutCodegen() : this(new ConfigModifier().CodeGenAfa(false))
         { }
+
+        internal AfaTestsWithoutCodegen(ConfigModifier modifier) : base(modifier) { }
+
+        // The mode AfaZeroOrOneWithStartEvent expects its source to run in.
+        protected virtual bool ExpectColumnar => true;
 
         [TestMethod, TestCategory("Gated")]
         public void DAfa_IsSyncTimeSimultaneityFree()
@@ -1189,8 +1194,8 @@ namespace SimpleTesting
                 .ToStreamable()
                 .SetProperty().IsConstantDuration(true, StreamEvent.InfinitySyncTime);
 
-            // Assert we are actually testing columnar
-            Assert.IsTrue(source.Properties.IsColumnar);
+            // Assert we are testing the mode the class sets
+            Assert.AreEqual(this.ExpectColumnar, source.Properties.IsColumnar);
 
             var afa = ARegex.Concat(
                 ARegex.SingleElement<int, int>(
@@ -1293,6 +1298,14 @@ namespace SimpleTesting
                 longPool.Free();
             }
         }
+    }
+
+    [TestClass]
+    public class AfaTestsWithoutCodegenRow : AfaTestsWithoutCodegen
+    {
+        public AfaTestsWithoutCodegenRow() : base(new ConfigModifier().CodeGenAfa(false).ForceRowBasedExecution(true)) { }
+
+        protected override bool ExpectColumnar => false;
     }
 
     [TestClass]

@@ -16,6 +16,10 @@ namespace SimpleTesting
     [TestClass]
     public class ExtendLifetimeTest : TestWithConfigSettingsAndMemoryLeakDetection
     {
+        public ExtendLifetimeTest() : this(new ConfigModifier()) { }
+
+        internal ExtendLifetimeTest(ConfigModifier modifier) : base(modifier) { }
+
         private static readonly StreamEvent<string> END = StreamEvent.CreatePunctuation<string>(StreamEvent.InfinitySyncTime);
         private static readonly StreamEvent<StructTuple<string, int>> END2 = StreamEvent.CreatePunctuation<StructTuple<string, int>>(StreamEvent.InfinitySyncTime);
 
@@ -291,5 +295,11 @@ namespace SimpleTesting
 
             Assert.IsNotNull(input.ExtendLifetime(0));
         }
+    }
+
+    [TestClass]
+    public class ExtendLifetimeTestRow : ExtendLifetimeTest
+    {
+        public ExtendLifetimeTestRow() : base(new ConfigModifier().ForceRowBasedExecution(true)) { }
     }
 }

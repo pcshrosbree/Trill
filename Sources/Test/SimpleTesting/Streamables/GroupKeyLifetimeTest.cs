@@ -10,6 +10,10 @@ namespace SimpleTesting
     [TestClass]
     public class GroupKeyLifetimeTest : TestWithConfigSettingsAndMemoryLeakDetection
     {
+        public GroupKeyLifetimeTest() : this(new ConfigModifier()) { }
+
+        internal GroupKeyLifetimeTest(ConfigModifier modifier) : base(modifier) { }
+
         [TestMethod, TestCategory("Gated")]
         public void GroupKeyLifetimeAccessTest()
         {
@@ -134,5 +138,11 @@ namespace SimpleTesting
                 return key;
             }
         }
+    }
+
+    [TestClass]
+    public class GroupKeyLifetimeTestRow : GroupKeyLifetimeTest
+    {
+        public GroupKeyLifetimeTestRow() : base(new ConfigModifier().ForceRowBasedExecution(true)) { }
     }
 }

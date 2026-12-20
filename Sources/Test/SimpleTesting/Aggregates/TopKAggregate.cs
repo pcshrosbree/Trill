@@ -11,6 +11,10 @@ namespace SimpleTesting
     [TestClass]
     public class TopKAggregate : TestWithConfigSettingsAndMemoryLeakDetection
     {
+        public TopKAggregate() : this(new ConfigModifier()) { }
+
+        internal TopKAggregate(ConfigModifier modifier) : base(modifier) { }
+
         [TestMethod, TestCategory("Gated")]
         public void TestTopKAggregate()
         {
@@ -122,5 +126,11 @@ namespace SimpleTesting
 
             Assert.IsTrue(output.IsEquivalentTo(correct));
         }
+    }
+
+    [TestClass]
+    public class TopKAggregateRow : TopKAggregate
+    {
+        public TopKAggregateRow() : base(new ConfigModifier().ForceRowBasedExecution(true)) { }
     }
 }

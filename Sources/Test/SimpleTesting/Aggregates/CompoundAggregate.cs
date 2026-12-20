@@ -11,6 +11,10 @@ namespace SimpleTesting
     [TestClass]
     public class CompoundAggregate : TestWithConfigSettingsAndMemoryLeakDetection
     {
+        public CompoundAggregate() : this(new ConfigModifier()) { }
+
+        internal CompoundAggregate(ConfigModifier modifier) : base(modifier) { }
+
         [TestMethod, TestCategory("Gated")]
         public void TestCompoundAggregate()
         {
@@ -112,5 +116,11 @@ namespace SimpleTesting
 
             public override string ToString() => "[Sum=" + this.Sum + ", Count=" + this.Count + "]";
         }
+    }
+
+    [TestClass]
+    public class CompoundAggregateRow : CompoundAggregate
+    {
+        public CompoundAggregateRow() : base(new ConfigModifier().ForceRowBasedExecution(true)) { }
     }
 }

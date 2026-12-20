@@ -10,6 +10,10 @@ namespace SimpleTesting
     [TestClass]
     public class ClipStreamableTest : TestWithConfigSettingsAndMemoryLeakDetection
     {
+        public ClipStreamableTest() : this(new ConfigModifier()) { }
+
+        internal ClipStreamableTest(ConfigModifier modifier) : base(modifier) { }
+
         [TestMethod, TestCategory("Gated")]
         public void ClipStreamable01()
         {
@@ -203,5 +207,11 @@ namespace SimpleTesting
 
             Assert.IsTrue(outputStream.IsEquivalentTo(correct));
         }
+    }
+
+    [TestClass]
+    public class ClipStreamableTestRow : ClipStreamableTest
+    {
+        public ClipStreamableTestRow() : base(new ConfigModifier().ForceRowBasedExecution(true)) { }
     }
 }

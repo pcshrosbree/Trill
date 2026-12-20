@@ -11,6 +11,10 @@ namespace SimpleTesting
     [TestClass]
     public class PercentileAggregates : TestWithConfigSettingsAndMemoryLeakDetection
     {
+        public PercentileAggregates() : this(new ConfigModifier()) { }
+
+        internal PercentileAggregates(ConfigModifier modifier) : base(modifier) { }
+
         [TestMethod, TestCategory("Gated")]
         public void PercentileDiscAggregate()
         {
@@ -104,5 +108,11 @@ namespace SimpleTesting
             output = input.Aggregate(w => w.PercentileContinuous((x, y) => y.CompareTo(x), 0.4, e => e));
             Assert.IsTrue(output.IsEquivalentTo(correct));
         }
+    }
+
+    [TestClass]
+    public class PercentileAggregatesRow : PercentileAggregates
+    {
+        public PercentileAggregatesRow() : base(new ConfigModifier().ForceRowBasedExecution(true)) { }
     }
 }

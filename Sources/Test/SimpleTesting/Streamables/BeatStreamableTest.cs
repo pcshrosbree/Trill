@@ -14,6 +14,10 @@ namespace SimpleTesting
     [TestClass]
     public class BeatStreamableTest : TestWithConfigSettingsAndMemoryLeakDetection
     {
+        public BeatStreamableTest() : this(new ConfigModifier()) { }
+
+        internal BeatStreamableTest(ConfigModifier modifier) : base(modifier) { }
+
         [TestMethod, TestCategory("Gated")]
         public void BeatStreamable()
         {
@@ -414,5 +418,11 @@ namespace SimpleTesting
 
             return input.ToCleanStreamable();
         }
+    }
+
+    [TestClass]
+    public class BeatStreamableTestRow : BeatStreamableTest
+    {
+        public BeatStreamableTestRow() : base(new ConfigModifier().ForceRowBasedExecution(true)) { }
     }
 }

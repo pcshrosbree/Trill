@@ -10,6 +10,10 @@ namespace SimpleTesting
     [TestClass]
     public class DisjointUnionTest : TestWithConfigSettingsAndMemoryLeakDetection
     {
+        public DisjointUnionTest() : this(new ConfigModifier()) { }
+
+        internal DisjointUnionTest(ConfigModifier modifier) : base(modifier) { }
+
         [TestMethod, TestCategory("Gated")]
         public void DisjointUnionPunctuations()
         {
@@ -138,5 +142,11 @@ namespace SimpleTesting
 
             Assert.IsTrue(expected.SequenceEqual(actualOutput));
         }
+    }
+
+    [TestClass]
+    public class DisjointUnionTestRow : DisjointUnionTest
+    {
+        public DisjointUnionTestRow() : base(new ConfigModifier().ForceRowBasedExecution(true)) { }
     }
 }

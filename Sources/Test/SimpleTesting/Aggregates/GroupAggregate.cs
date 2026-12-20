@@ -10,6 +10,10 @@ namespace SimpleTesting
     [TestClass]
     public class GroupAggregate : TestWithConfigSettingsAndMemoryLeakDetection
     {
+        public GroupAggregate() : this(new ConfigModifier()) { }
+
+        internal GroupAggregate(ConfigModifier modifier) : base(modifier) { }
+
         [TestMethod, TestCategory("Gated")]
         public void TestGroupAggregate()
         {
@@ -63,5 +67,11 @@ namespace SimpleTesting
 
             Assert.IsTrue(output.IsEquivalentTo(correct));
         }
+    }
+
+    [TestClass]
+    public class GroupAggregateRow : GroupAggregate
+    {
+        public GroupAggregateRow() : base(new ConfigModifier().ForceRowBasedExecution(true)) { }
     }
 }

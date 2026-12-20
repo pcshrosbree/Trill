@@ -126,7 +126,9 @@ namespace SimpleTesting
     public class NullOperatorPartitionedPayloadTests : TestWithConfigSettingsAndMemoryLeakDetection
     {
         public NullOperatorPartitionedPayloadTests()
-            : base(new ConfigModifier().ForceRowBasedExecution(false).DontFallBackToRowBasedExecution(false)) { }
+            : this(new ConfigModifier().ForceRowBasedExecution(false).DontFallBackToRowBasedExecution(false)) { }
+
+        internal NullOperatorPartitionedPayloadTests(ConfigModifier modifier) : base(modifier) { }
 
         [TestMethod, TestCategory("Gated")]
         public void PartitionedArrayIngressWithAStartEdge()
@@ -146,5 +148,11 @@ namespace SimpleTesting
         private static void Check(IStreamable<PartitionKey<int>, NullOperatorReading> query)
             => NullOperatorPayloadTestsBase.Check(
                 query.Properties.IsColumnar, query.ToStreamEventObservable().Where(e => e.IsData).Select(e => e.Payload));
+    }
+
+    [TestClass]
+    public class NullOperatorPartitionedPayloadTestsRow : NullOperatorPartitionedPayloadTests
+    {
+        public NullOperatorPartitionedPayloadTestsRow() : base(new ConfigModifier().ForceRowBasedExecution(true).DontFallBackToRowBasedExecution(false)) { }
     }
 }

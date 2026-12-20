@@ -10,6 +10,10 @@ namespace SimpleTesting
     [TestClass]
     public class WhereAggregate : TestWithConfigSettingsAndMemoryLeakDetection
     {
+        public WhereAggregate() : this(new ConfigModifier()) { }
+
+        internal WhereAggregate(ConfigModifier modifier) : base(modifier) { }
+
         [TestMethod, TestCategory("Gated")]
         public void TestWhereAggregate()
         {
@@ -57,5 +61,11 @@ namespace SimpleTesting
 
             Assert.IsTrue(output.IsEquivalentTo(correct));
         }
+    }
+
+    [TestClass]
+    public class WhereAggregateRow : WhereAggregate
+    {
+        public WhereAggregateRow() : base(new ConfigModifier().ForceRowBasedExecution(true)) { }
     }
 }
