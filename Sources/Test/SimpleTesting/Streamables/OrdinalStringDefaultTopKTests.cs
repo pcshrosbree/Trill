@@ -23,7 +23,7 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void WindowTopKRefusesANullComparison()
         {
-            var refused = Assert.ThrowsException<ArgumentNullException>(
+            var refused = Assert.ThrowsExactly<ArgumentNullException>(
                 () => Events(Ev(1, 10, "a", 1)).Aggregate(w => w.TopK(e => e.S, (Expression<Comparison<string>>)null, 1)));
             Assert.AreEqual("comparer", refused.ParamName);
         }

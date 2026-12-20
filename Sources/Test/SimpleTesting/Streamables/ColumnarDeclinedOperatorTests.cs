@@ -814,7 +814,7 @@ namespace SimpleTesting
         {
             if (this.Strict)
             {
-                var e = Assert.ThrowsException<InvalidOperationException>(() => run());
+                var e = Assert.ThrowsExactly<InvalidOperationException>(() => run());
                 StringAssert.Contains(e.ToString(), name);
                 return;
             }
@@ -1324,7 +1324,7 @@ namespace SimpleTesting
             var body = Expression.Call(typeof(FakeOperators).GetMethod(nameof(FakeOperators.Apply)), inner);
             if (this.Strict)
             {
-                Assert.ThrowsException<InvalidOperationException>(() => WhereValues(Predicate(body)));
+                Assert.ThrowsExactly<InvalidOperationException>(() => WhereValues(Predicate(body)));
                 return;
             }
 
@@ -1392,7 +1392,7 @@ namespace SimpleTesting
             var body = Expression.Block(Expression.Assign(Field("V"), Expression.Constant(7)), Expression.Equal(Field("V"), Expression.Constant(7)));
             if (this.Strict)
             {
-                Assert.ThrowsException<InvalidOperationException>(() => WhereValues(Predicate(body)));
+                Assert.ThrowsExactly<InvalidOperationException>(() => WhereValues(Predicate(body)));
                 return;
             }
 

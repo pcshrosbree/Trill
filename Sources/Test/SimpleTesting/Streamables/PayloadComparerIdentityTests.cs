@@ -293,7 +293,7 @@ namespace SimpleTesting
         private bool Refused<T>(Func<IStreamable<Empty, T>> build, bool refusedWhenStrict)
         {
             if (!this.strict || !refusedWhenStrict) return false;
-            Assert.ThrowsException<StreamProcessingException>(() => build());
+            Assert.ThrowsExactly<StreamProcessingException>(() => build());
             return true;
         }
 

@@ -154,7 +154,7 @@ namespace SimpleTesting
                 return;
             }
 
-            var e = Assert.ThrowsException<InvalidOperationException>(run);
+            var e = Assert.ThrowsExactly<InvalidOperationException>(run);
             StringAssert.Contains(e.Message, "Code Generation failed");
         }
     }

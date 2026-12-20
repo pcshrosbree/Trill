@@ -111,7 +111,7 @@ namespace SimpleTesting
         {
             using (new ConfigModifier().DontFallBackToRowBasedExecution(true).Modify())
             {
-                var error = Assert.ThrowsException<InvalidOperationException>(() => Run(build()));
+                var error = Assert.ThrowsExactly<InvalidOperationException>(() => Run(build()));
                 StringAssert.StartsWith(error.Message, StrictFailure);
                 return error;
             }

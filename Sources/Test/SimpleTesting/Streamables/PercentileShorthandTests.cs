@@ -87,14 +87,14 @@ namespace SimpleTesting
         public void PercentileShorthandArguments()
         {
             IStreamable<Empty, PercentileShorthandInput> none = null;
-            Assert.ThrowsException<ArgumentNullException>(() => none.PercentileContinuous(0.5, e => e.Value));
-            Assert.ThrowsException<ArgumentNullException>(() => none.PercentileDiscrete(Reversed, 0.5, e => e.Value));
-            Assert.ThrowsException<ArgumentNullException>(() => Input().PercentileContinuous(0.5, null));
-            Assert.ThrowsException<ArgumentNullException>(() => Input().PercentileDiscrete(0.5, null));
-            Assert.ThrowsException<ArgumentNullException>(() => Input().PercentileContinuous(null, 0.5, e => e.Value));
-            Assert.ThrowsException<ArgumentNullException>(() => Input().PercentileDiscrete(null, 0.5, e => e.Value));
-            Assert.ThrowsException<ArgumentException>(() => Input().PercentileContinuous(1.5, e => e.Value));
-            Assert.ThrowsException<ArgumentException>(() => Input().PercentileDiscrete(Reversed, -0.1, e => e.Value));
+            Assert.ThrowsExactly<ArgumentNullException>(() => none.PercentileContinuous(0.5, e => e.Value));
+            Assert.ThrowsExactly<ArgumentNullException>(() => none.PercentileDiscrete(Reversed, 0.5, e => e.Value));
+            Assert.ThrowsExactly<ArgumentNullException>(() => Input().PercentileContinuous(0.5, null));
+            Assert.ThrowsExactly<ArgumentNullException>(() => Input().PercentileDiscrete(0.5, null));
+            Assert.ThrowsExactly<ArgumentNullException>(() => Input().PercentileContinuous(null, 0.5, e => e.Value));
+            Assert.ThrowsExactly<ArgumentNullException>(() => Input().PercentileDiscrete(null, 0.5, e => e.Value));
+            Assert.ThrowsExactly<ArgumentException>(() => Input().PercentileContinuous(1.5, e => e.Value));
+            Assert.ThrowsExactly<ArgumentException>(() => Input().PercentileDiscrete(Reversed, -0.1, e => e.Value));
         }
 
         private static List<string> Starts(IStreamable<Empty, double> result)

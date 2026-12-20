@@ -479,7 +479,7 @@ namespace SimpleTesting
 
             var second = new QueryContainer();
             var done2 = second.RegisterOutput(second.RegisterInput(new Subject<StreamEvent<string>>()).Max(s => s)).ForEachAsync(e => { });
-            var refused = Assert.ThrowsException<StreamProcessingException>(() => second.Restore(new MemoryStream(bytes)));
+            var refused = Assert.ThrowsExactly<StreamProcessingException>(() => second.Restore(new MemoryStream(bytes)));
             StringAssert.Contains(refused.Message, "Found: 2.0.0");
         }
 

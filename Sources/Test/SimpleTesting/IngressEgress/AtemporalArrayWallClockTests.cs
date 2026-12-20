@@ -39,8 +39,8 @@ namespace SimpleTesting
         public void WallClockWithAnInterval()
         {
             var policy = TimelinePolicy.WallClock(TimeSpan.FromSeconds(1));
-            Assert.ThrowsException<NotSupportedException>(() => Values().ToAtemporalArrayStreamable(policy, OnCompletedPolicy.EndOfStream));
-            Assert.ThrowsException<NotSupportedException>(() => new QueryContainer().RegisterAtemporalArrayInput(Values(), policy));
+            Assert.ThrowsExactly<NotSupportedException>(() => Values().ToAtemporalArrayStreamable(policy, OnCompletedPolicy.EndOfStream));
+            Assert.ThrowsExactly<NotSupportedException>(() => new QueryContainer().RegisterAtemporalArrayInput(Values(), policy));
         }
 
         [TestMethod, TestCategory("Gated")]

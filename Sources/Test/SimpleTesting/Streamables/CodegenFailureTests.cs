@@ -20,7 +20,7 @@ namespace SimpleTesting
         public void CapturedObjectNamesOperatorAndKeepsCause()
         {
             var box = new CapturedBox { Value = 10 };
-            var e = Assert.ThrowsException<InvalidOperationException>(() => Run(Input()
+            var e = Assert.ThrowsExactly<InvalidOperationException>(() => Run(Input()
                 .TumblingWindowLifetime(5)
                 .GroupAggregate(x => x.Key * box.Value, w => w.Count(), (g, c) => new KeyCount { Key = g.Key, Count = c })));
 
@@ -42,7 +42,7 @@ namespace SimpleTesting
                 Expression.Bind(typeof(KeyCount).GetField(nameof(KeyCount.Count)), Expression.Constant(1UL)));
             var resultSelector = Expression.Lambda<Func<CapturedInput, CapturedInput, KeyCount>>(Expression.Block(keyCount), l, r);
 
-            var e = Assert.ThrowsException<InvalidOperationException>(() => Run(Input()
+            var e = Assert.ThrowsExactly<InvalidOperationException>(() => Run(Input()
                 .Join(Input(), x => x.Key, y => y.Key, resultSelector)));
 
             AssertContains(e.Message, "Operator: EquiJoin.");
@@ -61,7 +61,7 @@ namespace SimpleTesting
                 Expression.Constant(1));
             var predicate = Expression.Lambda<Func<CapturedInput, bool>>(Expression.Block(odd), x);
 
-            var e = Assert.ThrowsException<InvalidOperationException>(() => Run(Input()
+            var e = Assert.ThrowsExactly<InvalidOperationException>(() => Run(Input()
                 .Where(predicate)
                 .TumblingWindowLifetime(5)
                 .GroupAggregate(y => y.Key, w => w.Count(), (g, c) => new KeyCount { Key = g.Key, Count = c })));

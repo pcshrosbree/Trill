@@ -279,7 +279,7 @@ namespace SimpleTesting
         [TestMethod, TestCategory("Gated")]
         public void ExtendLifetimeNullStreamIsRefused()
         {
-            var e = Assert.ThrowsException<ArgumentNullException>(() => ((IStreamable<Empty, string>)null).ExtendLifetime(2));
+            var e = Assert.ThrowsExactly<ArgumentNullException>(() => ((IStreamable<Empty, string>)null).ExtendLifetime(2));
             Assert.AreEqual("stream", e.ParamName);
         }
 

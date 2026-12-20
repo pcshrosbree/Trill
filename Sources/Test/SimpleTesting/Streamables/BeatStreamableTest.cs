@@ -399,7 +399,7 @@ namespace SimpleTesting
 
         private static void Refused(string parameter, Func<IStreamable<Empty, string>> build)
         {
-            var e = Assert.ThrowsException<ArgumentException>(() => build());
+            var e = Assert.ThrowsExactly<ArgumentException>(() => build());
             Assert.AreEqual(parameter, e.ParamName);
         }
 

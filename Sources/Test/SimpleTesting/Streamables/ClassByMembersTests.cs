@@ -861,7 +861,7 @@ namespace SimpleTesting
         {
             if (this.strict && refusedWhenStrict)
             {
-                var refused = Assert.ThrowsException<StreamProcessingException>(() => build());
+                var refused = Assert.ThrowsExactly<StreamProcessingException>(() => build());
                 StringAssert.Contains(refused.Message, "does not implement the interface IEqualityComparerExpression");
             }
             else if (!this.columnar)
@@ -1022,7 +1022,7 @@ namespace SimpleTesting
                 .Join(JoinClassPayloadHelpers.Seven(), (l, r) => r);
             if (this.strict)
             {
-                var refused = Assert.ThrowsException<StreamProcessingException>(() => build());
+                var refused = Assert.ThrowsExactly<StreamProcessingException>(() => build());
                 StringAssert.Contains(refused.Message, "does not implement the interface IEqualityComparerExpression");
                 return;
             }

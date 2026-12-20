@@ -798,7 +798,7 @@ namespace SimpleTesting
         {
             var a = default(InlineArray2<int>);
             a[1] = 1;
-            Assert.ThrowsException<NotSupportedException>(() => EqualityComparerExpression<InlineArray2<int>>.DefaultEqualsFunction(a, default));
+            Assert.ThrowsExactly<NotSupportedException>(() => EqualityComparerExpression<InlineArray2<int>>.DefaultEqualsFunction(a, default));
         }
 
         // A null member compared through IEquatable<T> equals only null and hashes to 0, and a non-null one is compared

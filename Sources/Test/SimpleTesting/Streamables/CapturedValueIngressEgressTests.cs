@@ -567,7 +567,7 @@ namespace SimpleTesting
             }
             else if (Config.CodegenOptions.DontFallBackToRowBasedExecution)
             {
-                var error = Assert.ThrowsException<InvalidOperationException>(run);
+                var error = Assert.ThrowsExactly<InvalidOperationException>(run);
                 StringAssert.StartsWith(error.Message, "Code Generation failed when it wasn't supposed to! Operator: ");
                 Assert.IsTrue(anyCause || CausedByRenderer(error.InnerException), error.ToString());
             }

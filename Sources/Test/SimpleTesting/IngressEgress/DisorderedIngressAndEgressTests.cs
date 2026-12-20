@@ -1163,12 +1163,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
 
@@ -1206,12 +1206,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
     }
@@ -1260,12 +1260,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
 
@@ -1307,12 +1307,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
     }
@@ -1362,7 +1362,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 Assert.IsTrue(!punctuations.Any());
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -1407,7 +1407,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 Assert.IsTrue(!punctuations.Any());
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -1476,7 +1476,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 Assert.IsTrue(!punctuations.Any());
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -1538,7 +1538,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 Assert.IsTrue(!punctuations.Any());
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -1585,12 +1585,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
 
@@ -1628,12 +1628,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
     }
@@ -1682,12 +1682,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
 
@@ -1729,12 +1729,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
     }
@@ -1817,7 +1817,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
                 }
                 Assert.IsTrue(punctuations.SequenceEqual(expectedPunctuations));
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -1895,7 +1895,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
                 }
                 Assert.IsTrue(punctuations.SequenceEqual(expectedPunctuations));
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -1997,7 +1997,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
                 }
                 Assert.IsTrue(punctuations.SequenceEqual(expectedPunctuations));
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -2092,7 +2092,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
                 }
                 Assert.IsTrue(punctuations.SequenceEqual(expectedPunctuations));
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -4392,12 +4392,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
 
@@ -4435,12 +4435,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
     }
@@ -4490,12 +4490,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
 
@@ -4537,12 +4537,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
     }
@@ -4593,7 +4593,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 Assert.IsTrue(!punctuations.Any());
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -4638,7 +4638,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 Assert.IsTrue(!punctuations.Any());
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -4708,7 +4708,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 Assert.IsTrue(!punctuations.Any());
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -4770,7 +4770,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 Assert.IsTrue(!punctuations.Any());
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -4818,12 +4818,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
 
@@ -4861,12 +4861,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
     }
@@ -4916,12 +4916,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
 
@@ -4963,12 +4963,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
     }
@@ -5052,7 +5052,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
                 }
                 Assert.IsTrue(punctuations.SequenceEqual(expectedPunctuations));
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -5130,7 +5130,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
                 }
                 Assert.IsTrue(punctuations.SequenceEqual(expectedPunctuations));
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -5233,7 +5233,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
                 }
                 Assert.IsTrue(punctuations.SequenceEqual(expectedPunctuations));
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -5328,7 +5328,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
                 }
                 Assert.IsTrue(punctuations.SequenceEqual(expectedPunctuations));
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -7627,12 +7627,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
 
@@ -7670,12 +7670,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
     }
@@ -7724,12 +7724,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
 
@@ -7771,12 +7771,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
     }
@@ -7826,7 +7826,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 Assert.IsTrue(!punctuations.Any());
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -7871,7 +7871,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 Assert.IsTrue(!punctuations.Any());
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -7940,7 +7940,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 Assert.IsTrue(!punctuations.Any());
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -8002,7 +8002,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 Assert.IsTrue(!punctuations.Any());
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -8049,12 +8049,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
 
@@ -8092,12 +8092,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
     }
@@ -8146,12 +8146,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
 
@@ -8193,12 +8193,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
     }
@@ -8281,7 +8281,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
                 }
                 Assert.IsTrue(punctuations.SequenceEqual(expectedPunctuations));
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -8359,7 +8359,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
                 }
                 Assert.IsTrue(punctuations.SequenceEqual(expectedPunctuations));
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -8461,7 +8461,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
                 }
                 Assert.IsTrue(punctuations.SequenceEqual(expectedPunctuations));
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -8556,7 +8556,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
                 }
                 Assert.IsTrue(punctuations.SequenceEqual(expectedPunctuations));
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -10856,12 +10856,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
 
@@ -10899,12 +10899,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
     }
@@ -10954,12 +10954,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
 
@@ -11001,12 +11001,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
     }
@@ -11057,7 +11057,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 Assert.IsTrue(!punctuations.Any());
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -11102,7 +11102,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 Assert.IsTrue(!punctuations.Any());
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -11172,7 +11172,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 Assert.IsTrue(!punctuations.Any());
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -11234,7 +11234,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 Assert.IsTrue(!punctuations.Any());
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -11282,12 +11282,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
 
@@ -11325,12 +11325,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
     }
@@ -11380,12 +11380,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
 
@@ -11427,12 +11427,12 @@ namespace SimpleTesting.DisorderedIngressAndEgress
     
                 var output = outevents.Where(o => !o.IsPunctuation).ToList();
                 var punctuations = outevents.Where(o => o.IsPunctuation && o.SyncTime != StreamEvent.InfinitySyncTime).ToList();
-                Assert.Fail("Expecting OutofOrderException");
+                Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
     
             }
-            catch(Exception)
+            catch (IngressException)
             {
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
             }
         }
     }
@@ -11516,7 +11516,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
                 }
                 Assert.IsTrue(punctuations.SequenceEqual(expectedPunctuations));
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -11594,7 +11594,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
                 }
                 Assert.IsTrue(punctuations.SequenceEqual(expectedPunctuations));
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -11697,7 +11697,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
                 }
                 Assert.IsTrue(punctuations.SequenceEqual(expectedPunctuations));
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }
@@ -11792,7 +11792,7 @@ namespace SimpleTesting.DisorderedIngressAndEgress
                 }
                 Assert.IsTrue(punctuations.SequenceEqual(expectedPunctuations));
             }
-            catch(Exception)
+            catch (IngressException)
             {
                 Assert.Fail("no exception should be thrown since disorder: 10 is always less than lag: 20.");
             }

@@ -284,7 +284,7 @@ namespace SimpleTesting.Serializer
 
         private static void AssertRefused<T>(string fieldName)
         {
-            var e = Assert.ThrowsException<SerializationException>(() => StreamSerializer.Create<T>());
+            var e = Assert.ThrowsExactly<SerializationException>(() => StreamSerializer.Create<T>());
             StringAssert.Contains(e.Message, fieldName);
         }
 

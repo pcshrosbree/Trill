@@ -225,7 +225,7 @@ namespace SimpleTesting
         public static void NullableKeyToLongThrows()
         {
             var input = new[] { new UnpivotNullableKeyInput { KeyNumber = 1, A = 5 } }.ToStreamable();
-            var ex = Assert.ThrowsException<ArgumentException>(
+            var ex = Assert.ThrowsExactly<ArgumentException>(
                 () => input.Unpivot(() => new UnpivotUnwrapResult(), e => e.KeyNumber, e => e.Attribute, e => e.Value));
             Assert.AreEqual("Argument types do not match", ex.Message);
         }
@@ -402,7 +402,7 @@ namespace SimpleTesting
         public static void NullableKeyToIntThrows()
         {
             var input = Input();
-            var ex = Assert.ThrowsException<ArgumentException>(
+            var ex = Assert.ThrowsExactly<ArgumentException>(
                 () => input.Pivot(() => new PivotUnwrapKey(), e => e.GroupNumber, e => e.Attribute, e => e.Value, w => w.Sum(v => v)));
             Assert.AreEqual("Argument types do not match", ex.Message);
         }

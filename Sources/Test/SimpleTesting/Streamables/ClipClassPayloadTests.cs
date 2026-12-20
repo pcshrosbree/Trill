@@ -199,7 +199,7 @@ namespace SimpleTesting
         {
             var input = new[] { ClipClassPayloadTestsBase.Point(1, "a", 1) }.ToObservable().ToStreamable();
 
-            var thrown = Assert.ThrowsException<InvalidOperationException>(
+            var thrown = Assert.ThrowsExactly<InvalidOperationException>(
                 () => input.AlterEventDuration(StreamEvent.InfinitySyncTime).ClipEventDuration(input));
             StringAssert.Contains(thrown.Message, "does not have a valid equality operator for columnar mode");
             StringAssert.Contains(thrown.Message, "PayloadEqualityComparer");
@@ -214,7 +214,7 @@ namespace SimpleTesting
             Assert.IsTrue(left.Properties.IsColumnar && left.Properties.IsStartEdgeOnly);
             Assert.IsFalse(right.Properties.IsColumnar);
 
-            Assert.ThrowsException<InvalidOperationException>(() => left.ClipEventDuration(right));
+            Assert.ThrowsExactly<InvalidOperationException>(() => left.ClipEventDuration(right));
         }
 
         // A comparer that reads only fields lets Clip run in columnar mode.

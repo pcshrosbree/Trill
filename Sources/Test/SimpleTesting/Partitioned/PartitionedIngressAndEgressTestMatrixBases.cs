@@ -11,7 +11,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace SimpleTesting.PartitionedIngressAndEgress
 {
-    public class TriPartitionedOrderedTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
+    public abstract class TriPartitionedOrderedTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
     {
         internal TriPartitionedOrderedTestsBase(
             ConfigModifier config,

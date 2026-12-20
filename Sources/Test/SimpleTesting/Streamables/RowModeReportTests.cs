@@ -60,7 +60,7 @@ namespace SimpleTesting
 
         private sealed class RowModeNotPublic { public int Key { get; set; } }
 
-        [DataTestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated")]
         [DataRow(typeof(RowModePosition), "property Key has an init-only setter")]
         [DataRow(typeof(RowModeInitOnly), "property Key has an init-only setter")]
         [DataRow(typeof(RowModeGetOnly), "property Key has no setter")]

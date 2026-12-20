@@ -540,7 +540,7 @@ namespace SimpleTesting
 
         private static string Refused(Func<string> query)
         {
-            var error = Assert.ThrowsException<InvalidOperationException>(query);
+            var error = Assert.ThrowsExactly<InvalidOperationException>(query);
             StringAssert.StartsWith(error.Message, "Code Generation failed when it wasn't supposed to! Operator: Group.");
             return null;
         }

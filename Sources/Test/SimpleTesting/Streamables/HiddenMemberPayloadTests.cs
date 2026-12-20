@@ -187,7 +187,7 @@ namespace SimpleTesting
         public HiddenMemberPayloadTestsColumnar()
             : base(new ConfigModifier().ForceRowBasedExecution(false).DontFallBackToRowBasedExecution(true)) { }
 
-        [DataTestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated")]
         [DataRow(typeof(HiddenFieldPayload))]
         [DataRow(typeof(HiddenSameTypeFieldPayload))]
         [DataRow(typeof(HiddenPropertyPayload))]

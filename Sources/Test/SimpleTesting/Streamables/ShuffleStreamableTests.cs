@@ -105,7 +105,7 @@ namespace SimpleTesting
                         message += $"{actualEvent}{System.Environment.NewLine}";
                     }
 
-                    Assert.IsTrue(false, message);
+                    Assert.Fail(message);
                 }
             }
         }
@@ -236,7 +236,7 @@ namespace SimpleTesting
                         message += $"{actualEvent}{System.Environment.NewLine}";
                     }
 
-                    Assert.IsTrue(false, message);
+                    Assert.Fail(message);
                 }
             }
         }
@@ -366,7 +366,7 @@ namespace SimpleTesting
                         message += $"{actualEvent}{System.Environment.NewLine}";
                     }
 
-                    Assert.IsTrue(false, message);
+                    Assert.Fail(message);
                 }
             }
         }
@@ -497,7 +497,7 @@ namespace SimpleTesting
                         message += $"{actualEvent}{System.Environment.NewLine}";
                     }
 
-                    Assert.IsTrue(false, message);
+                    Assert.Fail(message);
                 }
             }
         }

@@ -562,7 +562,7 @@ namespace SimpleTesting
         public static void ObjectFormulaToIntThrows()
         {
             var input = new[] { new BoxingTarget { Key = "a", Value = 1, Boxed = 1 } }.ToStreamable();
-            var ex = Assert.ThrowsException<ArgumentException>(
+            var ex = Assert.ThrowsExactly<ArgumentException>(
                 () => input.Select(() => new BoxingSource(), new Dictionary<string, Expression<Func<BoxingTarget, object>>>
                     {
                         { "Value", o => o.Boxed }
@@ -576,7 +576,7 @@ namespace SimpleTesting
         public static void NullableFieldToIntThrows()
         {
             var input = new[] { new NullableTarget { Key = "a", Value = 1, Wrapped = 1 } }.ToStreamable();
-            var ex = Assert.ThrowsException<ArgumentException>(() => input.Select(() => new UnwrappedTarget()));
+            var ex = Assert.ThrowsExactly<ArgumentException>(() => input.Select(() => new UnwrappedTarget()));
             Assert.AreEqual("Argument types do not match", ex.Message);
         }
 
@@ -587,7 +587,7 @@ namespace SimpleTesting
         public static void MethodKeyThrows()
         {
             var input = Input();
-            var ex = Assert.ThrowsException<ArgumentException>(
+            var ex = Assert.ThrowsExactly<ArgumentException>(
                 () => input.Select(() => new BoxingTarget(), new Dictionary<string, Expression<Func<BoxingSource, object>>>
                     {
                         { "ToString", o => o.Key }

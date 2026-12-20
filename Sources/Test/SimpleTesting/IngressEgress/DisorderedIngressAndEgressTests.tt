@@ -128,7 +128,7 @@ foreach (var diagnostic in new[] {string.Empty, "Diagnostic"})
 <#              break;
             case "Throw":
 #>
-            Assert.Fail("Expecting OutofOrderException");
+            Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
 <#              break;
         }
     } #>
@@ -198,7 +198,7 @@ foreach (var diagnostic in new[] {string.Empty, "Diagnostic"})
     { 
         PopIndent(); #>
             }
-            catch(Exception)
+            catch (IngressException)
             {
 <#          if (dataDisorderAmount < lag)
             { #>
@@ -206,7 +206,7 @@ foreach (var diagnostic in new[] {string.Empty, "Diagnostic"})
 <#          }
             else
             { #>
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
 <#          } #>
             }
 <#
@@ -296,7 +296,7 @@ foreach (var diagnostic in new[] {string.Empty, "Diagnostic"})
 <#              break;
             case "Throw":
 #>
-            Assert.Fail("Expecting OutofOrderException");
+            Assert.Fail("Expected an IngressException: disorder exceeds the lag under DisorderPolicy.Throw.");
 <#              break;
         }
     } #>
@@ -365,7 +365,7 @@ foreach (var diagnostic in new[] {string.Empty, "Diagnostic"})
     { 
         PopIndent(); #>
             }
-            catch(Exception)
+            catch (IngressException)
             {
 <#      if (dataDisorderAmount < lag)
         { #>
@@ -373,7 +373,7 @@ foreach (var diagnostic in new[] {string.Empty, "Diagnostic"})
 <#      }
         else
         { #>
-                Assert.IsTrue(true); // Todo. Verify if the ingress/egress before the exception was correct.
+                // Expected: disorder exceeds the lag under DisorderPolicy.Throw. Todo: verify the output before the exception.
 <#      } #>
             }
 <#  } #>

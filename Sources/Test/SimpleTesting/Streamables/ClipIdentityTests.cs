@@ -412,12 +412,12 @@ namespace SimpleTesting
             if (!this.strict || refusal == ClipIdentityStrictRefusal.None) return false;
             if (refusal == ClipIdentityStrictRefusal.CodeGeneration)
             {
-                var failed = Assert.ThrowsException<InvalidOperationException>(() => build());
+                var failed = Assert.ThrowsExactly<InvalidOperationException>(() => build());
                 StringAssert.StartsWith(failed.Message, "Code Generation failed when it wasn't supposed to! Operator: EquiJoin.");
             }
             else
             {
-                var refused = Assert.ThrowsException<StreamProcessingException>(() => build());
+                var refused = Assert.ThrowsExactly<StreamProcessingException>(() => build());
                 StringAssert.Contains(refused.Message, "does not implement the interface IEqualityComparerExpression");
             }
 

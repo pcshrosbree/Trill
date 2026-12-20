@@ -12,7 +12,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace SimpleTesting.Flush
 {
-    public class FlushTestBase : TestWithConfigSettingsAndMemoryLeakDetection
+    public abstract class FlushTestBase : TestWithConfigSettingsAndMemoryLeakDetection
     {
         private const int IntervalLength = 5;
         private const int BatchSize = 10; // TODO: this will be identical for FlushPolicy.None and FlushOnBatchBoundary without some filter operator

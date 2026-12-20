@@ -129,7 +129,7 @@ foreach (var batch in new [] { string.Empty, "SmallBatch" })
                         message += $"{actualEvent}{System.Environment.NewLine}";
                     }
 
-                    Assert.IsTrue(false, message);
+                    Assert.Fail(message);
                 }
             }
         }

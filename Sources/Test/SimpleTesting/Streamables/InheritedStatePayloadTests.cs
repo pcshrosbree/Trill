@@ -285,7 +285,7 @@ namespace SimpleTesting
         public InheritedStatePayloadTestsColumnar()
             : base(new ConfigModifier().ForceRowBasedExecution(false).DontFallBackToRowBasedExecution(true)) { }
 
-        [DataTestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated")]
         [DataRow(typeof(PrivateBaseFieldPayload), "field secret of base class PrivateStateBase has no column")]
         [DataRow(typeof(PrivateGrandparentFieldPayload), "field secret of base class PrivateStateBase has no column")]
         [DataRow(typeof(SameTypeAutoPropertyPayload), "property Hidden of base class SameTypePropertyBase has no column")]
@@ -299,7 +299,7 @@ namespace SimpleTesting
             Assert.IsFalse(type.CanRepresentAsColumnar());
         }
 
-        [DataTestMethod, TestCategory("Gated")]
+        [TestMethod, TestCategory("Gated")]
         [DataRow(typeof(PublicBasePayload))]
         [DataRow(typeof(PublicGenericBasePayload))]
         [DataRow(typeof(StatelessBasePayload))]

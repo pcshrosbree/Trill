@@ -2115,7 +2115,7 @@ namespace SimpleTesting
                          .ToObservable()
                          .ToStreamable();
 
-            try
+            Assert.Throws<InvalidOperationException>(() =>
             {
                 var successes = inputStreamStarts
                        .AlterEventDuration(TimeSpan.FromMinutes(2).Ticks)
@@ -2128,13 +2128,8 @@ namespace SimpleTesting
                                  Success = true
                              });
 
-                var result = successes.ToStreamEventObservable().ToEnumerable().ToArray();
-                Assert.IsTrue(false); // should never reach here.
-            }
-            catch (Exception e)
-            {
-                Assert.IsTrue(e is InvalidOperationException);
-            }
+                return successes.ToStreamEventObservable().ToEnumerable().ToArray();
+            });
         }
 
         /// <summary>
@@ -2400,19 +2395,12 @@ namespace SimpleTesting
                 .ToStreamable()
                 ;
 
-            try
-            {
-                var result = stream1
-                       .Join(stream2, e => e.x, e => e, (left, right) => new { LeftX = left.x, RightX = right, })
-                       .ToStreamEventObservable()
-                       .ToEnumerable()
-                       .ToArray();
-                Assert.IsTrue(true); // just test that no exception happened
-            }
-            catch (Exception)
-            {
-                Assert.IsTrue(false); // should never reach here.
-            }
+            // The test passes if the query runs without throwing.
+            _ = stream1
+                   .Join(stream2, e => e.x, e => e, (left, right) => new { LeftX = left.x, RightX = right, })
+                   .ToStreamEventObservable()
+                   .ToEnumerable()
+                   .ToArray();
         }
 
     }

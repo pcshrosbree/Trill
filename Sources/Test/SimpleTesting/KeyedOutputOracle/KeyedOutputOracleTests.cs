@@ -633,7 +633,7 @@ namespace SimpleTesting
         }
 
         private bool RunExcluded()
-            => this.TestContext != null && this.TestContext.Properties.Contains("KeyedOutputOracleRunExcluded")
+            => this.TestContext != null && this.TestContext.Properties.ContainsKey("KeyedOutputOracleRunExcluded")
                 && (this.TestContext.Properties["KeyedOutputOracleRunExcluded"] as string) == "1";
     }
 

@@ -57,7 +57,7 @@ namespace SimpleTesting
         {
             var left = Redistributed(WithComparer(Input(), e => e.Key + "L"), e => e.Key + "L");
             var right = Redistributed(Input(), e => e.Key + "L");
-            var e = Assert.ThrowsException<ShardedKeyComparerMismatchException>(() => left.Query(right, (l, r) => l.WhereNotExists(r)));
+            var e = Assert.ThrowsExactly<ShardedKeyComparerMismatchException>(() => left.Query(right, (l, r) => l.WhereNotExists(r)));
             StringAssert.Contains(e.Message, "binary Query of a sharded streamable");
             StringAssert.Contains(e.Message, "a => a.Length");
             StringAssert.Contains(e.Message, "ReDistribute");
@@ -68,7 +68,7 @@ namespace SimpleTesting
         {
             var left = Redistributed(Input(), e => e.Key + "R");
             var right = Redistributed(WithComparer(Input(), e => e.Key + "R"), e => e.Key + "R");
-            Assert.ThrowsException<ShardedKeyComparerMismatchException>(() => left.Query(right, (l, r) => l.WhereNotExists(r)));
+            Assert.ThrowsExactly<ShardedKeyComparerMismatchException>(() => left.Query(right, (l, r) => l.WhereNotExists(r)));
         }
 
         [TestMethod, TestCategory("Gated")]
@@ -153,7 +153,7 @@ namespace SimpleTesting
         {
             var left = Redistributed(WithComparer(Input(), e => e.Key + "U"), e => e.Key + "U").Query(s => s.Where(e => e.Key != null));
             var right = Redistributed(Input(), e => e.Key + "U");
-            Assert.ThrowsException<ShardedKeyComparerMismatchException>(() => left.Query(right, (l, r) => l.WhereNotExists(r)));
+            Assert.ThrowsExactly<ShardedKeyComparerMismatchException>(() => left.Query(right, (l, r) => l.WhereNotExists(r)));
         }
 
         // SelectKey keeps every event on its shard, so the check still applies after it.
@@ -162,7 +162,7 @@ namespace SimpleTesting
         {
             var left = Redistributed(WithComparer(Input(), e => e.Key + "S"), e => e.Key + "S").SelectKey((k, e) => new ShardedKeyComparerEvent { Key = k });
             var right = Redistributed(Input(), e => e.Key + "S");
-            Assert.ThrowsException<ShardedKeyComparerMismatchException>(() => left.Query(right, (l, r) => l.WhereNotExists(r)));
+            Assert.ThrowsExactly<ShardedKeyComparerMismatchException>(() => left.Query(right, (l, r) => l.WhereNotExists(r)));
         }
 
         // The output of a binary Query of two inputs with the same comparer is checked against a third input.
@@ -173,7 +173,7 @@ namespace SimpleTesting
             var second = Redistributed(WithComparer(Input(), e => e.Key + "B"), e => e.Key + "B");
             var third = Redistributed(Input(), e => e.Key + "B");
             var union = first.Query(second, (l, r) => l.Union(r));
-            Assert.ThrowsException<ShardedKeyComparerMismatchException>(() => union.Query(third, (l, r) => l.WhereNotExists(r)));
+            Assert.ThrowsExactly<ShardedKeyComparerMismatchException>(() => union.Query(third, (l, r) => l.WhereNotExists(r)));
         }
 
         // The left input's two shards have different comparers, so it has no record, and the check does not apply,

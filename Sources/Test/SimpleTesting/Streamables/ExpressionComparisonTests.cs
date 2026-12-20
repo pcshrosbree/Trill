@@ -379,7 +379,7 @@ namespace SimpleTesting
             {
                 var l = left(shards);
                 var r = right(shards);
-                Assert.ThrowsException<ShardedKeyComparerMismatchException>(() => l.Query(r, (a, b) => a.WhereNotExists(b)), "at " + shards + " shards");
+                Assert.ThrowsExactly<ShardedKeyComparerMismatchException>(() => l.Query(r, (a, b) => a.WhereNotExists(b)), "at " + shards + " shards");
             }
         }
 
@@ -546,7 +546,7 @@ namespace SimpleTesting
             {
                 if (Config.CodegenOptions.DontFallBackToRowBasedExecution)
                 {
-                    var declined = Assert.ThrowsException<InvalidOperationException>(
+                    var declined = Assert.ThrowsExactly<InvalidOperationException>(
                         () => Redistributed(Input(k: 1).SetProperty().EqualityComparer(e => (long?)e.K, (a, b) => a == b, ExpressionComparisonTrees.LiftedHash(true)), e => (long?)e.K, shards));
                     StringAssert.Contains(declined.ToString(), "__trill_declined_operator__Equal", "at " + shards + " shards");
                     continue;
@@ -554,7 +554,7 @@ namespace SimpleTesting
 
                 var l = Redistributed(Input(k: 1).SetProperty().EqualityComparer(e => (long?)e.K, (a, b) => a == b, ExpressionComparisonTrees.LiftedHash(false)), e => (long?)e.K, shards);
                 var r = Redistributed(Input(k: 1).SetProperty().EqualityComparer(e => (long?)e.K, (a, b) => a == b, ExpressionComparisonTrees.LiftedHash(true)), e => (long?)e.K, shards);
-                Assert.ThrowsException<ShardedKeyComparerMismatchException>(() => l.Query(r, (a, b) => a.WhereNotExists(b)), "at " + shards + " shards");
+                Assert.ThrowsExactly<ShardedKeyComparerMismatchException>(() => l.Query(r, (a, b) => a.WhereNotExists(b)), "at " + shards + " shards");
             }
         }
 
@@ -567,7 +567,7 @@ namespace SimpleTesting
             {
                 if (Config.CodegenOptions.DontFallBackToRowBasedExecution)
                 {
-                    var declined = Assert.ThrowsException<InvalidOperationException>(
+                    var declined = Assert.ThrowsExactly<InvalidOperationException>(
                         () => Redistributed(Input(k: 1).SetProperty().EqualityComparer(e => (long?)e.K, (a, b) => a == b, ExpressionComparisonTrees.CoalesceHash(0)), e => (long?)e.K, shards));
                     StringAssert.Contains(declined.ToString(), "__trill_declined_operator__Coalesce", "at " + shards + " shards");
                     continue;
@@ -575,7 +575,7 @@ namespace SimpleTesting
 
                 var l = Redistributed(Input(k: 1).SetProperty().EqualityComparer(e => (long?)e.K, (a, b) => a == b, ExpressionComparisonTrees.CoalesceHash(0)), e => (long?)e.K, shards);
                 var r = Redistributed(Input(k: 1).SetProperty().EqualityComparer(e => (long?)e.K, (a, b) => a == b, ExpressionComparisonTrees.CoalesceHash(1)), e => (long?)e.K, shards);
-                Assert.ThrowsException<ShardedKeyComparerMismatchException>(() => l.Query(r, (a, b) => a.WhereNotExists(b)), "at " + shards + " shards");
+                Assert.ThrowsExactly<ShardedKeyComparerMismatchException>(() => l.Query(r, (a, b) => a.WhereNotExists(b)), "at " + shards + " shards");
             }
         }
 

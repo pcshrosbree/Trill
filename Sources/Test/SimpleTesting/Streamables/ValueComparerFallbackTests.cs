@@ -81,7 +81,7 @@ namespace SimpleTesting
                 var codegenFails = op.Name == "Chop" || op.Name == "ExtendLifetime(-1)";
                 if (this.strict && codegenFails)
                 {
-                    var thrown = Assert.ThrowsException<InvalidOperationException>(() => op.Apply(Fielded()), op.Name);
+                    var thrown = Assert.ThrowsExactly<InvalidOperationException>(() => op.Apply(Fielded()), op.Name);
                     StringAssert.Contains(thrown.Message, CodegenFailure, op.Name);
                     Assert.IsFalse(thrown.Message.Contains(EqualityRefusal), op.Name);
                     continue;
@@ -167,7 +167,7 @@ namespace SimpleTesting
                 = () => JoinClassPayloadHelpers.Edges(SelfHolding).ToStreamEventObservable(ReshapingPolicy.CoalesceEndEdges);
             if (this.columnar)
             {
-                var thrown = Assert.ThrowsException<InvalidOperationException>(() => build());
+                var thrown = Assert.ThrowsExactly<InvalidOperationException>(() => build());
                 StringAssert.Contains(thrown.Message, EqualityRefusal);
                 return;
             }
@@ -251,7 +251,7 @@ namespace SimpleTesting
         private bool ThrowsWhenStrict<TResult>(Func<TResult> build, string name)
         {
             if (!this.strict) return false;
-            var thrown = Assert.ThrowsException<InvalidOperationException>(() => build(), name);
+            var thrown = Assert.ThrowsExactly<InvalidOperationException>(() => build(), name);
             StringAssert.Contains(thrown.Message, EqualityRefusal, name);
             return true;
         }
@@ -289,7 +289,7 @@ namespace SimpleTesting
                     continue;
                 }
 
-                var thrown = Assert.ThrowsException<InvalidOperationException>(() => op.Apply(input()), op.Name);
+                var thrown = Assert.ThrowsExactly<InvalidOperationException>(() => op.Apply(input()), op.Name);
                 StringAssert.Contains(thrown.Message, EqualityRefusal, op.Name);
             }
         }
@@ -299,7 +299,7 @@ namespace SimpleTesting
             Assert.AreEqual(this.columnar, input().Properties.IsColumnar, "the input's mode");
             if (this.strict)
             {
-                var thrown = Assert.ThrowsException<InvalidOperationException>(() => input().ExtendLifetime(1), typeof(T).Name);
+                var thrown = Assert.ThrowsExactly<InvalidOperationException>(() => input().ExtendLifetime(1), typeof(T).Name);
                 StringAssert.Contains(thrown.Message, CodegenFailure, typeof(T).Name);
                 Assert.IsFalse(thrown.Message.Contains(EqualityRefusal), typeof(T).Name);
                 return;

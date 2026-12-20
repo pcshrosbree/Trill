@@ -297,12 +297,14 @@ namespace SimpleTesting
                     child.Kill(false);
                     child.WaitForExit();
                     Assert.Fail(
+                        string.Format(
+                        System.Globalization.CultureInfo.InvariantCulture,
                         "{0}, {1}: the child did not exit within {2} s; stdout: {3}; stderr: {4}",
                         mode,
                         name,
                         ChildDeadlineMilliseconds / 1000,
                         output.Result.Trim(),
-                        error.Result.Trim());
+                        error.Result.Trim()));
                 }
 
                 child.WaitForExit();
