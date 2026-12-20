@@ -1,0 +1,7 @@
+# The mode each query ends in, and the reports of Config.RowModeReporter in each run. run_samples.py fails if a run
+# makes other reports. A report line is "MODE: OPERATOR | REASON | TYPE | DETAIL'S FIRST LINE".
+#
+# The one query, crossedThreshold, ends in row mode in both runs. In the columnar run its last operator, the Join,
+# reports NotSupported (twice) and runs in row mode, because SensorReading overrides Equals.
+columnar: EquiJoinStreamable | NotSupported | - | The left input payload type, 'Program+SensorReading', to Equijoin does not implement the interface IEqualityComparerExpression. This interface is needed for code generation of this operator for columnar mode. Furthermore, the equality expression in the interface can only refer to input variables if used in field or property references.
+columnar: EquiJoinStreamable | NotSupported | - | The left input payload type, 'Program+SensorReading', to Equijoin does not implement the interface IEqualityComparerExpression. This interface is needed for code generation of this operator for columnar mode. Furthermore, the equality expression in the interface can only refer to input variables if used in field or property references.

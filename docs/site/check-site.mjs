@@ -1266,12 +1266,14 @@ try {
     scenarioEnd(where, problems, 'loads with no console error; its Where diagram goes live, fits, and a drag of b:2 moves its output to [6, 12); its three cards link Get started, the operator index and the API reference, each an article; at 375 px the cards stack, nothing overflows sideways and the footer holds its text');
   }
 
-  // The Get started page must load with no console error. Its one tab group
-  // holds a C# tab and an F# tab, in that order, and real clicks on them must
-  // switch which panel shows. Each panel must show its sample's program
-  // (Samples/FirstQuery/Program.cs or Samples/FirstQueryFs/Program.fs, from
-  // line 6, after the file's header) and then its .out file. HelloWorld's
-  // program (the whole file) and its .out file must follow the tabs. Every
+  // The Get started page must load with no console error. It has two tab
+  // groups, the first query's and HelloWorld's, each with a C# tab and an F#
+  // tab, in that order. A real click on a tab in either group must switch the
+  // panel shown in both. Each panel must hold its sample's program and its .out
+  // file (in either order, not checked to be visible): in the first group Samples/FirstQuery/Program.cs or
+  // Samples/FirstQueryFs/Program.fs from line 6, after the file's header; in
+  // the second Samples/HelloWorld/Program.cs or Samples/HelloWorldFs/Program.fs,
+  // the whole file. No C#, F# or text block may be outside the tabs. Every
   // link in the article must be one of the expected kinds: a link to the site,
   // served with one article, or an address on GitHub, Microsoft's .NET
   // download site or Microsoft's samples. The links named below must be there,
@@ -1281,41 +1283,59 @@ try {
     const problems = [];
     const sample = async (rel, from = 0) => (await readFile(new URL(`Samples/${rel}`, import.meta.url), 'utf8'))
       .replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').split('\n').slice(from).join('\n').replace(/\n+$/, '');
-    const want = {
-      csharp: { code: await sample('FirstQuery/Program.cs', 5), out: await sample('FirstQuery/FirstQuery.out') },
-      fsharp: { code: await sample('FirstQueryFs/Program.fs', 5), out: await sample('FirstQueryFs/FirstQueryFs.out') },
-      hello: { code: await sample('HelloWorld/Program.cs'), out: await sample('HelloWorld/HelloWorld.out') },
-    };
+    // One entry per tab group, in page order.
+    const want = [
+      { name: 'the first query',
+        csharp: { code: await sample('FirstQuery/Program.cs', 5), out: await sample('FirstQuery/FirstQuery.out') },
+        fsharp: { code: await sample('FirstQueryFs/Program.fs', 5), out: await sample('FirstQueryFs/FirstQueryFs.out') } },
+      { name: 'HelloWorld',
+        csharp: { code: await sample('HelloWorld/Program.cs'), out: await sample('HelloWorld/HelloWorld.out') },
+        fsharp: { code: await sample('HelloWorldFs/Program.fs'), out: await sample('HelloWorldFs/HelloWorldFs.out') } },
+    ];
     resetErrors(); requests = [];
     await cdp('Page.navigate', { url: `${base}/get-started.html` });
     await settle(navReady, `${where}: get-started.html: the top bar and the search box did not load within 10 seconds`);
-    // The text of a code block, as the reader sees it: highlighting adds markup, not text.
-    const text = sel => `[...document.querySelectorAll(${JSON.stringify(sel)})].map(c => c.textContent.replace(/\\n+$/, ''))`;
     const groups = await evaluate("document.querySelectorAll('article .tabGroup').length") ?? 0;
-    if (groups !== 1) problems.push(`${where}: ${groups} tab groups; want 1`);
+    if (groups !== want.length) problems.push(`${where}: ${groups} tab groups; want ${want.length}`);
+    const group = g => `document.querySelectorAll('article .tabGroup')[${g}]`;
+    // The text of the code blocks that match a selector inside tab group g, as the reader sees it: highlighting adds
+    // markup, not text.
+    const groupText = (g, sel) => `[...(${group(g)}?.querySelectorAll(${JSON.stringify(sel)}) ?? [])].map(c => c.textContent.replace(/\\n+$/, ''))`;
     // The template adds a copy of the tab list for print, hidden on screen: only the tabs a reader sees count.
-    const tab = "[...document.querySelectorAll('article .tabGroup > ul > li > a[role=tab]')].filter(a => a.checkVisibility())";
-    const tabs = await evaluate(`${tab}.map(a => [a.textContent.trim(), a.dataset.tab])`) ?? [];
-    if (JSON.stringify(tabs) !== JSON.stringify([['C#', 'csharp'], ['F#', 'fsharp']]))
-      problems.push(`${where}: the tabs are ${JSON.stringify(tabs)}; want [["C#","csharp"],["F#","fsharp"]]`);
-    const shownPanels = "[...document.querySelectorAll('article .tabGroup > section[data-tab]')].filter(s => !s.hidden && s.checkVisibility()).map(s => s.dataset.tab)";
-    for (const [lang, other] of [['fsharp', 'csharp'], ['csharp', 'fsharp']]) {
-      await click(`${tab}.find(a => a.dataset.tab === '${lang}')`);
-      const shown = await evaluate(shownPanels) ?? [];
-      if (JSON.stringify(shown) !== JSON.stringify([lang])) problems.push(`${where}: after a click on the ${lang} tab the panels shown are ${JSON.stringify(shown)}; want ["${lang}"]`);
-      const panel = `article .tabGroup > section[data-tab=${lang}]`;
-      const code = await evaluate(text(`${panel} pre > code.lang-${lang}`)) ?? [];
-      if (code.length !== 1 || code[0] !== want[lang].code) problems.push(`${where}: the ${lang} panel shows ${code.length} ${lang} blocks${code.length ? `, the first ${JSON.stringify(code[0].slice(0, 120))}…` : ''}; want one, its sample's program`);
-      const out = await evaluate(text(`${panel} pre > code.lang-text`)) ?? [];
-      if (out.length !== 1 || out[0] !== want[lang].out) problems.push(`${where}: the ${lang} panel shows the output blocks ${JSON.stringify(out)}; want one, ${JSON.stringify(want[lang].out)}`);
-      if (await evaluate(`[...document.querySelectorAll('article .tabGroup > section[data-tab=${other}] pre')].some(p => p.checkVisibility())`))
-        problems.push(`${where}: after a click on the ${lang} tab, code in the ${other} panel shows`);
+    const tab = g => `[...(${group(g)}?.querySelectorAll(':scope > ul > li > a[role=tab]') ?? [])].filter(a => a.checkVisibility())`;
+    for (const g of want.keys()) {
+      const tabs = await evaluate(`${tab(g)}.map(a => [a.textContent.trim(), a.dataset.tab])`) ?? [];
+      if (JSON.stringify(tabs) !== JSON.stringify([['C#', 'csharp'], ['F#', 'fsharp']]))
+        problems.push(`${where}: ${want[g].name}'s tabs are ${JSON.stringify(tabs)}; want [["C#","csharp"],["F#","fsharp"]]`);
     }
-    // HelloWorld: outside the tab group, its program and then its output.
-    const hello = await evaluate(text("article > pre > code.lang-csharp")) ?? [];
-    if (hello.length !== 1 || hello[0] !== want.hello.code) problems.push(`${where}: ${hello.length} C# blocks outside the tabs; want one, HelloWorld's program`);
-    const helloOut = await evaluate(text("article > pre > code.lang-text")) ?? [];
-    if (helloOut.length !== 1 || helloOut[0] !== want.hello.out) problems.push(`${where}: the output blocks outside the tabs are ${JSON.stringify(helloOut)}; want one, HelloWorld's`);
+    // The panels shown in each tab group, by language.
+    const shownPanels = `[...document.querySelectorAll('article .tabGroup')].map(g => [...g.querySelectorAll(':scope > section[data-tab]')].filter(s => !s.hidden && s.checkVisibility()).map(s => s.dataset.tab))`;
+    // The site may remember a language from an earlier page, so start from what each group shows now and click the
+    // other language first, so that the first click changes the panels. That click is in the first group and the next
+    // in the second, so each group is shown to switch the other.
+    const before = await evaluate(shownPanels) ?? [];
+    const start = before[0]?.[0] === 'fsharp' ? 'fsharp' : 'csharp';
+    if (JSON.stringify(before) !== JSON.stringify(want.map(() => [start])))
+      problems.push(`${where}: before any click the panels shown are ${JSON.stringify(before)}; want one panel in each group, the same language in each`);
+    const first = start === 'csharp' ? 'fsharp' : 'csharp';
+    for (const [lang, other, from] of [[first, start, 0], [start, first, want.length - 1]]) {
+      await click(`${tab(from)}.find(a => a.dataset.tab === '${lang}')`);
+      const shown = await evaluate(shownPanels) ?? [];
+      const wantShown = want.map(() => [lang]);
+      if (JSON.stringify(shown) !== JSON.stringify(wantShown)) problems.push(`${where}: after a click on ${want[from].name}'s ${lang} tab the panels shown in each group are ${JSON.stringify(shown)}; want ${JSON.stringify(wantShown)}`);
+      for (const [g, w] of want.entries()) {
+        const panel = `:scope > section[data-tab=${lang}]`;
+        const code = await evaluate(groupText(g, `${panel} pre > code.lang-${lang}`)) ?? [];
+        if (code.length !== 1 || code[0] !== w[lang].code) problems.push(`${where}: ${w.name}'s ${lang} panel shows ${code.length} ${lang} blocks${code.length ? `, the first ${JSON.stringify(code[0].slice(0, 120))}…` : ''}; want one, its sample's program`);
+        const out = await evaluate(groupText(g, `${panel} pre > code.lang-text`)) ?? [];
+        if (out.length !== 1 || out[0] !== w[lang].out) problems.push(`${where}: ${w.name}'s ${lang} panel shows the output blocks ${JSON.stringify(out)}; want one, ${JSON.stringify(w[lang].out)}`);
+        if (await evaluate(`[...(${group(g)}?.querySelectorAll(':scope > section[data-tab=${other}] pre') ?? [])].some(p => p.checkVisibility())`))
+          problems.push(`${where}: after a click on the ${lang} tab, code in ${w.name}'s ${other} panel shows`);
+      }
+    }
+    // No C#, F# or text block may be outside the tab groups, at any depth in the article.
+    const outside = await evaluate("[...document.querySelectorAll('article pre > code.lang-csharp, article pre > code.lang-fsharp, article pre > code.lang-text')].filter(c => !c.closest('.tabGroup')).length") ?? 0;
+    if (outside) problems.push(`${where}: ${outside} C#, F# or text blocks outside the tabs; want none`);
     const links = await evaluate("[...document.querySelectorAll('article a[href]')].map(a => a.href)") ?? [];
     const offSite = /^https:\/\/(github\.com\/(pcshrosbree\/Trill|microsoft\/TrillSamples)\/|dotnet\.microsoft\.com\/download\/)/;
     for (const href of new Set(links)) {
@@ -1334,7 +1354,7 @@ try {
     if (joinLine.length !== 1 || !joinLine[0].includes(`${base}/equality.html`))
       problems.push(`${where}: ${joinLine.length} paragraphs say that HelloWorld's join runs in row mode, linking ${JSON.stringify(joinLine)}; want one, linking ${base}/equality.html`);
     await shot('get-started');
-    scenarioEnd(where, problems, 'loads with no console error; clicks on its C# and F# tabs switch the panel shown, each showing its sample\'s program and output; HelloWorld\'s program and output follow; its links to the site serve articles, and the others are to the expected addresses; the paragraph on HelloWorld\'s join links the equality page');
+    scenarioEnd(where, problems, 'loads with no console error; a click on a C# or F# tab in either of its two tab groups switches the panel shown in both, each panel showing its sample\'s program and output, the first query\'s and HelloWorld\'s; no C#, F# or text block is outside the tabs; its links to the site serve articles, and the others are to the expected addresses; the paragraph on HelloWorld\'s join links the equality page');
   }
 
   // Every article shows the footer from docfx.json, which must link the licence

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    HelloWorld in F#, on the Get started page (src/get-started.md), which shows Program.fs and HelloWorldFs.out beside
+    the C# port in ../HelloWorld. It is this fork's translation of that port. CI runs it twice, with row mode forced and
+    with columnar mode allowed: see ../run_samples.py. reports.txt records the mode each query ends in.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../../Sources/Core/Microsoft.StreamProcessing/Microsoft.StreamProcessing.csproj" />
+    <!-- Under central package management the F# SDK adds no FSharp.Core of its own; this is the one it would add. -->
+    <PackageReference Include="FSharp.Core" VersionOverride="$(FSCorePackageVersion)" />
+    <PackageReference Include="System.Reactive" />
+  </ItemGroup>
+
+</Project>

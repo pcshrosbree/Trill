@@ -57,26 +57,49 @@ It prints:
 
 ## HelloWorld
 
-HelloWorld is a port of Microsoft's [HelloWorld sample](https://github.com/microsoft/TrillSamples/tree/master/TrillSamples/HelloWorld). It finds the times when a sensor's reading rises above 42. It is in the clone. Run it from the folder that holds `Trill`; from the first query's project folder, that is:
+HelloWorld is a port of Microsoft's [HelloWorld sample](https://github.com/microsoft/TrillSamples/tree/master/TrillSamples/HelloWorld). The F# version is this fork's translation of that port. It finds the times when a sensor's reading rises above 42.
+
+What it does:
+
+- `HistoricData` (`historicData` in F#) holds ten readings, one per tick. `CreateStream` (`createStream`) turns each reading into an event from its `Time` to `Time + 1`.
+- `Multicast` lets the query read its input twice.
+- `AlterEventLifetime(s => s + 1, 1)` (in F#, `AlterEventLifetime((fun s -> s + 1L), 1L)`) moves each reading one tick later, onto the next reading's tick.
+- The query keeps the readings above the threshold, and the moved readings below it. `Join` pairs each reading above the threshold with the moved reading on the same tick: the reading just before it, if that one was below.
+- Each pair becomes an event with the time, the low value and the high value.
+
+It is in the clone. Run it from the folder that holds `Trill`; from the first query's project folder, that is:
+
+# [C#](#tab/csharp)
 
 ```shell
 cd ..
 dotnet run --project Trill/docs/site/Samples/HelloWorld
 ```
 
-What it does:
-
-- `HistoricData` holds ten readings, one per tick. `CreateStream` turns each reading into an event from its `Time` to `Time + 1`.
-- `Multicast` lets the query read its input twice.
-- `AlterEventLifetime(s => s + 1, 1)` moves each reading one tick later, onto the next reading's tick.
-- The query keeps the readings above the threshold, and the moved readings below it. `Join` pairs each reading above the threshold with the moved reading on the same tick: the reading just before it, if that one was below.
-- Each pair becomes an event with the time, the low value and the high value.
+`Program.cs`:
 
 [!code-csharp[](../Samples/HelloWorld/Program.cs)]
 
 It prints:
 
 [!code-text[](../Samples/HelloWorld/HelloWorld.out)]
+
+# [F#](#tab/fsharp)
+
+```shell
+cd ..
+dotnet run --project Trill/docs/site/Samples/HelloWorldFs
+```
+
+`Program.fs`:
+
+[!code-fsharp[](../Samples/HelloWorldFs/Program.fs)]
+
+It prints the same lines as the C# program. `Crossing` overrides `ToString` so that its events print as the C# program's anonymous type does:
+
+[!code-text[](../Samples/HelloWorldFs/HelloWorldFs.out)]
+
+---
 
 The reading rises above 42 at time 5, from 30 to 45, and at time 9, from 35 to 60. The fall at time 7 does not appear: the query looks only for rises. Unlike the first query, HelloWorld prints punctuations as well as data, so its last line is a punctuation.
 
