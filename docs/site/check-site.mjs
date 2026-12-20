@@ -1239,8 +1239,9 @@ try {
       links: [...li.querySelectorAll('a[href]')].map(a => a.href), title: li.querySelector(':scope > a')?.textContent.trim() ?? '',
       text: li.querySelector(':scope > p')?.textContent.trim() ?? '' }))`) ?? [];
     // The cards come before the diagram, so that they show on the first screen.
-    const order = await evaluate(`(() => { const c = document.querySelector('article ul.trill-cards'), d = document.querySelector('article .trill-marbles');
-      return c && d ? !!(c.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING) && !c.contains(d) : null; })()`);
+    const order = await evaluate(`(() => { const cs = [...document.querySelectorAll('article ul.trill-cards > li')], ds = [...document.querySelectorAll('article .trill-marbles')];
+      if (!cs.length || !ds.length) return null;
+      return cs.every(c => ds.every(d => !!(c.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING) && !c.contains(d))) && ds.every(d => !d.closest('ul.trill-cards')); })()`);
     if (order !== true) problems.push(`${where}: the cards ${order === false ? 'come after' : 'or the diagram are missing, not before'} the diagram; want the cards first`);
     const wantCards = ['get-started.html', 'operators.html', 'api/Microsoft.StreamProcessing.html'].map(u => `${base}/${u}`);
     if (cards.length !== wantCards.length) problems.push(`${where}: ${cards.length} cards; want ${wantCards.length}`);
