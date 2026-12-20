@@ -1212,7 +1212,7 @@ try {
   // The home page must load with no console error, and its Where diagram must
   // go live, keep every glyph inside it, and answer a reader's drag: moving
   // b:2 from [3, 9) three ticks on must put an event at [6, 12) in the
-  // output. Its three cards must link, in order, to Get started, the
+  // output. Its cards must come before the diagram in the article. Its three cards must link, in order, to Get started, the
   // operator index and the API reference's first page, each served with one
   // article; each card has a title, which is its one link, and a sentence. At
   // a phone's width of 375 pixels the cards must stand one above another,
@@ -1238,6 +1238,10 @@ try {
     const cards = await evaluate(`[...document.querySelectorAll('article ul.trill-cards > li')].map(li => ({
       links: [...li.querySelectorAll('a[href]')].map(a => a.href), title: li.querySelector(':scope > a')?.textContent.trim() ?? '',
       text: li.querySelector(':scope > p')?.textContent.trim() ?? '' }))`) ?? [];
+    // The cards come before the diagram, so that they show on the first screen.
+    const order = await evaluate(`(() => { const c = document.querySelector('article ul.trill-cards'), d = document.querySelector('article .trill-marbles');
+      return c && d ? !!(c.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING) : null; })()`);
+    if (order !== true) problems.push(`${where}: the cards ${order === false ? 'come after' : 'or the diagram are missing, not before'} the diagram; want the cards first`);
     const wantCards = ['get-started.html', 'operators.html', 'api/Microsoft.StreamProcessing.html'].map(u => `${base}/${u}`);
     if (cards.length !== wantCards.length) problems.push(`${where}: ${cards.length} cards; want ${wantCards.length}`);
     for (const [i, want] of wantCards.entries()) {
@@ -1263,7 +1267,7 @@ try {
     if (!narrow.cards || !narrow.stacked) problems.push(`${where} at 375 px: the ${narrow.cards ?? 0} cards do not stand one above another`);
     if (!narrow.footer || narrow.footer.content > narrow.footer.box)
       problems.push(`${where} at 375 px: the footer's content is ${narrow.footer?.content} px high in a box of ${narrow.footer?.box} px`);
-    scenarioEnd(where, problems, 'loads with no console error; its Where diagram goes live, fits, and a drag of b:2 moves its output to [6, 12); its three cards link Get started, the operator index and the API reference, each an article; at 375 px the cards stack, nothing overflows sideways and the footer holds its text');
+    scenarioEnd(where, problems, 'loads with no console error; its Where diagram goes live, fits, and a drag of b:2 moves its output to [6, 12); its cards come before the diagram; its three cards link Get started, the operator index and the API reference, each an article; at 375 px the cards stack, nothing overflows sideways and the footer holds its text');
   }
 
   // The Get started page must load with no console error. It has two tab
