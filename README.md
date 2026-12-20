@@ -1,7 +1,7 @@
 <h1 align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/lockup-plated-dark.svg">
-  <img src="assets/brand/lockup-plated-light.svg" alt="Trill" height="128">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo/trill-lockup-horizontal-plated-dark.svg">
+  <img src="assets/logo/trill-lockup-horizontal-plated.svg" alt="Trill" height="128">
 </picture>
 </h1>
 

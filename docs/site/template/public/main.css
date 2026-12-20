@@ -19,9 +19,9 @@
   padding-right: 14rem;
 }
 
-/* The site's mark is the fork's own artwork (assets/brand); the dark theme swaps in the dark-background file. */
+/* The site's mark is the fork's own artwork (assets/); the dark theme swaps in the dark-background file. */
 #logo { height: 32px; width: auto; }
-[data-bs-theme=dark] #logo { content: url("brand/lockup-full-colour-dark.svg"); }
+[data-bs-theme=dark] #logo { content: url("brand/trill-lockup-horizontal-dark.svg"); }
 
 /* The footer (_appFooter in docfx.json) wraps onto a second line on a narrow screen: the template's fixed height
    would cut it off. */

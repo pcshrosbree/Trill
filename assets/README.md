@@ -2,7 +2,7 @@
 
 # Brand assets
 
-This folder holds the fork's logos, icons, banners, social images and slide backgrounds, and the rules the project follows when it uses them. Every image comes as SVG. Outside `source/`, each also comes as PNG. The brand sheet is also available as PDF and the favicons as ICO. The older images in `brand/` are the exception: [brand/README.md](brand/README.md) lists them, with their own names and formats.
+This folder holds the fork's logos, icons, banners, social images and slide backgrounds, and the rules the project follows when it uses them. Every image comes as SVG. Outside `source/`, each also comes as PNG. The brand sheet is also available as PDF and the favicons as ICO.
 
 **Licence.** The images in this folder are the maintainer's own work, copyright © 2026 Peter Shrosbree. They are under the repository's MIT licence, like the code (see `LICENSE` at the repository's root). The rules below describe how the project uses its own mark. The licence does not oblige you to follow them; following them keeps the logo recognisable.
 
@@ -89,7 +89,7 @@ For an Open Graph image, keep what matters inside the centred 1200 x 600 area.
 
 ## File names
 
-Every file name starts `trill-`, except the favicons (`favicon…`) and the Apple touch icon (`apple-touch-icon-…`), which are named for their use, and the older images in `brand/`. Where a name carries a size, such as `-512` or `-1280x640`, that is the PNG's size in pixels. A name ending `@2x.png` is a PNG of the same-named SVG rendered at twice that SVG's size, for high-density screens. The suffix `-dark` marks artwork for a dark background or an icon on an Ink tile. One-colour versions of two-colour artwork use `-mono-ink` and `-mono-white` instead, never `-dark`.
+Every file name starts `trill-`, except the favicons (`favicon…`) and the Apple touch icon (`apple-touch-icon-…`), which are named for their use. Where a name carries a size, such as `-512` or `-1280x640`, that is the PNG's size in pixels. A name ending `@2x.png` is a PNG of the same-named SVG rendered at twice that SVG's size, for high-density screens. The suffix `-dark` marks artwork for a dark background or an icon on an Ink tile. One-colour versions of two-colour artwork use `-mono-ink` and `-mono-white` instead, never `-dark`.
 
 `source/` holds six SVG masters of the symbol, each 512 x 512:
 

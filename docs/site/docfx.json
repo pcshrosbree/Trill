@@ -68,14 +68,14 @@
       "_appTitle": "Trill documentation",
       "_description": "Documentation for the maintained fork of Trill, a streaming analytics engine for .NET: operators with live diagrams, concepts, and the API reference.",
       "_siteUrl": "https://pcshrosbree.github.io/Trill/",
-      "_ogImagePath": "public/brand/banner-full-colour-1280x640.png",
+      "_ogImagePath": "public/brand/trill-docs-open-graph-1200x630.png",
       "_enableSearch": true,
       "_gitContribute": {
         "repo": "https://github.com/pcshrosbree/Trill",
         "branch": "master"
       },
-      "_appLogoPath": "public/brand/lockup-full-colour-light.svg",
-      "_appFaviconPath": "public/brand/favicon.svg",
+      "_appLogoPath": "public/brand/trill-lockup-horizontal.svg",
+      "_appFaviconPath": "public/brand/favicon-48.svg",
       "_appFooter": "Trill (maintained fork), by Peter Shrosbree. The code, the documentation and this fork's logo are under the <a href=\"https://github.com/pcshrosbree/Trill/blob/master/LICENSE\">MIT licence</a>. Not affiliated with Microsoft. <a href=\"https://github.com/pcshrosbree/Trill\">Source on GitHub</a>."
     },
     "sitemap": {

@@ -44,7 +44,7 @@
     <PackageReference Include="MinVer" PrivateAssets="All" />
     <None Include="$(EnlistmentRoot)/LICENSE" Pack="true" PackagePath="/" Visible="false" />
     <None Include="PACKAGE-README.md" Pack="true" PackagePath="/README.md" />
-    <None Include="$(EnlistmentRoot)/assets/brand/symbol-reversed-128x128.png" Pack="true" PackagePath="/icon.png" Visible="false" />
+    <None Include="$(EnlistmentRoot)/assets/icon/trill-icon-128-dark.png" Pack="true" PackagePath="/icon.png" Visible="false" />
   </ItemGroup>
 
   <!-- The CI run number as the file version's revision, as .NET's library versioning guidance suggests. -->

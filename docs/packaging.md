@@ -27,14 +27,14 @@ Keep the package metadata in the project file:
 | `PackageLicenseExpression` | `MIT`, with `LICENSE` also packed |
 | `Copyright` | the two notices in `LICENSE`: Microsoft's, which MIT requires to stay, and Peter Shrosbree's for the fork's changes |
 | `PackageReadmeFile` | a short package README |
-| `PackageIcon` | a 128x128 PNG from `assets/brand/` |
+| `PackageIcon` | a 128x128 PNG from `assets/icon/` |
 | `PackageReleaseNotes` | at a release, one line linking to that version's section of `CHANGELOG.md` at its tag |
 
 Do not use `licenseUrl` or require licence acceptance: `licenseUrl` is deprecated, and MIT needs no acceptance ([best practices](https://learn.microsoft.com/en-us/nuget/create-packages/package-authoring-best-practices)). MIT asks that "the above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software", so Microsoft's notice stays.
 
 **The package README** is not the repository README. nuget.org renders images only from allowed hosts, so use absolute URLs such as `raw.githubusercontent.com`. A README fixed after publishing needs a new package version ([package README on nuget.org](https://learn.microsoft.com/en-us/nuget/nuget-org/package-readme-on-nuget-org)).
 
-**Brand use:** use only the fork's own icon and marks, from `assets/brand/`; its README is the logo usage guide. nuget.org's terms discourage Microsoft word marks in package names, and forbid Microsoft logos without a licence ([nuget.org terms](https://www.nuget.org/policies/Terms)).
+**Brand use:** use only the fork's own icon and marks, from `assets/`; `assets/README.md` is the logo usage guide. nuget.org's terms discourage Microsoft word marks in package names, and forbid Microsoft logos without a licence ([nuget.org terms](https://www.nuget.org/policies/Terms)).
 
 ## Versions
 

@@ -1150,10 +1150,10 @@ try {
     if (!await settle(`document.readyState === 'complete' && window.docfx?.ready === true`))
       problems.push('introduction.html did not finish loading within 10 seconds');
     const theme = await mustEvaluate("document.documentElement.getAttribute('data-bs-theme')", `${where}: reading the theme`);
-    if (theme !== 'light' || served.slice(opened).includes(`${prefix}public/brand/lockup-full-colour-dark.svg`))
+    if (theme !== 'light' || served.slice(opened).includes(`${prefix}public/brand/trill-lockup-horizontal-dark.svg`))
       problems.push(`introduction.html opened in the ${theme} theme${theme === 'light' ? ' but asked for the dark-background lockup' : ''}, not the light theme, so the switch to dark proves nothing`);
-    const light = `${base}/public/brand/lockup-full-colour-light.svg`, dark = `${base}/public/brand/lockup-full-colour-dark.svg`;
-    const icon = `${base}/public/brand/favicon.svg`;
+    const light = `${base}/public/brand/trill-lockup-horizontal.svg`, dark = `${base}/public/brand/trill-lockup-horizontal-dark.svg`;
+    const icon = `${base}/public/brand/favicon-48.svg`;
     const mark = await mustEvaluate(`(() => { const l = document.querySelector('#logo');
       return { src: l?.src ?? null, loaded: !!l && l.complete && l.naturalWidth > 0, title: document.title.trim(),
         icons: [...document.querySelectorAll('link[rel~=icon]')].map(x => x.href) }; })()`, `${where}: reading the top bar`) ?? {};
@@ -1183,7 +1183,7 @@ try {
       return getComputedStyle(document.querySelector('#logo')).content; })()`, `${where}: switching to the dark theme`) ?? '';
     await sleep(1000);
     if (!swapped.includes(dark)) problems.push(`in the dark theme the logo shows ${swapped}, not ${dark}`);
-    if (!served.slice(from).includes(`${prefix}public/brand/lockup-full-colour-dark.svg`))
+    if (!served.slice(from).includes(`${prefix}public/brand/trill-lockup-horizontal-dark.svg`))
       problems.push('in the dark theme the page did not ask the server for the dark-background lockup');
     await cdp('Emulation.setEmulatedMedia', { features: [] });
     scenarioEnd(where, problems, 'opened with the OS preference light, the top bar shows the lockup, and its dark file in the dark theme; the home link shows only the lockup and Chrome names it "Trill documentation home"; the favicon and the title are the fork\'s');
@@ -1367,10 +1367,10 @@ try {
   // (Open Graph) tags, one of each: og:title, not empty; og:description, the
   // description; og:type, website; og:url, the page's own published address;
   // and og:image, an address under the site's that the site serves with the
-  // bytes of the brand's banner, assets/brand/banner-full-colour-1280x640.png,
-  // unchanged. A sample of pages is read, one of each kind, each parsed by
-  // the browser's own HTML parser; the 404 page is read as served at a
-  // missing address.
+  // bytes of the docs' link-preview image,
+  // assets/social/trill-docs-open-graph-1200x630.png, unchanged. A sample of
+  // pages is read, one of each kind, each parsed by the browser's own HTML
+  // parser; the 404 page is read as served at a missing address.
   {
     const where = 'footer and page metadata';
     const problems = [];
@@ -1404,12 +1404,12 @@ try {
       one('og:image', got.image, image);
     }
     // The image, as the site serves it.
-    const banner = await readFile(new URL('../../assets/brand/banner-full-colour-1280x640.png', import.meta.url));
+    const preview = await readFile(new URL('../../assets/social/trill-docs-open-graph-1200x630.png', import.meta.url));
     const r = local(image) && await fetch(local(image));
     const served = r?.status === 200 ? Buffer.from(await r.arrayBuffer()) : null;
-    if (!served?.equals(banner))
-      problems.push(`${where}: og:image ${image} is ${!r ? 'not under the site\'s address' : r.status !== 200 ? `answered with ${r.status}` : 'served with other bytes'}; want the brand's banner, unchanged`);
-    scenarioEnd(where, problems, `${sample.join(', ')} show the footer from docfx.json, which links the licence and the repository, and carry the description, og:title, og:description, og:type, og:url and og:image; the site serves ${image} as the brand's banner, unchanged`);
+    if (!served?.equals(preview))
+      problems.push(`${where}: og:image ${image} is ${!r ? 'not under the site\'s address' : r.status !== 200 ? `answered with ${r.status}` : 'served with other bytes'}; want the docs' link-preview image, unchanged`);
+    scenarioEnd(where, problems, `${sample.join(', ')} show the footer from docfx.json, which links the licence and the repository, and carry the description, og:title, og:description, og:type, og:url and og:image; the site serves ${image} as the docs' link-preview image, unchanged`);
   }
 
   // DocFX's sitemap (build.sitemap in docfx.json), from which build.sh drops
