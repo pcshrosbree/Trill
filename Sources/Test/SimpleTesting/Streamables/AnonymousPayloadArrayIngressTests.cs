@@ -18,9 +18,15 @@ namespace SimpleTesting
         public long B;
     }
 
-    // The seven public array ingresses, each given an anonymous payload type in an array segment that starts at
-    // index 1. In columnar mode the ingress copies each payload's members into the batch's columns, one row per
-    // element, and every element of the segment must come out as its own row. A Select into a named struct follows
+    public struct AnonymousPayloadTextRow
+    {
+        public int A;
+        public string S;
+    }
+
+    // Seven array ingress routes, each given an anonymous payload type in an array segment. In columnar mode
+    // the ingress copies each payload's members into the batch's columns, one row per element, and every element of
+    // the segment must come out as its own row. A Select into a named struct follows
     // the ingress, so that no anonymous type reaches the egress; the columnar classes check that the ingress is
     // columnar and that it does not report a fall back to row mode.
     public abstract class AnonymousPayloadArrayIngressTestsBase : TestWithConfigSettingsAndMemoryLeakDetection
@@ -101,11 +107,124 @@ namespace SimpleTesting
                 p => new AnonymousPayloadRow { A = p.A, B = p.B });
         }
 
+        // Issue #117's case, on each route.
+        [TestMethod, TestCategory("Gated")]
+        public void StreamEventArrayIngressKeepsEveryRowOfASegmentLongerThanABatch()
+        {
+            var events = LongArray(i => StreamEvent.CreateInterval(i, i + 1L, new { A = i, S = "s" + i }));
+            CheckRows(() => LongSegment(events).ToStreamable(), p => new AnonymousPayloadTextRow { A = p.A, S = p.S });
+        }
+
+        [TestMethod, TestCategory("Gated")]
+        public void TemporalArrayIngressKeepsEveryRowOfASegmentLongerThanABatch()
+        {
+            var payloads = LongArray(i => new { A = i, S = "s" + i });
+            CheckRows(
+                () => LongSegment(payloads).ToTemporalArrayStreamable(p => (long)p.A, p => p.A + 1L),
+                p => new AnonymousPayloadTextRow { A = p.A, S = p.S });
+        }
+
+        [TestMethod, TestCategory("Gated")]
+        public void PartitionedStreamEventArrayIngressKeepsEveryRowOfASegmentLongerThanABatch()
+        {
+            var events = LongArray(i => PartitionedStreamEvent.CreateInterval(i % 2, i, i + 1L, new { A = i, S = "s" + i }));
+            CheckRowsPartitioned(() => LongSegment(events).ToStreamable(), p => new AnonymousPayloadTextRow { A = p.A, S = p.S });
+        }
+
+        [TestMethod, TestCategory("Gated")]
+        public void PartitionedArrayIngressWithStartEdgeKeepsEveryRowOfASegmentLongerThanABatch()
+        {
+            var payloads = LongArray(i => new { A = i, S = "s" + i });
+            CheckRowsPartitioned(
+                () => LongSegment(payloads).ToPartitionedArrayStreamable(p => p.A % 2, p => (long)p.A),
+                p => new AnonymousPayloadTextRow { A = p.A, S = p.S });
+        }
+
+        [TestMethod, TestCategory("Gated")]
+        public void PartitionedArrayIngressWithStartAndEndEdgesKeepsEveryRowOfASegmentLongerThanABatch()
+        {
+            var payloads = LongArray(i => new { A = i, S = "s" + i });
+            CheckRowsPartitioned(
+                () => LongSegment(payloads).ToPartitionedArrayStreamable(p => p.A % 2, p => (long)p.A, p => p.A + 1L),
+                p => new AnonymousPayloadTextRow { A = p.A, S = p.S });
+        }
+
+        [TestMethod, TestCategory("Gated")]
+        public void AtemporalArrayIngressWithWallClockKeepsEveryRowOfASegmentLongerThanABatch()
+        {
+            var payloads = LongArray(i => new { A = i, S = "s" + i });
+            CheckRows(
+                () => LongSegment(payloads).ToAtemporalArrayStreamable(TimelinePolicy.WallClock(), OnCompletedPolicy.EndOfStream),
+                p => new AnonymousPayloadTextRow { A = p.A, S = p.S });
+        }
+
+        [TestMethod, TestCategory("Gated")]
+        public void AtemporalArrayIngressWithSequenceKeepsEveryRowOfASegmentLongerThanABatch()
+        {
+            var payloads = LongArray(i => new { A = i, S = "s" + i });
+            CheckRows(
+                () => LongSegment(payloads).ToAtemporalArrayStreamable(TimelinePolicy.Sequence(2), OnCompletedPolicy.EndOfStream),
+                p => new AnonymousPayloadTextRow { A = p.A, S = p.S });
+        }
+
         private static T[] Make<T>(Func<int, T> make) => Enumerable.Range(0, Size).Select(make).ToArray();
+
+        private static int LongCount => Config.DataBatchSize + 1;
+
+        private static T[] LongArray<T>(Func<int, T> make) => Enumerable.Range(0, Config.DataBatchSize + LongCount).Select(make).ToArray();
+
+        private static IObservable<ArraySegment<T>> LongSegment<T>(T[] array) => Segment(array, Config.DataBatchSize, LongCount);
+
+        private static void CheckRows<TPayload>(
+            Func<IStreamable<Empty, TPayload>> ingress, Expression<Func<TPayload, AnonymousPayloadTextRow>> toNamed)
+            => WithReports(
+                () =>
+                {
+                    var input = ingress();
+                    AssertColumnar(input);
+                    var named = input.Select(toNamed);
+                    AssertColumnar(named);
+                    return named.ToStreamEventObservable()
+                        .Where(e => e.IsData)
+                        .Select(e => e.Payload.A + ":" + e.Payload.S)
+                        .ToEnumerable()
+                        .ToList();
+                },
+                check: SameRowsAsTheLongSegment);
+
+        private static void CheckRowsPartitioned<TPayload>(
+            Func<IStreamable<PartitionKey<int>, TPayload>> ingress, Expression<Func<TPayload, AnonymousPayloadTextRow>> toNamed)
+        {
+            object select = null;
+            WithReports(
+                () =>
+                {
+                    var input = ingress();
+                    AssertColumnar(input);
+                    var named = input.Select(toNamed);
+                    select = named;
+                    return named.ToTemporalObservable((k, s, e, p) => p.A + ":" + p.S).ToEnumerable().ToList();
+                },
+                r => ReferenceEquals(r.Operator, select) && r.Reason == RowModeReason.PartitionedStream,
+                SameRowsAsTheLongSegment);
+        }
+
+        // Compares the rows as sorted lists, so that output order does not matter.
+        private static void SameRowsAsTheLongSegment(List<string> rows)
+        {
+            var expected = Enumerable.Range(Config.DataBatchSize, LongCount).Select(i => i + ":s" + i).OrderBy(s => s, StringComparer.Ordinal).ToList();
+            var got = rows.OrderBy(s => s, StringComparer.Ordinal).ToList();
+            Assert.AreEqual(expected.Count, got.Count, "number of rows");
+            var differ = expected.Zip(got, (e, g) => (e, g)).FirstOrDefault(x => x.e != x.g);
+            Assert.IsNull(differ.e, $"first row that differs: expected {differ.e}, got {differ.g}");
+        }
 
         // One array segment that starts at index First and runs to the end of the array.
         private static IObservable<ArraySegment<T>> Segment<T>(T[] array)
-            => new[] { new ArraySegment<T>(array, First, array.Length - First) }.ToObservable();
+            => Segment(array, First, array.Length - First);
+
+        private static IObservable<ArraySegment<T>> Segment<T>(T[] array, int first, int count)
+            => new[] { new ArraySegment<T>(array, first, count) }.ToObservable();
 
         private static void Check<TPayload>(
             Func<IStreamable<Empty, TPayload>> ingress, Expression<Func<TPayload, AnonymousPayloadRow>> toNamed)
@@ -144,7 +263,8 @@ namespace SimpleTesting
         // Builds and runs the query with the row-mode reporter set. In the columnar classes no operator may report
         // a fall back to row mode, other than the reports allowed, so the rows checked are the ones the columnar
         // ingress wrote. The rows are checked last, so that a failure names the rows the query gave.
-        private static void WithReports(Func<List<string>> run, Func<RowModeReport, bool> allowed = null)
+        private static void WithReports(
+            Func<List<string>> run, Func<RowModeReport, bool> allowed = null, Action<List<string>> check = null)
         {
             var reports = new List<RowModeReport>();
             Config.RowModeReporter = r =>
@@ -163,6 +283,12 @@ namespace SimpleTesting
 
             var unexpected = reports.Where(r => allowed == null || !allowed(r)).ToList();
             Assert.AreEqual(0, unexpected.Count, string.Join("; ", unexpected));
+            if (check != null)
+            {
+                check(rows);
+                return;
+            }
+
             CollectionAssert.AreEquivalent(
                 Expected,
                 rows,
