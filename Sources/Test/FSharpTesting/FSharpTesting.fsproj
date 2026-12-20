@@ -8,6 +8,9 @@
     <TargetFrameworks>net10.0</TargetFrameworks>
     <Platforms>AnyCPU</Platforms>
     <IsPackable>false</IsPackable>
+    <!-- The tests run on Microsoft.Testing.Platform (global.json), from the entry point it generates. -->
+    <OutputType>Exe</OutputType>
+    <EnableMSTestRunner>true</EnableMSTestRunner>
   </PropertyGroup>
 
   <ItemGroup>
@@ -27,7 +30,7 @@
          add, its own version, so the tests run against the FSharp.Core of the SDK that builds them. -->
     <PackageReference Include="FSharp.Core" VersionOverride="$(FSCorePackageVersion)" />
     <PackageReference Include="System.Reactive" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
     <PackageReference Include="MSTest.TestAdapter" />
     <PackageReference Include="MSTest.TestFramework" />
   </ItemGroup>

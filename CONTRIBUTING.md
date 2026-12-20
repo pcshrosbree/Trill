@@ -13,11 +13,11 @@ You need the .NET 10 SDK. These commands build the library and run the main test
 
 ```shell
 dotnet build Sources/Core/Microsoft.StreamProcessing/Microsoft.StreamProcessing.csproj -c Release
-dotnet test Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory!=SchedulerChildProcess&TestCategory!=CiRuntimeCheck&TestCategory!=CiRoslynCheck"
-dotnet test Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory=SchedulerChildProcess"
+dotnet test --project Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory!=SchedulerChildProcess&TestCategory!=CiRuntimeCheck&TestCategory!=CiRoslynCheck"
+dotnet test --project Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory=SchedulerChildProcess"
 ```
 
-The F# tests run once per execution mode: set `TRILL_FSHARP_MODE` to `row`, `columnar` or `strict`, then run `dotnet test Sources/Test/FSharpTesting/FSharpTesting.fsproj -c Release`. The tests use MSTest. [Row and columnar mode](https://pcshrosbree.github.io/Trill/row-mode.html) explains the execution modes.
+The F# tests run once per execution mode: set `TRILL_FSHARP_MODE` to `row`, `columnar` or `strict`, then run `dotnet test --project Sources/Test/FSharpTesting/FSharpTesting.fsproj -c Release`. The tests use MSTest on Microsoft.Testing.Platform, which `global.json` selects for `dotnet test`. The platform collects usage data unless `TESTINGPLATFORM_TELEMETRY_OPTOUT` or `DOTNET_CLI_TELEMETRY_OPTOUT` is set to `1`. [Row and columnar mode](https://pcshrosbree.github.io/Trill/row-mode.html) explains the execution modes.
 
 A change under `docs/site` is also checked by the documentation workflow, [`.github/workflows/pages.yml`](.github/workflows/pages.yml). These commands run its diagram tests locally; [docs/site/README.md](docs/site/README.md) describes them and the site's other checks:
 

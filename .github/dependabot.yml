@@ -23,10 +23,11 @@ updates:
     ignore:
       # StyleCop is updated by hand, with its new rules decided at the same time.
       - dependency-name: "StyleCop.Analyzers"
-      # The test platform's major versions change with the move to Microsoft.Testing.Platform.
+      # MSTest and the Microsoft.Testing.Platform extensions take aligned versions, so their major versions are
+      # moved together by hand.
       - dependency-name: "MSTest.*"
         update-types: ["version-update:semver-major"]
-      - dependency-name: "Microsoft.NET.Test.Sdk"
+      - dependency-name: "Microsoft.Testing.*"
         update-types: ["version-update:semver-major"]
       # FSharp.Core's major version follows the F# compiler in the SDK that global.json pins.
       - dependency-name: "FSharp.Core"

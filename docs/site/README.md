@@ -59,7 +59,7 @@ bash docs/site/build.sh
 node docs/site/check-site.mjs docs/site/_site chromium
 ```
 
-Run the test executable directly rather than through `dotnet test`. `DiagramTests` uses Microsoft.Testing.Platform, and `dotnet test` needs an SDK opt-in for that, which the repository's VSTest-based tests do not use.
+Run the test executable directly.
 
 ## Code on a page
 

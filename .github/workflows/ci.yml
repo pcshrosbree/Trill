@@ -19,6 +19,7 @@ concurrency:
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
   DOTNET_NOLOGO: '1'
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
 
 jobs:
   build-test:
@@ -76,15 +77,15 @@ jobs:
       - name: F# tests, row mode
         env:
           TRILL_FSHARP_MODE: row
-        run: dotnet test Sources/Test/FSharpTesting/FSharpTesting.fsproj -c Release
+        run: dotnet test --project Sources/Test/FSharpTesting/FSharpTesting.fsproj -c Release
       - name: F# tests, columnar mode
         env:
           TRILL_FSHARP_MODE: columnar
-        run: dotnet test Sources/Test/FSharpTesting/FSharpTesting.fsproj -c Release
+        run: dotnet test --project Sources/Test/FSharpTesting/FSharpTesting.fsproj -c Release
       - name: F# tests, strict columnar mode
         env:
           TRILL_FSHARP_MODE: strict
-        run: dotnet test Sources/Test/FSharpTesting/FSharpTesting.fsproj -c Release
+        run: dotnet test --project Sources/Test/FSharpTesting/FSharpTesting.fsproj -c Release
       - name: Check the tests run on .NET ${{ matrix.dotnet }}
         shell: bash
         env:
@@ -92,10 +93,10 @@ jobs:
           TRILL_CI_RUNTIME_REPORT: ${{ runner.temp }}/test-runtime.txt
         run: |
           if [ -n "${DOTNET_ROLL_FORWARD+set}" ]; then echo "DOTNET_ROLL_FORWARD is set: '$DOTNET_ROLL_FORWARD'"; else echo "DOTNET_ROLL_FORWARD is not set"; fi
-          dotnet test Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory=CiRuntimeCheck"
+          dotnet test --project Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory=CiRuntimeCheck"
           cat "$TRILL_CI_RUNTIME_REPORT"
       - name: Test
-        run: dotnet test Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory!=SchedulerChildProcess&TestCategory!=CiRuntimeCheck&TestCategory!=CiRoslynCheck"
+        run: dotnet test --project Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory!=SchedulerChildProcess&TestCategory!=CiRuntimeCheck&TestCategory!=CiRoslynCheck"
 
   readme-fsharp:
     name: README F# program (row and columnar mode)
@@ -162,13 +163,13 @@ jobs:
           TRILL_CI_EXPECTED_ROSLYN: ${{ steps.roslyn.outputs.version }}
           TRILL_CI_ROSLYN_REPORT: ${{ runner.temp }}/test-roslyn.txt
         run: |
-          dotnet test Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release "-p:TrillTestRoslynVersion=$TRILL_CI_EXPECTED_ROSLYN" --filter "TestCategory=CiRoslynCheck"
+          dotnet test --project Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release "-p:TrillTestRoslynVersion=$TRILL_CI_EXPECTED_ROSLYN" --filter "TestCategory=CiRoslynCheck"
           cat "$TRILL_CI_ROSLYN_REPORT"
       - name: Test
         shell: bash
         env:
           TRILL_TEST_ROSLYN: ${{ steps.roslyn.outputs.version }}
-        run: dotnet test Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release "-p:TrillTestRoslynVersion=$TRILL_TEST_ROSLYN" --filter "TestCategory!=SchedulerChildProcess&TestCategory!=CiRuntimeCheck&TestCategory!=CiRoslynCheck"
+        run: dotnet test --project Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release "-p:TrillTestRoslynVersion=$TRILL_TEST_ROSLYN" --filter "TestCategory!=SchedulerChildProcess&TestCategory!=CiRuntimeCheck&TestCategory!=CiRoslynCheck"
 
   scheduler-tests:
     name: scheduler tests (${{ matrix.os }})
@@ -200,7 +201,7 @@ jobs:
       - name: Build library
         run: dotnet build Sources/Core/Microsoft.StreamProcessing/Microsoft.StreamProcessing.csproj -c Release
       - name: Test
-        run: dotnet test Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory=SchedulerChildProcess"
+        run: dotnet test --project Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory=SchedulerChildProcess"
 
   scheduler-tests-dotnet11:
     name: scheduler tests (ubuntu-latest, .NET 11)
@@ -250,7 +251,7 @@ jobs:
           TRILL_CI_RUNTIME_REPORT: ${{ runner.temp }}/test-runtime.txt
         run: |
           if [ -n "${DOTNET_ROLL_FORWARD+set}" ]; then echo "DOTNET_ROLL_FORWARD is set: '$DOTNET_ROLL_FORWARD'"; else echo "DOTNET_ROLL_FORWARD is not set"; fi
-          dotnet test Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory=CiRuntimeCheck"
+          dotnet test --project Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory=CiRuntimeCheck"
           cat "$TRILL_CI_RUNTIME_REPORT"
       - name: Test
-        run: dotnet test Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory=SchedulerChildProcess"
+        run: dotnet test --project Sources/Test/SimpleTesting/SimpleTesting.csproj -c Release --filter "TestCategory=SchedulerChildProcess"

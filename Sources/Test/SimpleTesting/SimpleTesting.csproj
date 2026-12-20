@@ -3,25 +3,22 @@
   <PropertyGroup>
     <TargetFrameworks>net10.0</TargetFrameworks>
     <Platforms>AnyCPU</Platforms>
+    <!-- The tests run on Microsoft.Testing.Platform (global.json). Some tests start this assembly again as a child
+         process: Program.Main handles the child's flag, and otherwise calls the platform's generated entry point. -->
+    <OutputType>Exe</OutputType>
+    <EnableMSTestRunner>true</EnableMSTestRunner>
+    <StartupObject>SimpleTesting.Program</StartupObject>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="System.Reactive" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
     <PackageReference Include="MSTest.TestAdapter" />
     <PackageReference Include="MSTest.TestFramework" />
     <PackageReference Include="Newtonsoft.Json" />
     <PackageReference Include="FSharp.Core" VersionOverride="10.1.405" />
   </ItemGroup>
 
-  <!--
-    Microsoft.NET.Test.Sdk in .NET Core injects a stub main entry point for test execution by default to convert lib projects to console apps.
-    Since we have our own entry point to enable manually compiling OutputType of Exe, we need to tell it not to generate one automatically.
-  -->
-  <PropertyGroup>
-    <GenerateProgramFile>false</GenerateProgramFile>
-  </PropertyGroup>
-  
   <PropertyGroup>
     <TransformOnBuild>true</TransformOnBuild>
   </PropertyGroup>
