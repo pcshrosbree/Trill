@@ -42,7 +42,7 @@ When a lockup carries the tagline, the wording stays: **Stream queries over time
 
 - **On a light background,** use the file without `-dark`: Ink brackets and lettering, with Stream Blue bars.
 - **On a dark background,** use the `-dark` file: Warm Paper brackets and lettering, with Light Stream Blue bars. Never put the Ink wordmark on a dark background.
-- **In one colour,** for print or wherever colour is not available, use a `-mono-ink` file on a light background or a `-mono-white` file on a dark one. The `-mono-white` files are Warm Paper, not pure white. Do not recolour the two-colour artwork yourself. The horizontal lockup, the horizontal lockup with the tagline and the stacked lockup each come in `-mono-ink` and `-mono-white` versions in `logo/`; the lockup on a plate does not. The symbol's one-colour versions are SVG masters in `source/`. The wordmark is one colour already: Ink in `trill-wordmark`, Warm Paper in `trill-wordmark-dark`.
+- **In one colour,** for print or wherever colour is not available, use a `-mono-ink` file on a light background or a `-mono-white` file on a dark one. The `-mono-white` files are Warm Paper, not pure white. Do not recolour the two-colour artwork yourself. The horizontal lockup, the horizontal lockup with the tagline, the stacked lockup and the symbol each come in `-mono-ink` and `-mono-white` versions in `logo/`; the lockup on a plate does not. The symbol's one-colour SVG masters are in `source/`. The wordmark is one colour already: Ink in `trill-wordmark`, Warm Paper in `trill-wordmark-dark`.
 - **Over a photograph or a pattern,** use the lockup on a plate, or put the logo on a solid Ink or Warm Paper tile with clear space inside the tile as well as around it.
 
 ## Clear space and small sizes
