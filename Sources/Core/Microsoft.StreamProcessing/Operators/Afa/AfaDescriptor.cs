@@ -9,43 +9,46 @@ using System.Linq.Expressions;
 namespace Microsoft.StreamProcessing
 {
     /// <summary>
-    /// Extension methods for creating an AFA object
+    /// Factory methods that create an <see cref="Afa{TInput, TRegister, TAccumulator}"/>, an augmented finite automaton (AFA) object.
     /// </summary>
     public static class Afa
     {
         /// <summary>
-        ///
+        /// Creates an AFA object with the given default register and default accumulator.
         /// </summary>
-        /// <typeparam name="TInput"></typeparam>
-        /// <typeparam name="TRegister"></typeparam>
-        /// <typeparam name="TAccumulator"></typeparam>
-        /// <param name="defaultRegister"></param>
-        /// <param name="defaultAccumulator"></param>
-        /// <returns></returns>
+        /// <typeparam name="TInput">The event type.</typeparam>
+        /// <typeparam name="TRegister">The register type.</typeparam>
+        /// <typeparam name="TAccumulator">The accumulator type.</typeparam>
+        /// <param name="defaultRegister">The default register for new instances of the AFA.</param>
+        /// <param name="defaultAccumulator">The default accumulator for new instances of the AFA.</param>
+        /// <returns>A new AFA object.</returns>
         public static Afa<TInput, TRegister, TAccumulator> Create<TInput, TRegister, TAccumulator>(TRegister defaultRegister = default, TAccumulator defaultAccumulator = default)
             => new Afa<TInput, TRegister, TAccumulator>(defaultRegister, defaultAccumulator);
 
         /// <summary>
-        ///
+        /// Creates an AFA object with the given default register and an accumulator of type <see cref="bool"/>.
         /// </summary>
-        /// <typeparam name="TInput"></typeparam>
-        /// <typeparam name="TRegister"></typeparam>
-        /// <param name="defaultRegister"></param>
-        /// <returns></returns>
+        /// <typeparam name="TInput">The event type.</typeparam>
+        /// <typeparam name="TRegister">The register type.</typeparam>
+        /// <param name="defaultRegister">The default register for new instances of the AFA.</param>
+        /// <returns>A new AFA object.</returns>
         public static Afa<TInput, TRegister, bool> Create<TInput, TRegister>(TRegister defaultRegister = default)
             => new Afa<TInput, TRegister, bool>(defaultRegister);
 
         /// <summary>
-        ///
+        /// Creates an AFA object whose register type is <see cref="Empty"/> and whose accumulator type is <see cref="bool"/>.
         /// </summary>
-        /// <typeparam name="TInput"></typeparam>
-        /// <returns></returns>
+        /// <typeparam name="TInput">The event type.</typeparam>
+        /// <returns>A new AFA object.</returns>
         public static Afa<TInput, Empty, bool> Create<TInput>()
             => new Afa<TInput, Empty, bool>();
     }
 
     /// <summary>
-    /// Class that describes an AFA completely, along with its properties.
+    /// Describes an augmented finite automaton (AFA) completely: states identified by integers, a start state, a set of
+    /// final states, arcs that each lead from one state to one state, a default register and a default accumulator.
+    /// <see cref="Streamable.Detect{TKey, TPayload, TRegister, TAccumulator}(IStreamable{TKey, TPayload}, Afa{TPayload, TRegister, TAccumulator}, long, bool, bool)">Detect</see>
+    /// takes one as the pattern to detect.
     /// </summary>
     /// <typeparam name="TInput">The event type.</typeparam>
     /// <typeparam name="TRegister">The register type.</typeparam>
