@@ -1,6 +1,6 @@
 # Operator reference with diagrams
 
-The source of the operator reference published on this fork's GitHub Pages. It has a page per operator and an interactive diagram on each operator page, in the manner of [RxMarbles](https://rxmarbles.com/). Every diagram is computed by Trill: the page first draws a recorded run, then loads Trill into the browser (row mode, under .NET WebAssembly) and re-runs the query whenever an input is dragged.
+The source of the operator reference published on this fork's GitHub Pages. Its operator pages, grouped by category, each have an interactive diagram, in the manner of [RxMarbles](https://rxmarbles.com/). Every diagram is computed by Trill: the page first draws a recorded run, then loads Trill into the browser (row mode, under .NET WebAssembly) and re-runs the query whenever an input is dragged.
 
 The documentation, its build and its tests live under `docs/site/`, and its workflow is `.github/workflows/pages.yml`. None of it is under `Sources/`, so that commits there stay easy to offer upstream.
 
