@@ -51,8 +51,4 @@ In the file names, `dark` and `light` name the background an asset is for, and t
 
 ## Copyright and licence
 
-The Trill logo and the other images in this folder are copyright © 2026 Peter Shrosbree. All rights reserved. The MIT licence in the repository's LICENSE file covers the code and its documentation. It does not cover these images.
-
-You may use the images unchanged, as this guide describes, to refer to this project. Please ask before any other use.
-
-This section is about the artwork only. It makes no claim to the name "Trill".
+The images in this folder are under the repository's MIT licence, as [`assets/README.md`](../README.md) states. That README also says that the licence grants no right in the name "Trill".

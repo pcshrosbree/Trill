@@ -76,7 +76,7 @@
       },
       "_appLogoPath": "public/brand/lockup-full-colour-light.svg",
       "_appFaviconPath": "public/brand/favicon.svg",
-      "_appFooter": "Trill (maintained fork), by Peter Shrosbree. The code and documentation are under the <a href=\"https://github.com/pcshrosbree/Trill/blob/master/LICENSE\">MIT licence</a>; the Trill logo is not. Not affiliated with Microsoft. <a href=\"https://github.com/pcshrosbree/Trill\">Source on GitHub</a>."
+      "_appFooter": "Trill (maintained fork), by Peter Shrosbree. The code, the documentation and this fork's logo are under the <a href=\"https://github.com/pcshrosbree/Trill/blob/master/LICENSE\">MIT licence</a>. Not affiliated with Microsoft. <a href=\"https://github.com/pcshrosbree/Trill\">Source on GitHub</a>."
     },
     "sitemap": {
       "baseUrl": "https://pcshrosbree.github.io/Trill/"

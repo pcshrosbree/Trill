@@ -58,4 +58,4 @@ The maintainer's own changes are prepared with AI assistance (Anthropic Claude, 
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). The Trill logo in `assets/brand` is not; see its [README](assets/brand/README.md). [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), adapted from the Contributor Covenant 2.1, is under CC BY 4.0.
+The code is under the [MIT licence](LICENSE). So are this fork's logo and other images in `assets`, which are Peter Shrosbree's own work; see their [README](assets/README.md). [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), adapted from the Contributor Covenant 2.1, is under CC BY 4.0.

@@ -118,4 +118,4 @@ The fork changes some default behaviour, and checkpoints from earlier versions m
 
 Trill was created at Microsoft Research. This fork starts from commit `b3d6b9bb48` of [microsoft/Trill](https://github.com/microsoft/Trill); see [Microsoft's original README](https://github.com/microsoft/Trill/blob/b3d6b9bb48fad935d3a862ef0a0b072b80a647fb/README.md). Some changes come from the `modernize-net10` branch of [Amir Burbea's fork](https://github.com/amirburbea/Trill), with him as their author.
 
-The code is under the [MIT licence](LICENSE): Copyright (c) Microsoft Corporation. All rights reserved. Copyright (c) 2026 Peter Shrosbree. The Trill logo is not covered by that licence; [assets/brand](assets/brand/README.md) says how it may be used.
+The code is under the [MIT licence](LICENSE): Copyright (c) Microsoft Corporation. All rights reserved. Copyright (c) 2026 Peter Shrosbree. This fork's logo and other images are Peter Shrosbree's own work, copyright (c) 2026. They are under the same MIT licence, which grants no right in the name "Trill"; [assets/README.md](assets/README.md) says how the project uses them.
