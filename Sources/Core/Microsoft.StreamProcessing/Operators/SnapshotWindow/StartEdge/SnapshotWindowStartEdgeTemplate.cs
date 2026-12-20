@@ -83,7 +83,7 @@ using Microsoft.StreamProcessing.Aggregates;
     ?
     string.Format("this.batch.{0}.col[c] = {1};", this.outputFields.First().Name, rhs)
     :
-    "temporaryOutput = " + rhs + ";\r\n" + String.Join("\r\n", this.outputFields.Select(f => "dest_" + f.Name + "[c] = temporaryOutput." + f.OriginalName + ";")))
+    "temporaryOutput = " + rhs + ";\r\n" + String.Join("\r\n", this.outputFields.Select(f => "this.batch." + f.Name + ".col[c] = temporaryOutput." + f.OriginalName + ";")))
     ;
 
   var getOutputBatch = string.Format("this.pool.Get(out genericOutputbatch); this.batch = ({0}{1})genericOutputbatch;",
