@@ -121,7 +121,7 @@ namespace Microsoft.StreamProcessing
         {
             if (this.populationCount > 0)
             {
-                this.observer.OnNext(new ArraySegment<TPayload>(this.array, 0, this.arrayLength));
+                this.observer.OnNext(new ArraySegment<TPayload>(this.array, 0, this.populationCount));
                 this.populationCount = 0;
                 this.array = this.generator();
                 this.arrayLength = this.array.Length;
