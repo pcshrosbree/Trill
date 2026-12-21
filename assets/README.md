@@ -2,7 +2,7 @@
 
 # Brand assets
 
-This folder holds the fork's logos, icons, banners, social images and slide backgrounds, and the rules the project follows when it uses them. Every image comes as SVG. Outside `source/`, each also comes as PNG. The brand sheet is also available as PDF and the favicons as ICO.
+This folder holds the fork's logos, icons, banners, social images and slide backgrounds, and the rules the project follows when it uses them. Every image comes as SVG. Outside `source/`, each drawing also comes as PNG; the PNG of `icon/favicon.svg` is `icon/favicon-48.png`. The brand sheet is also available as PDF and the favicons as ICO.
 
 **Licence.** The images in this folder are the maintainer's own work, copyright © 2026 Peter Shrosbree. They are under the repository's MIT licence, like the code (see `LICENSE` at the repository's root). The rules below describe how the project uses its own mark. The licence does not oblige you to follow them; following them keeps the logo recognisable.
 
@@ -13,7 +13,7 @@ This folder holds the fork's logos, icons, banners, social images and slide back
 ## How the project identifies itself
 
 - **The symbol is the project's mark:** two square brackets framing three event bars. Use it alone for icons and avatars.
-- **The word "Trill" does not stand alone as this project's identity.** Wherever a lockup stands for the project, say nearby that this is a maintained fork and is not affiliated with Microsoft, as the repository's README does. The GitHub social preview, the link card and the Open Graph image carry the line "Maintained fork" for that reason. The social header and the LinkedIn cover omit that line. In the accompanying profile, say that this is a maintained fork and is not affiliated with Microsoft.
+- **The word "Trill" does not stand alone as this project's identity.** Wherever a lockup stands for the project, say nearby that this is a maintained fork and is not affiliated with Microsoft, as the repository's README does. The README banner, the GitHub social preview, the link card and the Open Graph image carry the line "Maintained fork" for that reason. The social header and the LinkedIn cover omit that line. In the accompanying profile, say that this is a maintained fork and is not affiliated with Microsoft.
 - **Nothing is borrowed from Microsoft:** not its logo, its colours or its typeface. The word "Microsoft" appears in no artwork.
 
 ## Which file to use
@@ -26,13 +26,14 @@ This folder holds the fork's logos, icons, banners, social images and slide back
 | A narrow or portrait space | The stacked lockup: the symbol above the name. Switch to it rather than squeezing the horizontal one | `logo/trill-lockup-stacked…` |
 | The name alone, beside the symbol or the project's description | The wordmark. Use the artwork; do not retype the name as a logo | `logo/trill-wordmark…` |
 | The symbol alone in a document or page | The symbol, at 1x or 2x | `logo/trill-symbol…` |
-| A website's favicon | Choose `favicon.ico` for a Warm Paper tile or `favicon-dark.ico` for an Ink tile, and serve the chosen file as `/favicon.ico`. Each contains the 16, 32 and 48 px PNGs beside it | `icon/favicon.ico` or `icon/favicon-dark.ico` |
+| The symbol alone at 32 px or smaller, without a tile | The simple symbol: the symbol as drawn in the 32 px icon, without its tile, on a transparent background. SVG, and PNG at 16, 32, 48 and 96 px, in the usual, `-dark`, `-mono-ink` and `-mono-white` versions | `logo/trill-symbol-simple…` |
+| A website's favicon | Choose `favicon.ico` for a Warm Paper tile or `favicon-dark.ico` for an Ink tile, and serve the chosen file as `/favicon.ico`. Each contains the 16, 32 and 48 px PNGs beside it. A site that serves an SVG favicon can use `favicon.svg`, the same drawing as the 48 px favicon | `icon/favicon.ico`, `icon/favicon-dark.ico` or `icon/favicon.svg` |
 | An app or package icon, an avatar | The size you need: the 16 to 512 px icons, the 1024 px profile picture, the 48 px favicon PNG or the 180 px Apple touch icon. Keep icons free of words | `icon/` |
 | A web app icon that the system may crop | The full-bleed 512 x 512 maskable PNG. Do not crop it or enlarge the mark inside it | `icon/trill-maskable-512…` |
 | A full-width banner for a README | The 1280 x 640 banner | `readme/` |
 | A repository or documentation link preview | The 1280 x 640 GitHub preview PNG or the 1200 x 630 Open Graph PNG | `social/` |
 | A social profile | The 1500 x 500 header or the 1128 x 191 LinkedIn cover | `social/` |
-| A presentation | The 1920 x 1080 title background | `slides/` |
+| A presentation | The 1920 x 1080 title background for the first slide, and the content background for the others | `slides/` |
 | A one-page reference | The brand sheet, which shows the marks, palette and type together | `brand/` |
 | Making a new size or format for use outside this repository | The master drawings of the symbol | `source/` |
 
@@ -42,7 +43,7 @@ When a lockup carries the tagline, the wording stays: **Stream queries over time
 
 - **On a light background,** use the file without `-dark`: Ink brackets and lettering, with Stream Blue bars.
 - **On a dark background,** use the `-dark` file: Warm Paper brackets and lettering, with Light Stream Blue bars. Never put the Ink wordmark on a dark background.
-- **In one colour,** for print or wherever colour is not available, use a `-mono-ink` file on a light background or a `-mono-white` file on a dark one. The `-mono-white` files are Warm Paper, not pure white. Do not recolour the two-colour artwork yourself. The horizontal lockup, the horizontal lockup with the tagline, the stacked lockup and the symbol each come in `-mono-ink` and `-mono-white` versions in `logo/`; the lockup on a plate does not. The symbol's one-colour SVG masters are in `source/`. The wordmark is one colour already: Ink in `trill-wordmark`, Warm Paper in `trill-wordmark-dark`.
+- **In one colour,** for print or wherever colour is not available, use a `-mono-ink` file on a light background or a `-mono-white` file on a dark one. The `-mono-white` files are Warm Paper, not pure white. Do not recolour the two-colour artwork yourself. The horizontal lockup, the horizontal lockup with the tagline, the stacked lockup, the symbol and the simple symbol each come in `-mono-ink` and `-mono-white` versions in `logo/`; the lockup on a plate does not. The symbol's one-colour SVG masters are in `source/`. The wordmark is one colour already: Ink in `trill-wordmark`, Warm Paper in `trill-wordmark-dark`.
 - **Over a photograph or a pattern,** use the lockup on a plate, or put the logo on a solid Ink or Warm Paper tile with clear space inside the tile as well as around it.
 
 ## Clear space and small sizes

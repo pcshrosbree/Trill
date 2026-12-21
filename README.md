@@ -1,7 +1,7 @@
 <h1 align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/logo/trill-lockup-horizontal-plated-dark.svg">
-  <img src="assets/logo/trill-lockup-horizontal-plated.svg" alt="Trill" height="128">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/trill-readme-banner-1280x640-dark.svg">
+  <img src="assets/readme/trill-readme-banner-1280x640.svg" alt="Trill" width="100%">
 </picture>
 </h1>
 
