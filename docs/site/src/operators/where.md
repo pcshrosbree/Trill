@@ -18,6 +18,18 @@ In each example below, the `Where` comes directly after an ingress built with `T
 - **Checked arithmetic:** with a value of 1, `checked(e.Value + int.MaxValue) < 0` throws `OverflowException`.
 - **A generic method beside a non-generic one of the same name:** with values 0, 1 and 2, `H<int>(e.Value) == 1` calls `H<int>`, not `H(int)`, and keeps the 0.
 
+## When you would use it
+
+Use `Where` when you can decide whether to keep an event by looking at its payload alone: the readings from one sensor, or the orders over a set amount.
+
+For example, from a stream of temperature readings, keep those above 30 degrees: a reading of 31 stays, with the lifetime it had, and a reading of 25 is dropped.
+
+The situations and the example above are this fork's own. Microsoft's guide uses `Where` for this question:
+
+> What are the context switch events on cores 1 and 2?
+>
+> — Microsoft, [*Trill Query Writing Guide*](https://github.com/pcshrosbree/Trill/blob/master/docs/microsoft-guides-2018/TrillQueryWritingGuide.pdf), section 3, "Where and Select" (page 8 of the PDF), Figure 13.
+
 **Definition:** [Where](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Where.md) in verification snapshot 2, with its Haskell model [Where.hs](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/formal/src/Trill/Formal/Where.hs), whose comments cite rules R1–R7, R9 and R10, and ambiguities A1–A4.
 
 [!include[Overloads](../../generated/overloads/where.md)]

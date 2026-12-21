@@ -14,6 +14,18 @@ The clipped events are emitted as a **start edge and an end edge**: when the lef
 
 > **Columnar mode differs after a Join that falls back:** if a [Join](join.md) earlier in a columnar query falls back to row mode, `ClipEventDuration` can get payloads rebuilt from the columns as new objects. An eligible class (one with no `Equals` of its own that columnar mode can hold in columns) compares by its members, so its rebuilt end edges still find their start edges ([How Trill compares keys and payloads](../equality.md)). A class whose column members can hold the class again compares references, so Clip then cannot tell which start edge an end edge ends, and where its output depends on that, it throws `InvalidOperationException`. Row mode is not affected. To avoid it, give the payload type `Equals(object)` and `GetHashCode` that compare values, or implement `IEquatable<T>` with a matching `GetHashCode`, or run in row mode. #197 lists the cases this check does not cover. (#197)
 
+## When you would use it
+
+Use `ClipEventDuration` when each event holds until the next one of its kind replaces it: a machine's status until its next status change, or a price quote until the next quote for the same symbol. Give each event an open-ended lifetime, then clip the stream by itself, matching on the key. Each event ends where the next event with its key starts. If no later event has its key, it stays open-ended.
+
+For example, take quotes keyed by their symbol, a string, with no comparer of your own. Quotes for one symbol start at 1, 4 and 9, each with an open-ended lifetime. After clipping, the first two have the lifetimes `[1,4)` and `[4,9)`. The quote at 9 stays open-ended, because the stream has no later quote for that symbol.
+
+The situations and the example above are this fork's own. Microsoft's guide uses `ClipEventDuration` the same way, on a stream of context switches:
+
+> Now we have brought all of our data together, but it is actually too much, since we only want to join consecutive context switches on the same core. We therefore make use of an operator called ClipEventDuration that clips an event’s lifetime using the first qualifying event from a (potentially) different stream with a later timestamp.
+>
+> — Microsoft, [*Trill Query Writing Guide*](https://github.com/pcshrosbree/Trill/blob/master/docs/microsoft-guides-2018/TrillQueryWritingGuide.pdf), section 6, "ClipEventDuration" (page 13 of the PDF).
+
 **Definition:** [ClipEventDuration](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/ClipEventDuration.md) in verification snapshot 2.
 
 [!include[Overloads](../../generated/overloads/clip-event-duration.md)]
