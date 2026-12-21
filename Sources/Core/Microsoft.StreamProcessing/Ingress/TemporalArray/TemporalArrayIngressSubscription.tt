@@ -261,12 +261,27 @@ foreach (string ingressType in new string[] { "StreamEvent", "Interval" })
 
         // Set by a restore that brings back rows. Their age before the checkpoint is not known, so when an age is set
         // the batch counts as past it and is sent at the first segment end: earlier than the age at most, never later.
+        // It is set only after this input is subscribed again, so during that subscription, while other inputs may
+        // still be restoring, it cannot send the restored rows at a segment end. The usual row-count and age checks
+        // still apply, and a full batch or a punctuation can still send them, as without the switch. If a send during
+        // that subscription has already taken the restored rows, it stays clear.
         private bool restoredWithRows;
+
+        // Set when the checkpoint is read with rows in the batch, before the subscription; cleared by any send.
+        private bool restoredRowsWaiting;
 
         protected override void UpdatePointers()
         {
             base.UpdatePointers();
-            this.restoredWithRows = this.currentBatch != null && this.currentBatch.Count > 0;
+            this.restoredRowsWaiting = this.currentBatch != null && this.currentBatch.Count > 0;
+        }
+
+        public override void Restore(System.IO.Stream stream)
+        {
+            this.restoredRowsWaiting = false;
+            base.Restore(stream);
+            this.restoredWithRows = this.restoredRowsWaiting;
+            this.restoredRowsWaiting = false;
         }
 
         private void FlushAtSegmentEnd()
@@ -289,6 +304,7 @@ foreach (string ingressType in new string[] { "StreamEvent", "Interval" })
         {
             this.batchOpenedAt = 0;
             this.restoredWithRows = false;
+            this.restoredRowsWaiting = false;
             base.FlushContents();
         }
 
@@ -319,6 +335,7 @@ foreach (string ingressType in new string[] { "StreamEvent", "Interval" })
         {
             this.batchOpenedAt = 0;
             this.restoredWithRows = false;
+            this.restoredRowsWaiting = false;
             if (this.currentBatch != null) Array.Clear(this.currentBatch.hash.col, 0, this.currentBatch.Count);
             base.FlushContents();
         }

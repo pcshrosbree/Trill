@@ -640,6 +640,109 @@ namespace SimpleTesting
             }
         }
 
+        // A source can send rows as soon as a restore subscribes its input again, while later inputs may still be
+        // restoring. The restore mark is not yet set at the end of that segment, so it does not send the restored batch:
+        // row 0 (restored) and row 1 (sent during the restore) go at the first segment end after the restore. The age
+        // is long, so only the mark can send them.
+        [TestMethod, TestCategory("Gated")]
+        [DataRow(ArraySegmentFlushTestsBase.Route.StreamEvent)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.TemporalStart)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.TemporalInterval)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.PartitionedStart)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.PartitionedInterval)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.AtemporalWallClock)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.AtemporalSequence)]
+        public void ARestoredBatchIsNotMarkedUntilItsInputIsSubscribedAgain(ArraySegmentFlushTestsBase.Route route)
+        {
+            using (new ConfigModifier().ArraySegmentFlush(true, 1000, TimeSpan.FromSeconds(30)).Modify())
+            {
+                var state = new MemoryStream();
+                var next = 0;
+
+                var first = new RestoreHarness(route, () => next++);
+                var p1 = first.Container.Restore(null);
+                first.Push(1);
+                p1.Checkpoint(state);
+                state.Seek(0, SeekOrigin.Begin);
+                first.Complete();
+
+                var second = new RestoreHarness(route, () => next++, atSubscribe: 1);
+                second.Container.Restore(state);
+                Assert.AreEqual(0, second.Out.Count, "during the restore");
+                second.Push(0);
+                Assert.AreEqual(2, second.Out.Count, "after the first segment end after the restore");
+                second.Complete();
+            }
+        }
+
+        // If rows sent while a restore subscribes the input again fill the restored batch, it is sent then, as without
+        // the switch. The batch left open holds only a row that arrived during the restore, so it carries no restore
+        // mark: it waits for the row count or its own age (long here), not the first segment end after the restore.
+        [TestMethod, TestCategory("Gated")]
+        [DataRow(ArraySegmentFlushTestsBase.Route.StreamEvent)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.TemporalStart)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.TemporalInterval)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.PartitionedStart)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.PartitionedInterval)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.AtemporalWallClock)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.AtemporalSequence)]
+        public void ARestoredBatchSentDuringTheRestoreLeavesNoMark(ArraySegmentFlushTestsBase.Route route)
+        {
+            using (new ConfigModifier().ArraySegmentFlush(true, 1000, TimeSpan.FromSeconds(30)).DataBatchSize(2).Modify())
+            {
+                var state = new MemoryStream();
+                var next = 0;
+
+                var first = new RestoreHarness(route, () => next++);
+                var p1 = first.Container.Restore(null);
+                first.Push(1);
+                p1.Checkpoint(state);
+                state.Seek(0, SeekOrigin.Begin);
+                first.Complete();
+
+                var second = new RestoreHarness(route, () => next++, atSubscribe: 2);
+                second.Container.Restore(state);
+                Assert.AreEqual(2, second.Out.Count, "the full batch, during the restore");
+                second.Push(0);
+                Assert.AreEqual(2, second.Out.Count, "a row that arrived during the restore waits");
+                second.Complete();
+                Assert.AreEqual(3, second.Out.Count, "after completion");
+            }
+        }
+
+        // A checkpoint taken with no rows waiting restores no rows, so it leaves no mark, even if a row arrives while
+        // the restore subscribes the input again: that row waits for the row count or its own age (long here).
+        [TestMethod, TestCategory("Gated")]
+        [DataRow(ArraySegmentFlushTestsBase.Route.StreamEvent)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.TemporalStart)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.TemporalInterval)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.PartitionedStart)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.PartitionedInterval)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.AtemporalWallClock)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.AtemporalSequence)]
+        public void ARestoreOfAnEmptyBatchLeavesNoMark(ArraySegmentFlushTestsBase.Route route)
+        {
+            using (new ConfigModifier().ArraySegmentFlush(true, 1000, TimeSpan.FromSeconds(30)).Modify())
+            {
+                var state = new MemoryStream();
+                var next = 0;
+
+                var first = new RestoreHarness(route, () => next++);
+                var p1 = first.Container.Restore(null);
+                p1.Checkpoint(state);
+                state.Seek(0, SeekOrigin.Begin);
+                first.Complete();
+
+                var second = new RestoreHarness(route, () => next++, atSubscribe: 1);
+                second.Container.Restore(state);
+                Assert.AreEqual(0, second.Out.Count, "during the restore");
+                second.Push(0);
+                Assert.AreEqual(0, second.Out.Count, "a row that arrived during the restore waits");
+                second.Complete();
+                CollectionAssert.AreEqual(new[] { "0" }, second.Out, "after completion");
+            }
+        }
+
         // With no age set, a restored batch still waits for its row count: a restore alone does not send it.
         [TestMethod, TestCategory("Gated")]
         [DataRow(ArraySegmentFlushTestsBase.Route.TemporalInterval)]
@@ -671,14 +774,16 @@ namespace SimpleTesting
             }
         }
 
-        // One query in its own container over one route; Out holds the data rows its egress has delivered.
+        // One query in its own container over one route; Out holds the data rows its egress has delivered. With
+        // atSubscribe, the source sends that many rows as one segment as soon as the input subscribes to it, as a
+        // restore does.
         private sealed class RestoreHarness
         {
             private readonly Action<int> push;
             private readonly Action complete;
             private readonly Func<int> nextRow;
 
-            public RestoreHarness(ArraySegmentFlushTestsBase.Route route, Func<int> nextRow)
+            public RestoreHarness(ArraySegmentFlushTestsBase.Route route, Func<int> nextRow, int atSubscribe = 0)
             {
                 this.nextRow = nextRow;
                 var c = this.Container;
@@ -688,8 +793,9 @@ namespace SimpleTesting
                     case ArraySegmentFlushTestsBase.Route.StreamEvent:
                         {
                             var input = new Subject<ArraySegment<StreamEvent<SegmentRow>>>();
-                            c.RegisterOutput(c.RegisterInput(input)).Where(e => e.IsData).Subscribe(e => outList.Add(e.Payload.A.ToString()));
-                            this.push = n => input.OnNext(new ArraySegment<StreamEvent<SegmentRow>>(Rows(n).Select(r => StreamEvent.CreateInterval(r.B, r.B + 1, r)).ToArray()));
+                            Func<int, ArraySegment<StreamEvent<SegmentRow>>> segment = n => new ArraySegment<StreamEvent<SegmentRow>>(Rows(n).Select(r => StreamEvent.CreateInterval(r.B, r.B + 1, r)).ToArray());
+                            c.RegisterOutput(c.RegisterInput(Source(input, segment, atSubscribe))).Where(e => e.IsData).Subscribe(e => outList.Add(e.Payload.A.ToString()));
+                            this.push = n => input.OnNext(segment(n));
                             this.complete = input.OnCompleted;
                             break;
                         }
@@ -698,9 +804,10 @@ namespace SimpleTesting
                     case ArraySegmentFlushTestsBase.Route.TemporalInterval:
                         {
                             var input = new Subject<ArraySegment<SegmentRow>>();
+                            var source = Source(input, n => new ArraySegment<SegmentRow>(Rows(n)), atSubscribe);
                             var s = route == ArraySegmentFlushTestsBase.Route.TemporalStart
-                                ? c.RegisterTemporalArrayInput(input, p => p.B)
-                                : c.RegisterTemporalArrayInput(input, p => p.B, p => p.B + 1);
+                                ? c.RegisterTemporalArrayInput(source, p => p.B)
+                                : c.RegisterTemporalArrayInput(source, p => p.B, p => p.B + 1);
                             c.RegisterOutput(s).Where(e => e.IsData).Subscribe(e => outList.Add(e.Payload.A.ToString()));
                             this.push = n => input.OnNext(new ArraySegment<SegmentRow>(Rows(n)));
                             this.complete = input.OnCompleted;
@@ -711,9 +818,10 @@ namespace SimpleTesting
                     case ArraySegmentFlushTestsBase.Route.PartitionedInterval:
                         {
                             var input = new Subject<ArraySegment<SegmentRow>>();
+                            var source = Source(input, n => new ArraySegment<SegmentRow>(Rows(n)), atSubscribe);
                             var s = route == ArraySegmentFlushTestsBase.Route.PartitionedStart
-                                ? c.RegisterPartitionedArrayInput(input, p => p.A % 2, p => p.B)
-                                : c.RegisterPartitionedArrayInput(input, p => p.A % 2, p => p.B, p => p.B + 1);
+                                ? c.RegisterPartitionedArrayInput(source, p => p.A % 2, p => p.B)
+                                : c.RegisterPartitionedArrayInput(source, p => p.A % 2, p => p.B, p => p.B + 1);
                             c.RegisterOutput(s).Where(e => e.IsData).Subscribe(e => outList.Add(e.Payload.A.ToString()));
                             this.push = n => input.OnNext(new ArraySegment<SegmentRow>(Rows(n)));
                             this.complete = input.OnCompleted;
@@ -725,7 +833,8 @@ namespace SimpleTesting
                         {
                             var input = new Subject<ArraySegment<SegmentRow>>();
                             var policy = route == ArraySegmentFlushTestsBase.Route.AtemporalWallClock ? TimelinePolicy.WallClock() : TimelinePolicy.Sequence(100000);
-                            c.RegisterOutput(c.RegisterAtemporalArrayInput(input, policy, OnCompletedPolicy.EndOfStream)).Where(e => e.IsData).Subscribe(e => outList.Add(e.Payload.A.ToString()));
+                            var source = Source(input, n => new ArraySegment<SegmentRow>(Rows(n)), atSubscribe);
+                            c.RegisterOutput(c.RegisterAtemporalArrayInput(source, policy, OnCompletedPolicy.EndOfStream)).Where(e => e.IsData).Subscribe(e => outList.Add(e.Payload.A.ToString()));
                             this.push = n => input.OnNext(new ArraySegment<SegmentRow>(Rows(n)));
                             this.complete = input.OnCompleted;
                             break;
@@ -743,6 +852,13 @@ namespace SimpleTesting
             public void Push(int count) => this.push(count);
 
             public void Complete() => this.complete();
+
+            private static IObservable<T> Source<T>(Subject<T> input, Func<int, T> segment, int atSubscribe)
+                => atSubscribe == 0 ? input : Observable.Create<T>(o =>
+                {
+                    o.OnNext(segment(atSubscribe));
+                    return input.Subscribe(o);
+                });
 
             private SegmentRow[] Rows(int count)
             {
