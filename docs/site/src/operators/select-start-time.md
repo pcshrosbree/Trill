@@ -10,7 +10,7 @@ In the diagram, each label gains the time its event starts: `a:1` starts at 1 an
 
 `SelectMany` and `SelectByKey` have the same form, with the start time as the first parameter.
 
-**Definition:** [Select](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Select.md), form S2, in verification snapshot 2.
+**Definition:** [Select](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/definitions/Select.md), form S2, in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/select-start-time.md)]
 

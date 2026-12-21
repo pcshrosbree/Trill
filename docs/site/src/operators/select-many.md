@@ -16,7 +16,7 @@ An overload takes `(start, payload)`, as [Select (with start time)](select-start
 
 > **Known fault in both modes:** a query can hang when a `Select` is directly followed by a `SelectMany` whose selector returns an array, and Trill fuses both into the ingress, as it does for operators that directly follow `ToStreamable()` on `StreamEvent`s. The query then returns the first element of the first non-empty array again and again. For example, straight after `ToStreamable()`, `Select(r => r.Arr).SelectMany(a => a)` hangs, and so does `Select(r => r).SelectMany(r => r.Arr)`. A `Where` before the `Select` does not prevent it. Until this is fixed, drop the `Select` and write `SelectMany(r => r.Arr)`, or write `Select(r => r.Arr.AsEnumerable()).SelectMany(a => a)`. (#245)
 
-**Definition:** none in verification snapshot 2.
+**Definition:** [SelectMany](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/definitions/SelectMany.md), forms O1 and O2, in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/select-many.md)]
 

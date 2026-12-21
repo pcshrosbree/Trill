@@ -47,7 +47,7 @@ For each operator name except Where, the first page of search results must list 
 
 ## Build and check
 
-Use the .NET 10 SDK, Python 3, Node 22 or later, Chrome or Chromium, and GNU `sed` and `grep`. CI installs Node 24. The browser check uses Node's built-in WebSocket client. On macOS, install the GNU tools and put them first on `PATH`. Fetch the `verification-snapshot-2` tag before running DiagramTests.
+Use the .NET 10 SDK, Python 3, Node 22 or later, Chrome or Chromium, and GNU `sed` and `grep`. CI installs Node 24. The browser check uses Node's built-in WebSocket client. On macOS, install the GNU tools and put them first on `PATH`. Fetch the `verification-snapshot-3` tag before running DiagramTests.
 
 `build.sh` restores the pinned DocFX tool. Building the Overloads project restores FSharp.Core, the F# Compiler Service and YamlDotNet through NuGet.
 

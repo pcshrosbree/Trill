@@ -16,7 +16,7 @@ Drag `b:4` from 7 to 8 and its match disappears: 8 − 4 = 4 is not less than 4.
 
 `withinDuration` must be at least 2: the call refuses 0 and 1 with an `ArgumentException`. A negative `withinDuration` sets no time limit. The first event's own lifetime limits the match instead: the second event must start no later than the moment the first ends.
 
-**Definition:** [Detect, FollowedByImmediate](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Detect.md#followedbyimmediate) in verification snapshot 2. It is built from AlterEventDuration, Multicast, ClipEventDuration, Where, ShiftEventLifetime and Join.
+**Definition:** [Detect, FollowedByImmediate](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/definitions/Detect.md#followedbyimmediate) in verification snapshot 3. It is built from AlterEventDuration, Multicast, ClipEventDuration, Where, ShiftEventLifetime and Join.
 
 [!include[Overloads](../../generated/overloads/followed-by-immediate.md)]
 

@@ -8,7 +8,7 @@ Turns each event into zero or more events using the stream's key as well; each k
 
 The diagram uses `GroupApply` to make each event's `Key` field the stream key. Inside it, the key is a `CompoundGroupKey`, and its `InnerGroup` is the group's key. Each event becomes as many events as its value, and each names its group: `b:2` gives `2.1 in b` and `2.2 in b`.
 
-**Definition:** none in verification snapshot 2.
+**Definition:** none in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/select-many-by-key.md)]
 

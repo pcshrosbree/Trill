@@ -26,7 +26,7 @@ The situations and the example above are this fork's own. Microsoft's guide uses
 >
 > — Microsoft, [*Trill Query Writing Guide*](https://github.com/pcshrosbree/Trill/blob/master/docs/microsoft-guides-2018/TrillQueryWritingGuide.pdf), section 6, "ClipEventDuration" (page 13 of the PDF).
 
-**Definition:** [ClipEventDuration](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/ClipEventDuration.md) in verification snapshot 2.
+**Definition:** [ClipEventDuration](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/definitions/ClipEventDuration.md) in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/clip-event-duration.md)]
 

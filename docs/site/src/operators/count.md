@@ -8,7 +8,7 @@ Trill aggregates are **snapshot** aggregates: the result at each moment is compu
 
 In the diagram, `TumblingWindowLifetime(4)` puts the events at 1, 2 and 4 in `[4,8)`, so the count is 3 there; the window `[8,12)` holds one event and `[12,16)` one.
 
-**Definition:** [Count](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Count.md) in verification snapshot 2, with its Haskell model [Count.hs](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/formal/src/Trill/Formal/Count.hs), whose comments cite rules R1–R7, R11 and R13, and ambiguities A1, A2 and A5.
+**Definition:** [Count](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/definitions/Count.md) in verification snapshot 3, with its Haskell model [Count.hs](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/formal/src/Trill/Formal/Count.hs), whose comments cite rules R1–R7, R11 and R13, and ambiguities A1, A2 and A5.
 
 [!include[Overloads](../../generated/overloads/count.md)]
 

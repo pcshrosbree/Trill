@@ -15,7 +15,7 @@ Two more options:
 
 > **`coalesceEndEdges` on a class payload:** for a class that Trill compares by its members, such as `Ev` ([How Trill compares keys and payloads](../equality.md)), `Cache(coalesceEndEdges: true)` turns edges into intervals in [row mode](../row-mode.md#fallback-or-refusal) even when row mode is not forced, and stores the same intervals as row mode. `Config.RowModeReporter` reports the fallback as `NotSupported`, naming `EndEdgeFreeOutputStreamable`. With a comparer set by `SetProperty().PayloadEqualityComparer` before `Cache`, whose expressions only read the payload's fields or properties, nothing falls back. A class whose `Equals` override compares references falls back in the same way. The payloads are then rebuilt from columns as new objects, so an end edge that carries its start edge's object no longer finds that start edge, though row mode matches the two. `Cache(coalesceEndEdges: true)`, which runs the query when it is called, then throws `InvalidOperationException` ("Found end edge without corresponding start edge"), where row mode stores the intervals.
 
-**Definition:** [Cache](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Cache.md) in verification snapshot 2.
+**Definition:** [Cache](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/definitions/Cache.md) in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/cache.md)]
 

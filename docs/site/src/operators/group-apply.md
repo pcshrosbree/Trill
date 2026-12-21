@@ -22,7 +22,7 @@ The situations and the example above are this fork's own. Microsoft's guide reac
 >
 > — Microsoft, [*Trill Query Writing Guide*](https://github.com/pcshrosbree/Trill/blob/master/docs/microsoft-guides-2018/TrillQueryWritingGuide.pdf), section 10, "Group and Apply" (page 18 of the PDF). The guide's text calls the operator GroupAndApply; its code calls it `GroupApply`.
 
-**Definition:** [GroupApply](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/GroupApply.md) in verification snapshot 2.
+**Definition:** [GroupApply](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/definitions/GroupApply.md) in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/group-apply.md)]
 

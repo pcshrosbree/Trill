@@ -10,7 +10,7 @@ In the diagram, the new start is `start + 1` and the new duration is `start`. So
 
 Two other overloads take a duration function of the original start and end times, `(start, end) => ...`, or a fixed duration.
 
-**Definition:** none in verification snapshot 2.
+**Definition:** none in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/alter-event-lifetime.md)]
 

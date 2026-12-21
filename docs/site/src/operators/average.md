@@ -10,7 +10,7 @@ In the diagram, `TumblingWindowLifetime(5)` puts the values 1, 2 and 3 in `[5,10
 
 A window with no events in it gives no output. With a selector that returns a nullable value, such as `int?`, the nulls are left out of the average, and a window whose values are all null gives null.
 
-**Definition:** [Average](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Average.md) in verification snapshot 2.
+**Definition:** [Average](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/definitions/Average.md) in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/average.md)]
 

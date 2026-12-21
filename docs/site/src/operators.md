@@ -2,7 +2,7 @@
 
 Each operator has a page with an interactive diagram computed by Trill. It covers filtering and projection, joins, pattern detection, windows and aggregates, and the operators they build on, as well as caching and stream properties.
 
-Most operator pages link to written definitions in [verification snapshot 2](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/README.md), an independent verification of Trill's operators published on this fork. Some also link to its Haskell model. The snapshot is not a proof of Trill. No result in it says a Trill run is right or wrong; those records are held back. Its definitions are rulings made for that work where the sources leave a point open. They are not Microsoft's specification.
+Most operator pages link to written definitions in [verification snapshot 3](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/README.md), an independent verification of Trill's operators published on this fork. Some also link to its Haskell model. The snapshot is not a proof of Trill. No result in it says a Trill run is right or wrong; those records are held back. Its definitions are rulings made for that work where the sources leave a point open. They are not Microsoft's specification.
 
 ## Filtering and projection
 
@@ -30,7 +30,7 @@ Most operator pages link to written definitions in [verification snapshot 2](htt
 | [HoppingWindowLifetime](operators/hopping-window.md) | Moves each event into overlapping windows of a fixed size that start every period. |
 | [SessionTimeoutWindow](operators/session-timeout-window.md) | Groups events into sessions that end after a quiet period, and makes every event of a session last until the session ends. |
 | [PointAtEnd](operators/point-at-end.md) | Replaces each event with a one-tick event at its end. |
-| [ShiftEventLifetime](operators/shift-event-lifetime.md) | Moves every event by the same amount of time, keeping its duration. |
+| [ShiftEventLifetime](operators/shift-event-lifetime.md) | Moves every event in time, keeping its duration. |
 | [AlterEventLifetime](operators/alter-event-lifetime.md) | Gives every event a new start time and a new duration, both computed from its original start time. |
 | [ExtendLifetime](operators/extend-lifetime.md) | Makes every event last longer by a fixed amount, keeping its start time. |
 | [QuantizeLifetime](operators/quantize-lifetime.md) | Widens every event to window boundaries: its start moves back to one, and its end moves forward to one. |

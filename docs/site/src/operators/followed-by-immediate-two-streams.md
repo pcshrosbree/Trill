@@ -14,7 +14,7 @@ In the diagram the pattern is "an `a` on the left, then an `a` on the right, wit
 
 `withinDuration` must be at least 2, as for the one-stream form, and a negative value sets no time limit.
 
-**Definition:** [Detect, FollowedByImmediate](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Detect.md#followedbyimmediate) in verification snapshot 2. It is built from AlterEventDuration, ClipEventDuration, Multicast, Where, ShiftEventLifetime and Join.
+**Definition:** [Detect, FollowedByImmediate](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/definitions/Detect.md#followedbyimmediate) in verification snapshot 3. It is built from AlterEventDuration, ClipEventDuration, Multicast, Where, ShiftEventLifetime and Join.
 
 [!include[Overloads](../../generated/overloads/followed-by-immediate-two-streams.md)]
 

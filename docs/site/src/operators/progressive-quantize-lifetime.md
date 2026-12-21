@@ -12,7 +12,7 @@ In the diagram (size 4, period 4, progress 2), `a:1 [1,5)` becomes `[0,8)`, `b:2
 
 `progress` must divide `period` exactly and be smaller than it. Otherwise the call throws `ArgumentException`.
 
-**Definition:** none in verification snapshot 2.
+**Definition:** none in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/progressive-quantize-lifetime.md)]
 

@@ -17,7 +17,7 @@ The diagram's output is its input: the page subscribes to the published stream, 
 
 [Multicast](multicast.md) shares a stream among the branches of one query. `Publish` shares it among subscriptions you make yourself, and you call `Connect()`.
 
-**Definition:** none in verification snapshot 2.
+**Definition:** none in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/publish.md)]
 

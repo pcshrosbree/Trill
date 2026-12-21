@@ -17,7 +17,7 @@ A comparison as the first argument changes the order: `PercentileContinuous((x, 
 
 At 0, both percentiles give the smallest value, as `Min` does.
 
-**Definition:** [PercentileContinuous](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/PercentileContinuous.md) in verification snapshot 2.
+**Definition:** [PercentileContinuous](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/definitions/PercentileContinuous.md) in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/percentile-continuous.md)]
 

@@ -26,7 +26,7 @@ dotnet build docs/site/DiagramTests/DiagramTests.csproj -c Release
 dotnet docs/site/DiagramTests/bin/Release/net10.0/DiagramTests.dll
 ```
 
-The diagram tests read the tag `verification-snapshot-2` with git, and a clone without it, such as a shallow one, fetches it with the command that `DefinitionLinksTests` prints in its failure message.
+The diagram tests read the tag `verification-snapshot-3` with git, and a clone without it, such as a shallow one, fetches it with the command that `DefinitionLinksTests` prints in its failure message.
 
 ## What a change needs
 

@@ -17,7 +17,7 @@ In the diagram, a `Select` first builds a `Pair` with the nullable fields `Low` 
 
 `Unpivot` can run in [columnar mode](../row-mode.md). When row mode is not forced, the diagram's query using `Pair` and `Triple` runs in columnar mode.
 
-**Definition:** [Unpivot](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Unpivot.md) in verification snapshot 2.
+**Definition:** [Unpivot](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/definitions/Unpivot.md) in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/unpivot.md)]
 

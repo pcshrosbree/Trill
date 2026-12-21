@@ -16,7 +16,7 @@ For each group, at each moment, every output field or property that can hold the
 
 In the diagram, `Totals` has the fields `Key`, `Odd` and `Even`. The attribute is `"Odd"` or `"Even"` by the value's parity. The two `a` events are summed into separate fields: `a` is `odd 1, even 0` until `a:2` starts at 3, then `odd 1, even 2`. The group `b` has only an odd value. As with other aggregates, the output changes whenever the set of live events in a group changes, and it arrives as start and end edges.
 
-**Definition:** [Pivot](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Pivot.md) in verification snapshot 2.
+**Definition:** [Pivot](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/definitions/Pivot.md) in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/pivot.md)]
 

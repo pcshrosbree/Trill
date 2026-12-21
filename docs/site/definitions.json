@@ -1,11 +1,11 @@
 {
   "snapshot": {
     "repository": "https://github.com/pcshrosbree/Trill",
-    "commit": "3ce586f8c6d21640c0e5cfb45255dbdea751adbb",
-    "tag": "verification-snapshot-2",
+    "commit": "9deafe609b5f8142110a273defc63d3131dfb2b6",
+    "tag": "verification-snapshot-3",
     "readme": {
       "path": "verification/README.md",
-      "sha256": "90ad8925552e7874925de38ef4f32ce8c50ed4df614c4495b8852942cad74c28"
+      "sha256": "9221ebb371057d6182c84147d1a8844c2d1d45505a3da80d01085eb3ba2e31e8"
     }
   },
   "pages": {
@@ -15,7 +15,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Aggregate.md",
-        "sha256": "f96356cb532db36e6b324d01b574414d69d045c834ddab94f0c8822839438234"
+        "sha256": "96ffe28e986c2cd87c005dd99f6ae84c506907f16df9939249c637d339780baf"
       },
       "haskell": [
         {
@@ -72,7 +72,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/AlterEventDuration.md",
-        "sha256": "0156c46ddbbcc4dceb1947577cf767cdf75210b5747da1b098fe80c345473435"
+        "sha256": "bf4587511089acd7bb574e6abb902ac0ec4cec546b9b03709e9dcfe85f0b0e45"
       },
       "haskell": []
     },
@@ -85,7 +85,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Average.md",
-        "sha256": "03a46a33a7b072cbea45b9d8271b93e137282557595dab218bd6c7261d594e29"
+        "sha256": "e55ad331f35dc1bbe4e94a8d33ff1cee3a1ea383b9aa309f8b5848368015cbea"
       },
       "haskell": []
     },
@@ -102,10 +102,10 @@
     "chop": {
       "state": "defined",
       "name": "Chop",
-      "pinned": false,
+      "pinned": true,
       "definition": {
         "path": "verification/definitions/Chop.md",
-        "sha256": "fe0de671b677a0532bb2762f25eb5b22127f929af7b95a337fd275a85cceb853"
+        "sha256": "7bdbc6453ed26ecdbfa7a0a8e61dac0d76f8468659836d9f2c0f8a487f7cfce1"
       },
       "haskell": []
     },
@@ -115,7 +115,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/ClipEventDuration.md",
-        "sha256": "63b3e0032585cc8305e825f6a03a502d7af6fbe61a31cf6417008997ab4a30be"
+        "sha256": "77249e092c1034a15c1d4b84f88b437457fa928ca9912ac86164767dfa577ed1"
       },
       "haskell": []
     },
@@ -129,7 +129,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Count.md",
-        "sha256": "54377e08581bd859599fee9c78416544fcbc87006d31119082f16e3da9c8f0f8"
+        "sha256": "bc7f6d437e38e46d79ced21ff13341747ba56657d947d9abfd34b3433960003e"
       },
       "haskell": [
         {
@@ -162,7 +162,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Detect.md",
-        "sha256": "6f824f8d027cba8d44be2319b36b8866dac4d67677eeaa3b55f7361f16937f08"
+        "sha256": "ca0c99a738178242010c9d8006604287c4b40e28ed63a0a312da86a7a53bf140"
       },
       "haskell": [],
       "at": "rule R24"
@@ -173,7 +173,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Detect.md",
-        "sha256": "6f824f8d027cba8d44be2319b36b8866dac4d67677eeaa3b55f7361f16937f08"
+        "sha256": "ca0c99a738178242010c9d8006604287c4b40e28ed63a0a312da86a7a53bf140"
       },
       "haskell": []
     },
@@ -184,10 +184,10 @@
     "extend-lifetime": {
       "state": "defined",
       "name": "ExtendLifetime",
-      "pinned": false,
+      "pinned": true,
       "definition": {
         "path": "verification/definitions/ExtendLifetime.md",
-        "sha256": "67a5accb1e8466bb56b50e53d8ba1ed2a80656a4f345ec62f63313a553ed8df8"
+        "sha256": "0b7642ca4d6325f1a13d274eb5be07f5dd7a9df77098fb5d6b7644cee03d08f4"
       },
       "haskell": []
     },
@@ -197,7 +197,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Detect.md",
-        "sha256": "6f824f8d027cba8d44be2319b36b8866dac4d67677eeaa3b55f7361f16937f08"
+        "sha256": "ca0c99a738178242010c9d8006604287c4b40e28ed63a0a312da86a7a53bf140"
       },
       "haskell": [],
       "anchor": "followedbyimmediate",
@@ -209,7 +209,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Detect.md",
-        "sha256": "6f824f8d027cba8d44be2319b36b8866dac4d67677eeaa3b55f7361f16937f08"
+        "sha256": "ca0c99a738178242010c9d8006604287c4b40e28ed63a0a312da86a7a53bf140"
       },
       "haskell": [],
       "anchor": "followedbyimmediate",
@@ -228,7 +228,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/GroupApply.md",
-        "sha256": "c877c8d08a84c7c17521ac62b7d4342c41d215b29db7a671c2963c6def5961b7"
+        "sha256": "9dfe2b513b5335c306bf3fc53d5f03c7ecfb2a88949ff509e2d5733de3481b70"
       },
       "haskell": [],
       "at": "rule R17"
@@ -239,17 +239,17 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/GroupApply.md",
-        "sha256": "c877c8d08a84c7c17521ac62b7d4342c41d215b29db7a671c2963c6def5961b7"
+        "sha256": "9dfe2b513b5335c306bf3fc53d5f03c7ecfb2a88949ff509e2d5733de3481b70"
       },
       "haskell": []
     },
     "hopping-window": {
       "state": "defined",
       "name": "HoppingWindowLifetime",
-      "pinned": false,
+      "pinned": true,
       "definition": {
         "path": "verification/definitions/HoppingWindowLifetime.md",
-        "sha256": "7b58682878cf06b4b5a63175ec3afbaa5000ede44577429e8c66f23ee27d4eba"
+        "sha256": "c82d4e5ea92643f446599c17286ee64169babeef99a4165e932d2343b23e15ff"
       },
       "haskell": []
     },
@@ -259,13 +259,20 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Join.md",
-        "sha256": "66348c6f3d6ce2d17230dc7f1240b79ea9b599ebf476532a4998eacceea8394f"
+        "sha256": "deb79314eff4719429ae733bae4eca604e1e2cb52f2c8c0914fd69694a01d87a"
       },
       "haskell": []
     },
     "left-outer-join": {
-      "state": "none",
-      "builtFrom": "Join, WhereNotExists and Union"
+      "state": "defined",
+      "name": "LeftOuterJoin",
+      "pinned": true,
+      "definition": {
+        "path": "verification/definitions/LeftOuterJoin.md",
+        "sha256": "6f6ae44c6afeecc315fb955b4bab12b24f0a9fd39da392a2b39ff82be411b101"
+      },
+      "haskell": [],
+      "at": "form L1"
     },
     "map": {
       "state": "defined",
@@ -273,7 +280,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Reduce.md",
-        "sha256": "5aad869b4047ba1da747b4b17a64c0a0463b1b277e8c3acb01c16513d1551079"
+        "sha256": "28755dc47e5620564996220d023e8061321536383e6bb07f51f898f4c16198df"
       },
       "haskell": [],
       "at": "forms MP1 and MP2"
@@ -284,7 +291,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Max.md",
-        "sha256": "3cf2eec8f83164f7ca9da426155f0bb9976b03e3d349f7a8e2f41f2e3d5deb98"
+        "sha256": "db6deb62d107b5663d37a6884d7cc73b4704ca60892e2cdacf626e2f25893497"
       },
       "haskell": []
     },
@@ -294,7 +301,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Min.md",
-        "sha256": "ec33fde474ae67ab1e96c5aa92e2f5fd9ce928ef0b957d266666712e4080db09"
+        "sha256": "c09a4fcc96cf7dda7ee78e35d2e26c1ff444c4a2d3ed891ba9485fe825939e08"
       },
       "haskell": []
     },
@@ -307,7 +314,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/PercentileContinuous.md",
-        "sha256": "c4c9fd56e7227a9f3dc991c5d6f1eb549035693d1f9acfcbcd8917e3d7e44d14"
+        "sha256": "044d184d43eee33b7f4487b3a807dda2f2c798f80b7e335324279b8d4071e8aa"
       },
       "haskell": []
     },
@@ -317,7 +324,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Pivot.md",
-        "sha256": "7a5700766914a0c024413db52781aed79ca52a06ce9417fa7980f796123b4556"
+        "sha256": "5c1efbe359faf63ac07dfb34fb5eec8a169eb070c45e1867454104d465f54499"
       },
       "haskell": []
     },
@@ -327,7 +334,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/PointAtEnd.md",
-        "sha256": "ff8a2e59db9eaadd1d9d8176f3890ede0e676fc3435761489c4e40d7f42ed9ed"
+        "sha256": "544fd54d6f37af1a90e14eeff0a010a6f31ba82fa7d8d474558c1009375cbf60"
       },
       "haskell": []
     },
@@ -346,17 +353,17 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Reduce.md",
-        "sha256": "5aad869b4047ba1da747b4b17a64c0a0463b1b277e8c3acb01c16513d1551079"
+        "sha256": "28755dc47e5620564996220d023e8061321536383e6bb07f51f898f4c16198df"
       },
       "haskell": []
     },
     "repetitive-hopping-window": {
       "state": "defined",
       "name": "RepetitiveHoppingWindowLifetime",
-      "pinned": false,
+      "pinned": true,
       "definition": {
         "path": "verification/definitions/RepetitiveHoppingWindowLifetime.md",
-        "sha256": "42d2159f971899a250b38b98834356c8fe77cdc688f07153d6e91a8be5497136"
+        "sha256": "df23d8cd49cd3cfe15da421bd33d2cbf70ad0d95bc808a91890fd8fa79b22b18"
       },
       "haskell": []
     },
@@ -366,7 +373,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Select.md",
-        "sha256": "b8fefb51ca33d4fadfa1e1a42f8cf8b26f9ecbc6d0f3c6f50370d5bed662caac"
+        "sha256": "2b6e914f704e38fc3d282fa876ecb79628526d0f6a6f24389831a7bfe447960c"
       },
       "haskell": [
         {
@@ -386,13 +393,21 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Select.md",
-        "sha256": "b8fefb51ca33d4fadfa1e1a42f8cf8b26f9ecbc6d0f3c6f50370d5bed662caac"
+        "sha256": "2b6e914f704e38fc3d282fa876ecb79628526d0f6a6f24389831a7bfe447960c"
       },
       "haskell": [],
       "at": "forms K1 and K2"
     },
     "select-many": {
-      "state": "none"
+      "state": "defined",
+      "name": "SelectMany",
+      "pinned": true,
+      "definition": {
+        "path": "verification/definitions/SelectMany.md",
+        "sha256": "f8461af5e663667908992fa7019b0014eb328f64cda29e4f0e91c76f0f3a3e8c"
+      },
+      "haskell": [],
+      "at": "forms O1 and O2"
     },
     "select-many-by-key": {
       "state": "none"
@@ -403,7 +418,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Select.md",
-        "sha256": "b8fefb51ca33d4fadfa1e1a42f8cf8b26f9ecbc6d0f3c6f50370d5bed662caac"
+        "sha256": "2b6e914f704e38fc3d282fa876ecb79628526d0f6a6f24389831a7bfe447960c"
       },
       "haskell": [],
       "at": "form S2"
@@ -411,10 +426,10 @@
     "session-timeout-window": {
       "state": "defined",
       "name": "SessionTimeoutWindow",
-      "pinned": false,
+      "pinned": true,
       "definition": {
         "path": "verification/definitions/SessionTimeoutWindow.md",
-        "sha256": "a98c7e1a754ed477385f6a49095d766d7189ffec85dca2d3ff0abf36e9d6cf12"
+        "sha256": "b5709c69def81dd5e89c46c5131842763814bd62039288bbd23e240534558f6c"
       },
       "haskell": []
     },
@@ -430,12 +445,19 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/SetProperty.md",
-        "sha256": "1d907e12981988568d9bd739686a8b3fde37cbedd3523e101b44b0af45077fe6"
+        "sha256": "b7d4be6ed0bd6ca1a14d81fa7f34014cc5a97e6de89a59286c29c2c30e47887c"
       },
       "haskell": []
     },
     "shift-event-lifetime": {
-      "state": "none"
+      "state": "defined",
+      "name": "ShiftEventLifetime",
+      "pinned": true,
+      "definition": {
+        "path": "verification/definitions/ShiftEventLifetime.md",
+        "sha256": "dc890953d303dfe53ef519064626ed7f64f4a8a466894982c8af7686d23589ef"
+      },
+      "haskell": []
     },
     "stitch": {
       "state": "none"
@@ -446,7 +468,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Sum.md",
-        "sha256": "135b7aebbde9c597e9fa3473ccc98cf4118464b008a3fa53f9868420662baf18"
+        "sha256": "0ff49e99bee369baee4890a0300737929176f1bf3e4d560277265772cb9eddd0"
       },
       "haskell": [
         {
@@ -506,7 +528,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/TopK.md",
-        "sha256": "6a4238819f7e7060ace33d0704b28afdfcf9265450ee9c0184b236cfcd2773e0"
+        "sha256": "b21cc6be892d13ab1267de0c6e5492d0bf7f45d96760674043639746571e7884"
       },
       "haskell": []
     },
@@ -516,7 +538,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/TumblingWindowLifetime.md",
-        "sha256": "dc4134f728eb669df53dc24722df4bd0098d4af2f6e98d8c50e86b5f34a082e0"
+        "sha256": "8a54c848ddcdb1c432951b3c1c9b1d687eabbde39f4cad6a2640362ac0301a3d"
       },
       "haskell": [
         {
@@ -552,7 +574,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Union.md",
-        "sha256": "25e26543cf0ea6a7b6c3ee7ed3a8e7f8fb7ccb44dbe53610f30567effb76fc66"
+        "sha256": "fc6ef9cad14c846a4d8ad3ca9f51f3cb9982be40795c99620ab70709fa1ed75e"
       },
       "haskell": []
     },
@@ -562,7 +584,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Unpivot.md",
-        "sha256": "c84b132ad5e038bca9b1d31d486e7d082facd5573bb606112e025e8b7d8df653"
+        "sha256": "82587930a186d746d9cc0044984be49d881145eabaf709f0a41d7d01ce0bb630"
       },
       "haskell": []
     },
@@ -572,7 +594,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/Where.md",
-        "sha256": "211e9f78d621325a34034bd455676d290fe22f48c21140e10f147631d792d851"
+        "sha256": "affa6bf256396fc381d9264e2669cdbd6ee7bb1ceaee032e051410d7dc9dd44b"
       },
       "haskell": [
         {
@@ -606,7 +628,7 @@
       "pinned": true,
       "definition": {
         "path": "verification/definitions/WhereNotExists.md",
-        "sha256": "f7beb4c4dca7ee19c522f46fb58b79fa63dbb19f586cdd3b6a9201ece38d228c"
+        "sha256": "76fbbbd6e035afdeb9b59159bd9b45c6bd8cc4dafca4d1eaaae98fa4abed7b08"
       },
       "haskell": []
     }

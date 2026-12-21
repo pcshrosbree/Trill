@@ -16,7 +16,7 @@ As in LeftOuterJoin, the first unmatched slice of `a:1` and of `b:2` is emitted 
 
 > **Columnar mode can throw with a payload comparer that compares references:** a payload comparer that you set with `SetProperty().PayloadEqualityComparer`, and whose expressions use the payload itself rather than only its fields or properties, can compare references too; if it does, and the payload class is one that columnar mode holds in columns, a columnar `FullOuterJoin` on input with start and end edges falls back to row mode when fallback is allowed and may throw `InvalidOperationException`. For such a comparer, give the input a comparer whose expressions read only the payload's fields or properties, or run in row mode. (#261)
 
-**Definition:** none in verification snapshot 2. It is built from Multicast, WhereNotExists, Join and Union.
+**Definition:** none in verification snapshot 3. It is built from Multicast, WhereNotExists, Join and Union.
 
 [!include[Overloads](../../generated/overloads/full-outer-join.md)]
 

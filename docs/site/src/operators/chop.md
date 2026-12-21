@@ -14,7 +14,7 @@ With offset 1 and the same period, the boundaries are 1, 4 and 7, so `b:2 [3,9)`
 
 [Stitch](stitch.md) joins the pieces back together.
 
-**Definition:** [Chop](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Chop.md) in verification snapshot 2, not pinned by the snapshot's latest agreed pin ([README](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/README.md)).
+**Definition:** [Chop](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/definitions/Chop.md) in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/chop.md)]
 

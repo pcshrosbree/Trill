@@ -64,10 +64,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
-      - name: Fetch verification snapshot 2
+      - name: Fetch verification snapshot 3
         # The pages' Definition lines link to this snapshot by commit; DefinitionLinksTests reads the linked files'
         # bytes from it with git, so nothing from the snapshot is copied into the site.
-        run: git fetch --no-tags --depth=1 origin +refs/tags/verification-snapshot-2:refs/tags/verification-snapshot-2
+        run: git fetch --no-tags --depth=1 origin +refs/tags/verification-snapshot-3:refs/tags/verification-snapshot-3
       - name: Diagram tests
         # Run the Microsoft.Testing.Platform executable directly.
         run: |

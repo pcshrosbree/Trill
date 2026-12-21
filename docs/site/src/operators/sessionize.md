@@ -10,7 +10,7 @@ In the diagram, a value of 2 or less starts a session, a value of 4 or more ends
 
 The results are emitted as a **start edge and an end edge**. See [reading the diagrams](../introduction.md#how-trill-emits-an-event-intervals-and-edges).
 
-**Definition:** none in verification snapshot 2.
+**Definition:** none in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/sessionize.md)]
 

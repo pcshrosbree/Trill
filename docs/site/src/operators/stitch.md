@@ -12,7 +12,7 @@ The diagram first [chops](chop.md) the input at every multiple of 3, then stitch
 
 The events come back as a **start edge and an end edge**. When an event starts, Stitch cannot yet know whether another piece will continue it. See [reading the diagrams](../introduction.md#how-trill-emits-an-event-intervals-and-edges).
 
-**Definition:** none in verification snapshot 2.
+**Definition:** none in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/stitch.md)]
 

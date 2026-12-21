@@ -11,7 +11,7 @@ Starts a map-reduce: runs a query on the input, ready for a `Reduce`.
 
 In the diagram, the mapper is a `Where`, so the result is the same as [Where](where.md)'s.
 
-**Definition:** [Reduce](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Reduce.md), forms MP1 and MP2, in verification snapshot 2.
+**Definition:** [Reduce](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/definitions/Reduce.md), forms MP1 and MP2, in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/map.md)]
 

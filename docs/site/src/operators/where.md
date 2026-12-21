@@ -30,7 +30,7 @@ The situations and the example above are this fork's own. Microsoft's guide uses
 >
 > — Microsoft, [*Trill Query Writing Guide*](https://github.com/pcshrosbree/Trill/blob/master/docs/microsoft-guides-2018/TrillQueryWritingGuide.pdf), section 3, "Where and Select" (page 8 of the PDF), Figure 13.
 
-**Definition:** [Where](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Where.md) in verification snapshot 2, with its Haskell model [Where.hs](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/formal/src/Trill/Formal/Where.hs), whose comments cite rules R1–R7, R9 and R10, and ambiguities A1–A4.
+**Definition:** [Where](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/definitions/Where.md) in verification snapshot 3, with its Haskell model [Where.hs](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/formal/src/Trill/Formal/Where.hs), whose comments cite rules R1–R7, R9 and R10, and ambiguities A1–A4.
 
 [!include[Overloads](../../generated/overloads/where.md)]
 

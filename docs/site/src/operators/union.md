@@ -6,7 +6,7 @@ Merges two streams of the same type into one.
 
 Every event from both inputs appears in the output with its own lifetime; nothing is matched or deduplicated.
 
-**Definition:** [Union](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Union.md) in verification snapshot 2.
+**Definition:** [Union](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/definitions/Union.md) in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/union.md)]
 

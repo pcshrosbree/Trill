@@ -10,7 +10,7 @@ Widens every event to window boundaries: its start moves back to one, and its en
 
 In the diagram (size 4, period 4), `a:1 [1,5)` becomes `[0,8)`, `b:2 [3,9)` becomes `[0,12)`, and `a:3 [6,8)` becomes `[4,8)`.
 
-**Definition:** none in verification snapshot 2.
+**Definition:** none in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/quantize-lifetime.md)]
 

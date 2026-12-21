@@ -19,7 +19,7 @@ In each example below, the `Select` comes directly after an ingress built with `
 - **A generic method beside a non-generic one of the same name:** with a value of 0, `H<int>(e.Value)` calls `H<int>`, not `H(int)`, and gives 1.
 - **An array created with a size:** with a value of 3, `new int[e.Value].GetLength(0)` gives 3.
 
-**Definition:** [Select](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/Select.md) in verification snapshot 2, with its Haskell model [Select.hs](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/formal/src/Trill/Formal/Select.hs), which covers form S1, a selector of the payload only, on interval input.
+**Definition:** [Select](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/definitions/Select.md) in verification snapshot 3, with its Haskell model [Select.hs](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/formal/src/Trill/Formal/Select.hs), which covers form S1, a selector of the payload only, on interval input.
 
 [!include[Overloads](../../generated/overloads/select.md)]
 

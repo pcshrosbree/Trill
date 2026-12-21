@@ -12,7 +12,7 @@ An event that never ends gives no output. An event sent as a separate start edge
 
 A common use is after a windowed aggregate, to report each window's result once, when the window closes: `TumblingWindowLifetime(4).Count().PointAtEnd()` gives one point per window, at the window's end.
 
-**Definition:** [PointAtEnd](https://github.com/pcshrosbree/Trill/blob/3ce586f8c6d21640c0e5cfb45255dbdea751adbb/verification/definitions/PointAtEnd.md) in verification snapshot 2.
+**Definition:** [PointAtEnd](https://github.com/pcshrosbree/Trill/blob/9deafe609b5f8142110a273defc63d3131dfb2b6/verification/definitions/PointAtEnd.md) in verification snapshot 3.
 
 [!include[Overloads](../../generated/overloads/point-at-end.md)]
 
