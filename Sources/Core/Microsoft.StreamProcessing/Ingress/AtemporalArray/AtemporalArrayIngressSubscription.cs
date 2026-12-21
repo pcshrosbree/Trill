@@ -69,6 +69,16 @@ namespace Microsoft.StreamProcessing
         // Stopwatch time at the end of the first segment that added rows to the current batch; 0 when none.
         private long batchOpenedAt;
 
+        // Set by a restore that brings back rows. Their age before the checkpoint is not known, so when an age is set
+        // the batch counts as past it and is sent at the first segment end: earlier than the age at most, never later.
+        private bool restoredWithRows;
+
+        protected override void UpdatePointers()
+        {
+            base.UpdatePointers();
+            this.restoredWithRows = this.currentBatch != null && this.currentBatch.Count > 0;
+        }
+
         private void FlushAtSegmentEnd()
         {
             int count = this.currentBatch.Count;
@@ -76,7 +86,8 @@ namespace Microsoft.StreamProcessing
             long now = System.Diagnostics.Stopwatch.GetTimestamp();
             if (this.batchOpenedAt == 0) this.batchOpenedAt = now;
             if (count >= Config.ArraySegmentFlushMinRows
-                || System.Diagnostics.Stopwatch.GetElapsedTime(this.batchOpenedAt, now) >= Config.ArraySegmentFlushMaxAge)
+                || System.Diagnostics.Stopwatch.GetElapsedTime(this.batchOpenedAt, now) >= Config.ArraySegmentFlushMaxAge
+                || (this.restoredWithRows && Config.ArraySegmentFlushMaxAge != TimeSpan.MaxValue))
             {
                 // OnFlush, not FlushContents: operators downstream hold partial output until a flush reaches them.
                 OnFlush();
@@ -93,6 +104,7 @@ namespace Microsoft.StreamProcessing
         protected override void FlushContents()
         {
             this.batchOpenedAt = 0;
+            this.restoredWithRows = false;
             if (this.currentBatch != null) System.Array.Clear(this.currentBatch.hash.col, 0, this.currentBatch.Count);
             base.FlushContents();
         }
@@ -172,6 +184,16 @@ namespace Microsoft.StreamProcessing
         // Stopwatch time at the end of the first segment that added rows to the current batch; 0 when none.
         private long batchOpenedAt;
 
+        // Set by a restore that brings back rows. Their age before the checkpoint is not known, so when an age is set
+        // the batch counts as past it and is sent at the first segment end: earlier than the age at most, never later.
+        private bool restoredWithRows;
+
+        protected override void UpdatePointers()
+        {
+            base.UpdatePointers();
+            this.restoredWithRows = this.currentBatch != null && this.currentBatch.Count > 0;
+        }
+
         private void FlushAtSegmentEnd()
         {
             int count = this.currentBatch.Count;
@@ -179,7 +201,8 @@ namespace Microsoft.StreamProcessing
             long now = System.Diagnostics.Stopwatch.GetTimestamp();
             if (this.batchOpenedAt == 0) this.batchOpenedAt = now;
             if (count >= Config.ArraySegmentFlushMinRows
-                || System.Diagnostics.Stopwatch.GetElapsedTime(this.batchOpenedAt, now) >= Config.ArraySegmentFlushMaxAge)
+                || System.Diagnostics.Stopwatch.GetElapsedTime(this.batchOpenedAt, now) >= Config.ArraySegmentFlushMaxAge
+                || (this.restoredWithRows && Config.ArraySegmentFlushMaxAge != TimeSpan.MaxValue))
             {
                 // OnFlush, not FlushContents: operators downstream hold partial output until a flush reaches them.
                 OnFlush();
@@ -196,6 +219,7 @@ namespace Microsoft.StreamProcessing
         protected override void FlushContents()
         {
             this.batchOpenedAt = 0;
+            this.restoredWithRows = false;
             if (this.currentBatch != null) System.Array.Clear(this.currentBatch.hash.col, 0, this.currentBatch.Count);
             base.FlushContents();
         }

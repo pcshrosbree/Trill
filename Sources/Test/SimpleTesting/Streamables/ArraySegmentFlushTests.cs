@@ -229,9 +229,11 @@ namespace SimpleTesting
             using (new ConfigModifier().DataBatchSize(16).Modify())
             {
                 var off = Run(route);
-                List<string> on;
+                List<string> on, rowReference;
                 using (new ConfigModifier().ArraySegmentFlush(true).Modify()) on = Run(route);
+                using (RowMode()) rowReference = Run(route);
                 Assert.IsTrue(off.Count > 50, "rows " + off.Count);
+                CollectionAssert.AreEqual(rowReference, off, "this mode against row mode, switch off");
                 CollectionAssert.AreEqual(off, on, $"off [{string.Join(" ", off.Take(9))}] on [{string.Join(" ", on.Take(9))}]");
             }
         }
@@ -253,11 +255,13 @@ namespace SimpleTesting
             using (new ConfigModifier().DataBatchSize(16).Modify())
             {
                 var off = RunVaried(route);
-                List<string> onEvery, onCounted;
+                List<string> onEvery, onCounted, rowReference;
                 using (new ConfigModifier().ArraySegmentFlush(true, 1, TimeSpan.Zero).Modify()) onEvery = RunVaried(route);
                 using (new ConfigModifier().ArraySegmentFlush(true, 8).Modify()) onCounted = RunVaried(route);
+                using (RowMode()) rowReference = RunVaried(route);
 
                 Assert.IsTrue(off.Count > 1000, "rows " + off.Count);
+                CollectionAssert.AreEqual(rowReference, off, "this mode against row mode, switch off");
                 CollectionAssert.AreEqual(off, onEvery, "flush at every segment");
                 CollectionAssert.AreEqual(off, onCounted, "flush at 8 rows");
             }
@@ -368,6 +372,9 @@ namespace SimpleTesting
             CollectionAssert.AreEqual(Array.Empty<int>(), off, "switch off: " + string.Join(",", off));
             CollectionAssert.AreEqual(new[] { 5 }, on, "switch on: " + string.Join(",", on));
         }
+
+        // Each test class runs one mode; a run inside this scope is the row-mode reference the other modes are checked against.
+        private static IDisposable RowMode() => new ConfigModifier().ForceRowBasedExecution(true).DontFallBackToRowBasedExecution(true).Modify();
 
         private static List<string> RunVaried(Route route)
         {
@@ -588,6 +595,165 @@ namespace SimpleTesting
 
                 Assert.AreEqual(11, whole.Count);
                 CollectionAssert.AreEqual(whole, broken);
+            }
+        }
+
+        // A batch that was already older than the age when it was checkpointed is sent at the first segment end after
+        // the restore: a restore does not hold it for another interval. Row 0 waits 300 ms in an open batch (age 200 ms,
+        // row count out of reach), the query is checkpointed and restored, and an empty segment's end must send row 0.
+        // A row that arrives after that send waits for its own age.
+        // The partitioned StreamEvent route is left out, as in SegmentReachesEgressAtItsEndWhenOn; its class comes
+        // from the same template as the partitioned array routes.
+        [TestMethod, TestCategory("Gated")]
+        [DataRow(ArraySegmentFlushTestsBase.Route.StreamEvent)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.TemporalStart)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.TemporalInterval)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.PartitionedStart)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.PartitionedInterval)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.AtemporalWallClock)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.AtemporalSequence)]
+        public void ARestoreDoesNotHoldABatchPastItsAge(ArraySegmentFlushTestsBase.Route route)
+        {
+            using (new ConfigModifier().ArraySegmentFlush(true, 1000, TimeSpan.FromMilliseconds(200)).Modify())
+            {
+                var state = new MemoryStream();
+                var next = 0;
+
+                var first = new RestoreHarness(route, () => next++);
+                var p1 = first.Container.Restore(null);
+                first.Push(1);
+                Assert.AreEqual(0, first.Out.Count, "after the first segment");
+                System.Threading.Thread.Sleep(300);
+                p1.Checkpoint(state);
+                state.Seek(0, SeekOrigin.Begin);
+                first.Complete();
+
+                var second = new RestoreHarness(route, () => next++);
+                second.Container.Restore(state);
+                Assert.AreEqual(0, second.Out.Count, "at the restore");
+                second.Push(0);
+                Assert.AreEqual(1, second.Out.Count, "after the first segment end after the restore");
+                second.Push(1);
+                Assert.AreEqual(1, second.Out.Count, "a row after that send waits for its own age");
+                second.Complete();
+                Assert.AreEqual(2, second.Out.Count, "after completion");
+            }
+        }
+
+        // With no age set, a restored batch still waits for its row count: a restore alone does not send it.
+        [TestMethod, TestCategory("Gated")]
+        [DataRow(ArraySegmentFlushTestsBase.Route.TemporalInterval)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.PartitionedInterval)]
+        [DataRow(ArraySegmentFlushTestsBase.Route.AtemporalSequence)]
+        public void ARestoreWithNoAgeWaitsForTheRowCount(ArraySegmentFlushTestsBase.Route route)
+        {
+            using (new ConfigModifier().ArraySegmentFlush(true, 3).Modify())
+            {
+                var state = new MemoryStream();
+                var next = 0;
+
+                var first = new RestoreHarness(route, () => next++);
+                var p1 = first.Container.Restore(null);
+                first.Push(1);
+                p1.Checkpoint(state);
+                state.Seek(0, SeekOrigin.Begin);
+                first.Complete();
+
+                var second = new RestoreHarness(route, () => next++);
+                second.Container.Restore(state);
+                second.Push(0);
+                Assert.AreEqual(0, second.Out.Count, "one row after the restore");
+                second.Push(1);
+                Assert.AreEqual(0, second.Out.Count, "two rows");
+                second.Push(1);
+                Assert.AreEqual(3, second.Out.Count, "three rows");
+                second.Complete();
+            }
+        }
+
+        // One query in its own container over one route; Out holds the data rows its egress has delivered.
+        private sealed class RestoreHarness
+        {
+            private readonly Action<int> push;
+            private readonly Action complete;
+            private readonly Func<int> nextRow;
+
+            public RestoreHarness(ArraySegmentFlushTestsBase.Route route, Func<int> nextRow)
+            {
+                this.nextRow = nextRow;
+                var c = this.Container;
+                var outList = this.Out;
+                switch (route)
+                {
+                    case ArraySegmentFlushTestsBase.Route.StreamEvent:
+                        {
+                            var input = new Subject<ArraySegment<StreamEvent<SegmentRow>>>();
+                            c.RegisterOutput(c.RegisterInput(input)).Where(e => e.IsData).Subscribe(e => outList.Add(e.Payload.A.ToString()));
+                            this.push = n => input.OnNext(new ArraySegment<StreamEvent<SegmentRow>>(Rows(n).Select(r => StreamEvent.CreateInterval(r.B, r.B + 1, r)).ToArray()));
+                            this.complete = input.OnCompleted;
+                            break;
+                        }
+
+                    case ArraySegmentFlushTestsBase.Route.TemporalStart:
+                    case ArraySegmentFlushTestsBase.Route.TemporalInterval:
+                        {
+                            var input = new Subject<ArraySegment<SegmentRow>>();
+                            var s = route == ArraySegmentFlushTestsBase.Route.TemporalStart
+                                ? c.RegisterTemporalArrayInput(input, p => p.B)
+                                : c.RegisterTemporalArrayInput(input, p => p.B, p => p.B + 1);
+                            c.RegisterOutput(s).Where(e => e.IsData).Subscribe(e => outList.Add(e.Payload.A.ToString()));
+                            this.push = n => input.OnNext(new ArraySegment<SegmentRow>(Rows(n)));
+                            this.complete = input.OnCompleted;
+                            break;
+                        }
+
+                    case ArraySegmentFlushTestsBase.Route.PartitionedStart:
+                    case ArraySegmentFlushTestsBase.Route.PartitionedInterval:
+                        {
+                            var input = new Subject<ArraySegment<SegmentRow>>();
+                            var s = route == ArraySegmentFlushTestsBase.Route.PartitionedStart
+                                ? c.RegisterPartitionedArrayInput(input, p => p.A % 2, p => p.B)
+                                : c.RegisterPartitionedArrayInput(input, p => p.A % 2, p => p.B, p => p.B + 1);
+                            c.RegisterOutput(s).Where(e => e.IsData).Subscribe(e => outList.Add(e.Payload.A.ToString()));
+                            this.push = n => input.OnNext(new ArraySegment<SegmentRow>(Rows(n)));
+                            this.complete = input.OnCompleted;
+                            break;
+                        }
+
+                    case ArraySegmentFlushTestsBase.Route.AtemporalWallClock:
+                    case ArraySegmentFlushTestsBase.Route.AtemporalSequence:
+                        {
+                            var input = new Subject<ArraySegment<SegmentRow>>();
+                            var policy = route == ArraySegmentFlushTestsBase.Route.AtemporalWallClock ? TimelinePolicy.WallClock() : TimelinePolicy.Sequence(100000);
+                            c.RegisterOutput(c.RegisterAtemporalArrayInput(input, policy, OnCompletedPolicy.EndOfStream)).Where(e => e.IsData).Subscribe(e => outList.Add(e.Payload.A.ToString()));
+                            this.push = n => input.OnNext(new ArraySegment<SegmentRow>(Rows(n)));
+                            this.complete = input.OnCompleted;
+                            break;
+                        }
+
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(route));
+                }
+            }
+
+            public QueryContainer Container { get; } = new QueryContainer();
+
+            public List<string> Out { get; } = new List<string>();
+
+            public void Push(int count) => this.push(count);
+
+            public void Complete() => this.complete();
+
+            private SegmentRow[] Rows(int count)
+            {
+                var rows = new SegmentRow[count];
+                for (var i = 0; i < count; i++)
+                {
+                    var a = this.nextRow();
+                    rows[i] = new SegmentRow { A = a, B = a * 10L };
+                }
+
+                return rows;
             }
         }
     }
