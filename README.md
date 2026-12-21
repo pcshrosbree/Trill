@@ -93,7 +93,7 @@ The namespace is still `Microsoft.StreamProcessing`. Start with [Reading the dia
 
 - [Operators](https://pcshrosbree.github.io/Trill/operators.html), each with a live diagram computed by Trill.
 - Concepts: [row and columnar mode](https://pcshrosbree.github.io/Trill/row-mode.html) and [how Trill compares keys and payloads](https://pcshrosbree.github.io/Trill/equality.html).
-- Microsoft's original [guides](Documentation/README.md).
+- Microsoft's original [guides](docs/microsoft-guides-2018/README.md).
 - Microsoft's [samples](https://github.com/microsoft/TrillSamples), which use Microsoft's 2019 package, not this fork.
 - Background: the [VLDB paper](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/trill-vldb2015.pdf) and the [IEEE Data Engineering Bulletin article](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/07/trill-debull.pdf).
 

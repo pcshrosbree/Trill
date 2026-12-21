@@ -1,3 +1,6 @@
+> [!NOTE]
+> **This note is the fork's, not Microsoft's.** This folder holds Microsoft's guides to Trill, added to Microsoft's repository in December 2018. The guides and Microsoft's text below are kept here unchanged. They describe Trill as Microsoft released it, not this maintained fork. For the fork's documentation, see <https://pcshrosbree.github.io/Trill/>; for what the fork has changed, see the [change log](../../CHANGELOG.md).
+
 # Trill Documentation
 
 Here you can find documents that explain in more detail how Trill works, how it can be used, best practices and also how Trill can be extended:

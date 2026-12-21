@@ -33,5 +33,5 @@ Drag an input event in the diagram below, and Trill, running in your browser, co
 
 - **Changes from Microsoft's Trill:** [CHANGELOG.md](https://github.com/pcshrosbree/Trill/blob/master/CHANGELOG.md) lists the breaking changes first, then the other changes.
 - **Known faults:** some queries can still hang, or give wrong results with no error. The [open issues](https://github.com/pcshrosbree/Trill/issues) describe the ones found so far.
-- **Microsoft's guides and samples:** Microsoft's original [guides](https://github.com/pcshrosbree/Trill/blob/master/Documentation/README.md) and its [samples](https://github.com/microsoft/TrillSamples). The samples use Microsoft's 2019 package, not this fork.
+- **Microsoft's guides and samples:** Microsoft's original [guides](https://github.com/pcshrosbree/Trill/blob/master/docs/microsoft-guides-2018/README.md) and its [samples](https://github.com/microsoft/TrillSamples). The samples use Microsoft's 2019 package, not this fork.
 - **Source:** the code is on [GitHub](https://github.com/pcshrosbree/Trill).
