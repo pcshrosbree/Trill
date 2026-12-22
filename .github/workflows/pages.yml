@@ -49,7 +49,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         id: setup
         with:
           global-json-file: global.json
@@ -61,7 +61,7 @@ jobs:
           version=$(dotnet --version)
           echo "SDK $version"
           if [[ "$version" != "$TRILL_CI_EXPECTED_SDK_MAJOR".* ]]; then echo "::error::The SDK is $version, not .NET $TRILL_CI_EXPECTED_SDK_MAJOR"; exit 1; fi
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Fetch verification snapshot 3
@@ -86,7 +86,7 @@ jobs:
         run: rm -rf docs/site/_site/check
       - name: Upload the Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: docs/site/_site
 
