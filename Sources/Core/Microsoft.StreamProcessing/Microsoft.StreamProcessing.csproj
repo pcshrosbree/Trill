@@ -56,12 +56,6 @@
   </Target>
 
   <ItemGroup>
-    <None Update="AfaTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AggregateFunctionsTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
     <None Update="Aggregates\AggregateFunctionsTemplate.tt">
       <Generator>TextTemplatingFileGenerator</Generator>
       <LastGenOutput>AggregateFunctionsTemplate.cs</LastGenOutput>
@@ -73,87 +67,6 @@
     <None Update="Aggregates\AverageAggregateTemplate.tt">
       <Generator>TextTemplatingFileGenerator</Generator>
       <LastGenOutput>AverageAggregateTemplate.cs</LastGenOutput>
-    </None>
-    <None Update="AggregateTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AggregateTemplates.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AlterLifetimeConstantDurationPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AlterLifetimeStartDependentDurationPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AlterLifetimeVariableDurationPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AtemporalArrayEgress.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AtemporalArrayEgressObservable.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AtemporalArrayEgressPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AtemporalArrayIngress.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AtemporalArrayIngressStreamable.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AtemporalArrayIngressSubscription.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AtemporalEgress.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AtemporalEgressObservable.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AtemporalEgressPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AtemporalIngress.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AtemporalIngressStreamable.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AtemporalIngressSubscription.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AverageAggregateTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="AverageSquareAggregateTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="BeatPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="BinaryPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="ClipByConstantPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="ClipJoinTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="ColumnToRowTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="DiagnosticObservable.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="DictionaryStateObject.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="DisjointUnionPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
     </None>
     <None Update="Egress\AtemporalArray\AtemporalArrayEgress.tt">
       <Generator>TextTemplatingFileGenerator</Generator>
@@ -180,93 +93,17 @@
       <Generator>TextTemplatingFileGenerator</Generator>
       <LastGenOutput>TemporalEgressPipe.cs</LastGenOutput>
     </None>
-    <None Update="EndEdgeFreeOutputPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="EquiJoinPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="EquiJoinTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
     <None Update="Events\StreamEvent.tt">
       <LastGenOutput>StreamEvent.cs</LastGenOutput>
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="ExtendLifetimeBaseTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="ExtendLifetimeNegativePipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="ExtendLifetimeNegativeTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="ExtendLifetimePipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="ExtendLifetimeTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="FilteredWindowTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="GroupAggregateTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="GroupedAfaTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="GroupedWindowPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="GroupedWindowTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="GroupPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="GroupStreamable.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="GroupTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="ImpatienceSorter.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="IncreasingOrderEquiJoinPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="IncreasingOrderEquiJoinTemplate.tt">
       <Generator>TextTemplatingFileGenerator</Generator>
     </None>
     <None Update="Ingress\Binary\BinaryIngress.tt">
       <Generator>TextTemplatingFileGenerator</Generator>
       <LastGenOutput>BinaryIngress.cs</LastGenOutput>
     </None>
-    <None Update="Ingress\PeriodicPunctuationPolicy.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-      <LastGenOutput>PeriodicPunctuationPolicy.cs</LastGenOutput>
-    </None>
     <None Update="Ingress\Policies\FlushPolicy.tt">
       <Generator>TextTemplatingFileGenerator</Generator>
       <LastGenOutput>FlushPolicy.cs</LastGenOutput>
-    </None>
-    <None Update="LeftAntiSemiJoinPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="LeftAntiSemiJoinTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="Map2ReduceStreamable.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="MapDefinition.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="MapReduceStreamable.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
     </None>
     <None Update="Operators\EquiJoin\FixedInterval\FixedIntervalEquiJoinTemplate.tt">
       <CustomToolNamespace>Microsoft.StreamProcessing</CustomToolNamespace>
@@ -341,10 +178,6 @@
       <Generator>TextTemplatingFileGenerator</Generator>
       <LastGenOutput>DiagnosticObservable.cs</LastGenOutput>
     </None>
-    <None Update="Ingress\DisorderPolicy.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-      <LastGenOutput>DisorderPolicy.cs</LastGenOutput>
-    </None>
     <None Update="Ingress\TemporalArray\TemporalArrayIngressSubscription.tt">
       <Generator>TextTemplatingFileGenerator</Generator>
       <LastGenOutput>TemporalArrayIngressSubscription.cs</LastGenOutput>
@@ -382,33 +215,6 @@
       <Generator>TextTemplatingFileGenerator</Generator>
       <LastGenOutput>MapDefinition.cs</LastGenOutput>
     </None>
-    <None Update="OrderedCollectionStateObject.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="PeriodicPunctuationPolicy.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="PointAtEndPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="PointAtEndTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="ProductAggregateTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="RowToColumnTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="SelectManyPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="SelectManyTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="SelectPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
     <None Update="Serializer\GeneratedSubtypes\FastDictionaryGenerator.tt">
       <LastGenOutput>FastDictionaryGenerator.cs</LastGenOutput>
       <Generator>TextTemplatingFileGenerator</Generator>
@@ -422,54 +228,6 @@
       <CustomToolNamespace>Microsoft.StreamProcessing.Internal</CustomToolNamespace>
       <LastGenOutput>GeneratedSortedDictionary.cs</LastGenOutput>
       <Generator>TextTemplatingFilePreprocessor</Generator>
-    </None>
-    <None Update="ShufflePipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="ShuffleStreamable.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="ShuffleTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="SnapshotWindowBasicPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="SnapshotWindowBasicTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="SnapshotWindowPriorityQueuePipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="SnapshotWindowPriorityQueueTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="SnapshotWindowQueuePipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="SnapshotWindowQueueTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="SnapshotWindowTumblingPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="SnapshotWindowTumblingTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="SprayGroupImportPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="StartEdgeEquiJoinPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="StartEdgeEquiJoinTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="StitchPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="StitchTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
     </None>
     <None Update="StreamableAPI\GroupAggregateTemplate.tt">
       <Generator>TextTemplatingFileGenerator</Generator>
@@ -584,72 +342,6 @@
       <Generator>TextTemplatingFileGenerator</Generator>
       <LastGenOutput>Templates.cs</LastGenOutput>
     </None>
-    <None Update="StreamableExtensionsTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="SubscriptionBase.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="SumAggregateTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="SumSquareAggregateTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="Templates.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="TemporalArrayEgress.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="TemporalArrayEgressObservable.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="TemporalArrayEgressPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="TemporalArrayEgressTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="TemporalArrayIngress.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="TemporalArrayIngressStreamable.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="TemporalArrayIngressSubscription.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="TemporalEgress.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="TemporalEgressObservable.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="TemporalEgressPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="TemporalEgressTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="TemporalIngress.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="TemporalIngressDisorderedSubscription.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="TemporalIngressDisorderedTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="TemporalIngressStreamable.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="TemporalIngressSubscription.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="TemporalIngressTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
     <None Update="Transformer\MemoryPoolTemplate.tt">
       <CustomToolNamespace>Microsoft.StreamProcessing</CustomToolNamespace>
       <LastGenOutput>MemoryPoolTemplate.cs</LastGenOutput>
@@ -659,27 +351,6 @@
       <CustomToolNamespace>Microsoft.StreamProcessing</CustomToolNamespace>
       <LastGenOutput>SafeBatchTemplate.cs</LastGenOutput>
       <Generator>TextTemplatingFilePreprocessor</Generator>
-    </None>
-    <None Update="UngroupedAfaTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="UngroupedDAfaTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="UngroupPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="UngroupStreamable.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="UngroupTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="UnionPipe.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="UnionTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
     </None>
     <None Update="Utilities\CallInlinerTemplate.tt">
       <LastGenOutput>CallInlinerTemplate.cs</LastGenOutput>
@@ -691,9 +362,6 @@
     </None>
     <None Update="Utilities\Templates.tt">
       <LastGenOutput>Templates.cs</LastGenOutput>
-      <Generator>TextTemplatingFileGenerator</Generator>
-    </None>
-    <None Update="WhereTemplate.tt">
       <Generator>TextTemplatingFileGenerator</Generator>
     </None>
     <None Update="Windows\FilteredWindowTemplate.tt">
@@ -830,9 +498,6 @@
     <None Update="Aggregates\SumSquareAggregateTemplate.tt">
       <Generator>TextTemplatingFileGenerator</Generator>
       <LastGenOutput>SumSquareAggregateTemplate.cs</LastGenOutput>
-    </None>
-    <None Update="WindowTemplate.tt">
-      <Generator>TextTemplatingFileGenerator</Generator>
     </None>
   </ItemGroup>
 
