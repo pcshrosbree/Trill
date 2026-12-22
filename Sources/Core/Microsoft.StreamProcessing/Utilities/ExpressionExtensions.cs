@@ -11,6 +11,7 @@ using System.IO;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.StreamProcessing.Internal;
@@ -674,7 +675,7 @@ namespace Microsoft.StreamProcessing
 
         protected override Expression VisitBinary(BinaryExpression node)
         {
-            if (!IsOperatorMethodCSharpBinds(node))
+            if (!IsOperatorMethodCSharpBinds(node) || !KeepsItsOperands(node))
             {
                 WriteDeclined(node, new[] { node.Left, node.Right });
                 return null;
@@ -714,8 +715,19 @@ namespace Microsoft.StreamProcessing
             return base.VisitCatchBlock(node);
         }
 
+        // Thousands of nested conditionals fit on the stack only if each level uses little of it. So this is apart from
+        // VisitConditional, and a conditional inside a declined node, which cannot compile anyway, is written as usual.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool IsDeclined(ConditionalExpression node)
+        {
+            if (this.isInDeclinedNode || node.Type == typeof(void) || TextType(node) != null) return false;
+            WriteDeclined(node, new[] { node.Test, node.IfTrue, node.IfFalse });
+            return true;
+        }
+
         protected override Expression VisitConditional(ConditionalExpression node)
         {
+            if (IsDeclined(node)) return null;
             if (node.Type != typeof(void)
                 && !this.nonExpressionFeatures.Contains(node.IfTrue.NodeType)
                 && !this.nonExpressionFeatures.Contains(node.IfFalse.NodeType))
@@ -761,16 +773,23 @@ namespace Microsoft.StreamProcessing
                 this.writer.Write("typeof({0})", GetTypeName((Type)v));
                 return null;
             }
-            if (!typeInfo.IsPrimitive && typeInfo.IsValueType && Nullable.GetUnderlyingType(t) == null && v.Equals(Activator.CreateInstance(t)))
+            if (v == null)
             {
-                // A constant of a non-primitive struct type must be a default value for that type
-                // At least, that is what is assumed here.
-                this.writer.Write($"default({GetTypeName(t)})");
+                this.writer.Write("null");
                 return null;
             }
 
-            if (v == null) this.writer.Write("null");
-            else this.writer.Write(Convert.ToString(v, CultureInfo.InvariantCulture));
+            // Equals can ignore state, such as DateTime.Kind.
+            var equalsDefault = !typeInfo.IsPrimitive && typeInfo.IsValueType && Nullable.GetUnderlyingType(t) == null && v.Equals(Activator.CreateInstance(t));
+            var text = equalsDefault ? $"default({GetTypeName(t)})" : Convert.ToString(v, CultureInfo.InvariantCulture);
+            if (equalsDefault && HoldsOnlyZeros(v))
+            {
+                this.writer.Write(text);
+                return null;
+            }
+
+            // A ToString() can be C# for another value, as a BigInteger's is for an int. Its text is kept, quoted, for cache keys.
+            this.writer.Write("(" + DeclinedNodeName(node) + "(" + LiteralText(text ?? string.Empty) + "), 1 / 0)");
             return null;
         }
 
@@ -888,6 +907,16 @@ namespace Microsoft.StreamProcessing
 
         protected override Expression VisitIndex(IndexExpression node)
         {
+            // An index that C# does not read as the parameter's type could pick another indexer, even one with only a setter. An
+            // array's element takes its type from the receiver.
+            var parameters = node.Indexer?.GetIndexParameters();
+            if ((parameters == null ? IsTextOfAnotherType(node.Object) : !FindsMember(node.Object, node.Indexer))
+                || (parameters != null && node.Arguments.Where((a, i) => IsWrittenAsNull(a) || IsUntypedLambda(AsBody(a)) || TextType(a) != parameters[i].ParameterType).Any()))
+            {
+                WriteDeclined(node, new[] { node.Object }.Concat(node.Arguments));
+                return null;
+            }
+
             Visit(node.Object);
             this.writer.Write("[");
             var first = true;
@@ -904,7 +933,7 @@ namespace Microsoft.StreamProcessing
 
         protected override Expression VisitInvocation(InvocationExpression node)
         {
-            var inlinedLambda = ParameterSubstituter.InlineInvocation(node);
+            var inlinedLambda = AsBody(node);
             if (!(inlinedLambda is InvocationExpression))
             {
                 Visit(inlinedLambda);
@@ -994,6 +1023,12 @@ namespace Microsoft.StreamProcessing
 
         protected override Expression VisitMember(MemberExpression node)
         {
+            if (node.Expression != null && !FindsMember(node.Expression, node.Member))
+            {
+                WriteDeclined(node, new[] { node.Expression });
+                return null;
+            }
+
             if (node.Expression != null) Visit(node.Expression);
             else
                 this.writer.Write(GetTypeName(node.Member.DeclaringType));
@@ -1188,7 +1223,7 @@ namespace Microsoft.StreamProcessing
 
         protected override Expression VisitUnary(UnaryExpression node)
         {
-            if (!IsOperatorMethodCSharpBinds(node))
+            if (!IsOperatorMethodCSharpBinds(node) || !KeepsItsOperand(node))
             {
                 WriteDeclined(node, new[] { node.Operand });
                 return null;
@@ -1214,6 +1249,211 @@ namespace Microsoft.StreamProcessing
         }
 
         private static string GetTypeName(Type type) => type.GetCSharpSourceSyntax();
+
+        // Remembered for each node, because every level of a nested expression asks again about the levels below it.
+        private static readonly ConditionalWeakTable<InvocationExpression, Expression> Bodies = new ConditionalWeakTable<InvocationExpression, Expression>();
+        private static readonly ConditionalWeakTable<Expression, StrongBox<(Type Type, bool InInt)>> Written = new ConditionalWeakTable<Expression, StrongBox<(Type Type, bool InInt)>>();
+
+        // Finds the innermost answers first, from a list. Recursion over thousands of levels would overflow the stack.
+        private static (Type Type, bool InInt) AsText(Expression e)
+        {
+            if (Written.TryGetValue(e, out var written)) return written.Value;
+            var waiting = new Stack<Expression>();
+            waiting.Push(e);
+            while (waiting.TryPeek(out var next))
+            {
+                var parts = PartsOf(AsBody(next)).Where(p => !Written.TryGetValue(p, out _)).ToList();
+                parts.ForEach(waiting.Push);
+
+                // A delegate that is given itself has no end when inlined.
+                if (waiting.Count > 100_000) throw new InvalidOperationException("The expression is nested too deeply to write as C#.");
+                if (parts.Count > 0) continue;
+                written = Written.GetValue(waiting.Pop(), x => new StrongBox<(Type Type, bool InInt)>((FindTextType(x), FindIsComputedInInt(x))));
+            }
+
+            return written.Value;
+        }
+
+        // The parts whose text can decide the type of the whole.
+        private static Expression[] PartsOf(Expression e)
+            => e is ConditionalExpression c ? new[] { c.IfTrue, c.IfFalse }
+            : e is BinaryExpression b ? new[] { b.Left, b.Right }
+            : e is UnaryExpression u && u.Operand != null ? new[] { u.Operand }
+            : Array.Empty<Expression>();
+
+        // An estimate of the type C# gives an expression as this visitor writes it, or null if it cannot tell. Where the
+        // difference matters, decline the node; a cast could make text compile that did not, and end a fallback.
+        private static Type TextType(Expression e) => AsText(e).Type;
+
+        private static Type FindTextType(Expression e)
+        {
+            switch (AsBody(e))
+            {
+                case ConstantExpression c when c.Value is Type:
+                    return typeof(Type);
+                case ConstantExpression c when c.Value != null:
+                    return c.Value.GetType();
+                case ConditionalExpression c when c.Type != typeof(void):
+                    var one = BranchType(c.IfTrue, c.IfFalse);
+                    var other = BranchType(c.IfFalse, c.IfTrue);
+                    if (one == null || other == null) return null;
+                    if (IsWrittenAsNull(c.IfTrue)) return CanBeNull(other) ? other : null;
+                    if (IsWrittenAsNull(c.IfFalse)) return CanBeNull(one) ? one : null;
+                    if (FindIsComputedInInt(c) && !CanBeNull(one) && !CanBeNull(other)) return typeof(int);
+                    return WiderOf(one, other);
+                case BinaryExpression b when b.NodeType == ExpressionType.Coalesce:
+                    var left = TextType(b.Left);
+                    var right = BranchType(b.Right, b.Left);
+                    if (left == null || right == null) return null;
+                    var both = IsWrittenAsNull(b.Left) ? right : IsWrittenAsNull(b.Right) ? left : Nullable.GetUnderlyingType(left) == right ? right : WiderOf(left, right);
+
+                    // Of a null double? and an int?, C# makes an int?, where the tree converts the result to a double?.
+                    return !b.Type.IsValueType || (both != null && OperandType(both, true) == OperandType(b.Type, true)) ? both : null;
+                case BinaryExpression b when b.IsLifted && ArithmeticNodeTypes.Contains(b.NodeType):
+                    return IsWrittenAsPlainValue(b.Left) && IsWrittenAsPlainValue(b.Right) ? Nullable.GetUnderlyingType(b.Type) : b.Type;
+                case UnaryExpression u when FindIsComputedInInt(u):
+                    return typeof(int);
+                case UnaryExpression u when u.NodeType != ExpressionType.Convert && u.Operand != null && u.Method == null && Nullable.GetUnderlyingType(u.Type) != null:
+                    return IsWrittenAsPlainValue(u.Operand) ? Nullable.GetUnderlyingType(u.Type) : u.Type;
+                case Expression body:
+                    return body.Type;
+                default:
+                    return null;
+            }
+        }
+
+        // C# gives a lambda in one branch the type of the other branch, which has to be the lambda's type in the tree.
+        private static Type BranchType(Expression branch, Expression other)
+            => !IsUntypedLambda(AsBody(branch)) ? TextType(branch)
+            : !IsUntypedLambda(AsBody(other)) && TextType(other) == AsBody(branch).Type ? TextType(other) : null;
+
+        // An invoked lambda is written as its body, with the arguments in place of the parameters.
+        private static Expression AsBody(Expression e) => e is InvocationExpression i ? Bodies.GetValue(i, ParameterSubstituter.InlineInvocation) : e;
+
+        private static bool IsWrittenAsNull(Expression e) => IsNullConstant(AsBody(e));
+
+        private static bool CanBeNull(Type type) => !type.IsValueType || Nullable.GetUnderlyingType(type) != null;
+
+        private static Type WiderOf(Type one, Type other)
+            => one.IsAssignableFrom(other) ? one : other.IsAssignableFrom(one) ? other : null;
+
+        private static bool IsWrittenAsPlainValue(Expression e) => TextType(e) is Type type && !CanBeNull(type);
+
+        // Inlining an invoked lambda can expose a null, which has no type. The binding checks see only null constants.
+        private static bool IsTextOfAnotherType(Expression e) => TextType(e) != e.Type || (e is InvocationExpression && IsWrittenAsNull(e));
+
+        // On a receiver that C# reads as another type, declines a member that another could hide, and an indexer that has a rival.
+        // Beside an interface's member, a class can declare or inherit a public one of the same name.
+        private static bool FindsMember(Expression receiver, MemberInfo member)
+        {
+            var type = TextType(receiver);
+            var declaring = member.DeclaringType;
+            if (!HasMembersOf(receiver, declaring)) return false;
+            if (!IsTextOfAnotherType(receiver)) return true;
+            if (declaring.IsInterface && !type.IsInterface) return false;
+            var nearer = declaring.IsInterface
+                ? type.GetInterfaces().Append(type).Where(t => t != declaring && declaring.IsAssignableFrom(t))
+                : BaseTypes(type).Prepend(type).TakeWhile(t => t != declaring);
+            return !nearer.SelectMany(t => t.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+                .Any(m => (m.Name == member.Name || (IsIndexer(m) && IsIndexer(member))) && !Overrides(m, member));
+        }
+
+        private static bool IsIndexer(MemberInfo member) => member is PropertyInfo p && p.GetIndexParameters().Length > 0;
+
+        private static bool Overrides(MemberInfo member, MemberInfo other)
+            => member is PropertyInfo p && other is PropertyInfo q && p.GetMethod != null && q.GetMethod != null
+            && IsSameMethod(p.GetMethod.GetBaseDefinition(), q.GetMethod.GetBaseDefinition());
+
+        // C# can read a receiver as a variant of the interface in the tree, such as IEnumerable<string> for IEnumerable<object>:
+        // the same members, with other types.
+        private static bool HasMembersOf(Expression receiver, Type declaring)
+            => TextType(receiver) is Type type
+            && (type == declaring || declaring == typeof(object) || BaseTypes(type).Contains(declaring) || type.GetInterfaces().Contains(declaring));
+
+        private static bool IsComputedInInt(Expression e) => AsText(e).InInt;
+
+        private static bool FindIsComputedInInt(Expression e)
+        {
+            switch (AsBody(e))
+            {
+                case ConditionalExpression c: return IsComputedInInt(c.IfTrue) || IsComputedInInt(c.IfFalse);
+                case UnaryExpression u when u.NodeType == ExpressionType.Negate || u.NodeType == ExpressionType.UnaryPlus || u.NodeType == ExpressionType.OnesComplement:
+                    return u.Method == null && IsSmallInteger(u.Type);
+                default: return false;
+            }
+        }
+
+        private static bool IsSmallInteger(Type type)
+        {
+            type = Nullable.GetUnderlyingType(type) ?? type;
+            return type == typeof(byte) || type == typeof(sbyte) || type == typeof(short) || type == typeof(ushort);
+        }
+
+        // Gives arguments their printed types. The binding checks handle constants and lambdas directly.
+        private static Expression[] AsWritten(IEnumerable<Expression> arguments)
+            => arguments.Select(AsBody).Select(a => !(a is ConstantExpression) && !IsUntypedLambda(a) && TextType(a) is Type type && type != a.Type
+                ? Expression.Parameter(type) : a).ToArray();
+
+        // Declines a generic call if an argument changes type as printed and the corresponding parameter type contains a generic
+        // parameter. A lambda, or a null written directly, passes.
+        private static bool InfersFromTheTreesTypes(MethodCallExpression node)
+            => !node.Method.IsGenericMethod
+            || node.Method.GetGenericMethodDefinition().GetParameters()
+                .Zip(node.Arguments, (p, a) => !p.ParameterType.ContainsGenericParameters || IsUntypedLambda(a) || !IsTextOfAnotherType(a)).All(same => same);
+
+        private static bool KeepsItsOperands(BinaryExpression node)
+        {
+            if (node.NodeType == ExpressionType.Coalesce) return TextType(node) != null;
+
+            // Printing a literal can change reference identity.
+            if (node.Method == null && !node.Left.Type.IsValueType && (node.NodeType == ExpressionType.Equal || node.NodeType == ExpressionType.NotEqual))
+                return IsNullConstant(node.Left) || IsNullConstant(node.Right) || (!IsTextOfAnotherType(node.Left) && !IsTextOfAnotherType(node.Right));
+
+            // C# reads null * null, and null << 1, as an int?.
+            if (IsWrittenAsNull(node.Left) && ArithmeticNodeTypes.Contains(node.NodeType)
+                && (IsWrittenAsNull(node.Right) || node.NodeType == ExpressionType.LeftShift || node.NodeType == ExpressionType.RightShift)) return false;
+
+            // A null string joined to an object that holds a number would be written as null + 2, a nullable number in C#.
+            if (node.Method?.DeclaringType == typeof(string)
+                && ((IsWrittenAsNull(node.Left) && TextType(node.Right)?.IsValueType != false) || (IsWrittenAsNull(node.Right) && TextType(node.Left)?.IsValueType != false)))
+                return false;
+
+            // The operator checks look at constants themselves.
+            return node.Method == null
+                || ((node.Left is ConstantExpression || !IsTextOfAnotherType(node.Left)) && (node.Right is ConstantExpression || !IsTextOfAnotherType(node.Right)));
+        }
+
+        // The tree can box a short where C# would box an int. A cast of a literal can succeed where unboxing the object would throw.
+        private static bool KeepsItsOperand(UnaryExpression node)
+        {
+            // The tree stores a lifted short negation in a short?. C# keeps an int?.
+            if (IsComputedInInt(node) && CanBeNull(node.Type)) return false;
+
+            // The tree narrows a complement, so ~ of the byte 7 is 248. C# keeps the int, -8.
+            if (node.NodeType == ExpressionType.OnesComplement && (node.Type == typeof(byte) || node.Type == typeof(ushort))) return false;
+
+            // The tree does nothing to convert a negated short to a short; C# would narrow its int.
+            if (node.NodeType == ExpressionType.Convert && node.Type == node.Operand.Type && IsComputedInInt(node.Operand)) return false;
+            if (node.NodeType != ExpressionType.Convert || !IsTextOfAnotherType(node.Operand)) return true;
+            var written = TextType(node.Operand);
+            if (written == null) return false;
+
+            // C# would look for a user-defined conversion from the type as written.
+            if (node.Method != null) return node.Operand is ConstantExpression;
+            if (node.Operand.Type.IsValueType) return node.Type.IsValueType || written == Nullable.GetUnderlyingType(node.Operand.Type);
+            return (Nullable.GetUnderlyingType(node.Type) ?? node.Type).IsAssignableFrom(written);
+        }
+
+        private static readonly MethodInfo IsZeroedMethod = typeof(ConvertToCSharp).GetMethod(nameof(IsZeroed), BindingFlags.NonPublic | BindingFlags.Static);
+
+        // Checks every byte of a struct's value. False for one that holds references: the garbage collector can change a
+        // reference while its bytes are read, and reflection does not show all that a struct can store.
+        private static bool HoldsOnlyZeros(object value) => (bool)IsZeroedMethod.MakeGenericMethod(value.GetType()).Invoke(null, new[] { value });
+
+        private static bool IsZeroed<T>(T value)
+            => !System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences<T>()
+            && System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(
+                ref System.Runtime.CompilerServices.Unsafe.As<T, byte>(ref value), System.Runtime.CompilerServices.Unsafe.SizeOf<T>()).IndexOfAnyExcept((byte)0) < 0;
 
         // Fork issue #155. An operator node is written as its C# token, and C# then picks the operator method by its own
         // rules. When the node's Method is not the one C# would pick, the node is written as a call to a name that does
@@ -1284,8 +1524,8 @@ namespace Microsoft.StreamProcessing
         };
 
         // C# computes these on byte, sbyte, short and ushort in int; a binary node of such a type keeps its own width, as
-        // F#'s int16 + int16 does, which wraps at 16 bits. (A unary node of such a type does not wrap in row mode either,
-        // so it agrees with C#. The expression API defines none of these on char.)
+        // F#'s int16 + int16 does, which wraps at 16 bits. (A plain negation of such a type does not wrap in row mode either,
+        // so it agrees with C#; a lifted one does. The expression API defines none of these on char.)
         private static readonly HashSet<ExpressionType> ArithmeticNodeTypes = new HashSet<ExpressionType>
         {
             ExpressionType.Add,
@@ -1334,20 +1574,22 @@ namespace Microsoft.StreamProcessing
         /// a by-reference parameter is declined, since the writer writes its arguments with no modifier.
         /// </summary>
         internal static bool IsConstructorCSharpBinds(NewExpression node)
+            => node.Constructor == null
+            || (IsConstructorCSharpBinds(node.Constructor, node.Arguments) && IsConstructorCSharpBinds(node.Constructor, AsWritten(node.Arguments)));
+
+        private static bool IsConstructorCSharpBinds(ConstructorInfo constructor, IReadOnlyList<Expression> arguments)
         {
-            var constructor = node.Constructor;
-            if (constructor == null) return true;
             var parameters = constructor.GetParameters().Select(p => p.ParameterType).ToArray();
 
             // The writer writes a constructor's arguments with no modifier, so C# cannot bind a by-reference parameter.
             if (parameters.Any(t => t.IsByRef)) return false;
-            var exact = Enumerable.Range(0, parameters.Length).All(i => !IsUntypedLambda(node.Arguments[i]) && WrittenType(node.Arguments[i]) == parameters[i]);
+            var exact = Enumerable.Range(0, parameters.Length).All(i => !IsUntypedLambda(arguments[i]) && WrittenType(arguments[i]) == parameters[i]);
             if (constructor.DeclaringType.IsAnonymousType()) return exact;
             foreach (var other in constructor.DeclaringType.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
             {
                 if (other.MetadataToken == constructor.MetadataToken) continue;
                 var others = other.GetParameters();
-                if (exact ? others.Select(p => p.ParameterType).SequenceEqual(parameters) : AcceptsAll(others, node.Arguments)) return false;
+                if (exact ? others.Select(p => p.ParameterType).SequenceEqual(parameters) : AcceptsAll(others, arguments)) return false;
             }
 
             return true;
@@ -1367,8 +1609,13 @@ namespace Microsoft.StreamProcessing
         /// call that implementation by name.
         /// </summary>
         internal static bool IsMethodCSharpBinds(MethodCallExpression node)
+            => IsMethodCSharpBinds(node.Method, node.Object?.Type, node.Arguments)
+            && (node.Object == null || (!IsComputedInInt(node.Object) && HasMembersOf(node.Object, node.Method.DeclaringType)))
+            && InfersFromTheTreesTypes(node)
+            && IsMethodCSharpBinds(node.Method, node.Object == null ? null : TextType(node.Object) ?? node.Object.Type, AsWritten(node.Arguments));
+
+        private static bool IsMethodCSharpBinds(MethodInfo method, Type receiver, IReadOnlyList<Expression> arguments)
         {
-            var method = node.Method;
             var parameters = method.GetParameters().Select(p => p.ParameterType).ToArray();
             if (parameters.Any(t => t.IsByRef))
             {
@@ -1379,8 +1626,8 @@ namespace Microsoft.StreamProcessing
                 if (method.GetParameters().Any(p => p.IsOut || p.IsIn)) return false;
             }
 
-            var exact = Enumerable.Range(0, parameters.Length).All(i => !IsUntypedLambda(node.Arguments[i]) && WrittenType(node.Arguments[i]) == ElementOf(parameters[i]));
-            var owner = method.IsStatic ? method.DeclaringType : node.Object.Type;
+            var exact = Enumerable.Range(0, parameters.Length).All(i => !IsUntypedLambda(arguments[i]) && WrittenType(arguments[i]) == ElementOf(parameters[i]));
+            var owner = method.IsStatic ? method.DeclaringType : receiver;
             var flags = BindingFlags.Public | BindingFlags.NonPublic | (method.IsStatic ? BindingFlags.Static : BindingFlags.Instance);
             var self = method.IsGenericMethod ? method.GetGenericMethodDefinition() : method;
             var same = new List<MethodInfo> { self, self.GetBaseDefinition() };
@@ -1405,12 +1652,16 @@ namespace Microsoft.StreamProcessing
             var candidates = owner.IsInterface
                 ? new[] { owner }.Concat(owner.GetInterfaces()).Where(t => t == level || !t.IsAssignableFrom(level)).SelectMany(t => t.GetMethods(flags))
                 : owner.GetMethods(flags);
+            // An indexer is written with no name, and a class can give its own accessors another one.
+            var isIndexer = method.IsSpecialName && method.Name == "get_Item";
+            bool IsRival(MethodInfo other) => other.Name == method.Name
+                || (isIndexer && other.IsSpecialName && other.Name.StartsWith("get_", StringComparison.Ordinal) && other.GetParameters().Length > 0);
             foreach (var other in candidates)
             {
-                if (other.Name != method.Name || same.Any(s => IsSameMethod(other, s)) || IsSameMethod(other.GetBaseDefinition(), self.GetBaseDefinition())) continue;
+                if (!IsRival(other) || same.Any(s => IsSameMethod(other, s)) || IsSameMethod(other.GetBaseDefinition(), self.GetBaseDefinition())) continue;
                 var others = other.GetParameters();
-                if (exact ? others.Select(p => p.ParameterType).SequenceEqual(parameters) || (IsDerivedLevel(other, level) && AcceptsAll(others, node.Arguments))
-                    : AcceptsAll(others, node.Arguments)) return false;
+                if (exact ? others.Select(p => p.ParameterType).SequenceEqual(parameters) || (IsDerivedLevel(other, level) && AcceptsAll(others, arguments))
+                    : AcceptsAll(others, arguments)) return false;
             }
 
             return true;
@@ -1657,15 +1908,30 @@ namespace Microsoft.StreamProcessing
             return type.Namespace == null ? type.Name : type.Namespace + "." + type.Name;
         }
 
+        private bool isInDeclinedNode;
+
+        // The member read, or the type converted to: written as a string, it is part of the cache key.
+        private static string LeftOutOfItsName(Expression node)
+        {
+            var member = (node as MemberExpression)?.Member ?? (node as IndexExpression)?.Indexer;
+            if (member != null) return member.DeclaringType + ": " + member;
+            var isTyped = node.NodeType == ExpressionType.Conditional || (node is UnaryExpression u && u.NodeType == ExpressionType.Convert && u.Method == null);
+            return isTyped ? node.Type.ToString() : null;
+        }
+
         // Writes (name(operands), 1 / 0). The name, unbound, makes the compiler's error name the node; the constant
         // division by zero fails compilation even if a lambda parameter of that name binds the call.
         private void WriteDeclined(Expression node, IEnumerable<Expression> operands)
         {
+            var wasInDeclinedNode = this.isInDeclinedNode;
+            this.isInDeclinedNode = true;
             this.writer.Write("(");
             this.writer.Write(DeclinedNodeName(node));
             this.writer.Write("(");
+            if (LeftOutOfItsName(node) is string rest) this.writer.Write(LiteralText(rest) + ", ");
             VisitCommaDelimitedList(operands);
             this.writer.Write("), 1 / 0)");
+            this.isInDeclinedNode = wasInDeclinedNode;
         }
 
         private void Visit(ExpressionType expressionType)
