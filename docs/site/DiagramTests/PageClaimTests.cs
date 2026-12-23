@@ -347,6 +347,19 @@ public static class Fixed
     public static readonly object AnonymousOne = new { A = 1 };
 }
 
+/// <summary>A row with a string field, for lambdas.md's claims on captured strings.</summary>
+public sealed class NamedRow
+{
+    public int Id;
+    public string Name;
+}
+
+/// <summary>lambdas.md: comparisons by reference inside a method that a lambda calls.</summary>
+public static class ByReference
+{
+    public static bool SameString(string x, string y) => ReferenceEquals(x, y);
+}
+
 /// <summary>
 /// Pages say things beyond their own diagram: what a drag will do, how other
 /// parameters behave, what a substitute does. Each such claim is pinned here,
@@ -2925,6 +2938,127 @@ public sealed class PageClaimTests
             .SelectMany(e => Enumerable.Repeat(7, ReferenceEquals(e, e) ? 2 : 1)))));
         Assert.AreEqual("row: Interval[1,2)7 Interval[1,2)7 | columnar: Interval[1,2)7 Interval[1,2)7", ByMode(() => Operators.Collect(OneEventApart()
             .SelectMany(e => Enumerable.Repeat(7, e.Value == 1 ? 2 : 1)))));
+    }
+
+    // lambdas.md, "Comparing captured strings by reference": the rows a Where keeps in each mode, and the fallbacks in
+    // columnar mode. Row 0 holds copy; rows 1 and 2 hold wanted, a different object with the same text; row 3 holds other
+    // text. With pool, another string with wanted's text is in .NET's string pool first. Each run uses new text, since a run
+    // can add its text to the pool. beforeRow is called as the subscribed query is about to be sent each row.
+    static string KeptByMode(Func<string, string, Expression<Func<NamedRow, bool>>> make, bool pool = false, Action<int> beforeRow = null)
+    {
+        var forced = Config.ForceRowBasedExecution;
+        var saved = Config.RowModeReporter;
+        var fallbacks = new List<string>();
+        try
+        {
+            string Kept(bool row)
+            {
+                Config.ForceRowBasedExecution = row;
+                Config.RowModeReporter = row ? null : r => { lock (fallbacks) fallbacks.Add($"{r.Reason} {r.Operator.GetType().Name}"); };
+                var wanted = "text " + Guid.NewGuid();
+                var copy = new string(wanted.AsSpan());
+                if (pool) string.Intern(new string(wanted.AsSpan()));
+                var rows = new[] { copy, wanted, wanted, "other" }.Select((n, i) =>
+                {
+                    beforeRow?.Invoke(i);
+                    return StreamEvent.CreateInterval(i + 1, i + 2, new NamedRow { Id = i, Name = n });
+                });
+                var query = rows.ToObservable().ToStreamable().Where(make(wanted, copy));
+                return string.Join(" ", query.ToStreamEventObservable().ToEnumerable().Where(e => e.IsData).Select(e => e.Payload.Id).Order());
+            }
+
+            var inRowMode = Kept(true);
+            return $"row: {inRowMode} | columnar: {Kept(false)} | {string.Join("; ", fallbacks)}";
+        }
+        finally
+        {
+            Config.ForceRowBasedExecution = forced;
+            Config.RowModeReporter = saved;
+        }
+    }
+
+    // lambdas.md, #396: comparing the text is right. By reference, a captured string can miss the rows that hold it, two
+    // different strings with equal text can count as one, also inside a method, and a cast in the lambda does not help.
+    [TestMethod]
+    [DoNotParallelize]
+    public void CapturedStringsComparedByMode()
+    {
+        Assert.AreEqual(string.Join("\n",
+            "row: 0 1 2 | columnar: 0 1 2 | ",
+            "row: 0 1 2 | columnar: 0 1 2 | ",
+            "row: 1 2 | columnar:  | ",
+            "row:  | columnar:  | ",
+            "row: 0 1 2 3 | columnar: 0 1 2 3 | ",
+            "row:  | columnar:  | ",
+            "row:  | columnar:  | "), string.Join("\n",
+            KeptByMode((wanted, copy) => r => r.Name == wanted, pool: true),
+            KeptByMode((wanted, copy) => r => string.Equals(r.Name, wanted), pool: true),
+            KeptByMode((wanted, copy) => r => ReferenceEquals(r.Name, wanted)),
+            KeptByMode((wanted, copy) => r => ReferenceEquals(r.Name, wanted), pool: true),
+            KeptByMode((wanted, copy) => r => ReferenceEquals(wanted, copy)),
+            KeptByMode((wanted, copy) => r => ByReference.SameString(r.Name, wanted), pool: true),
+            KeptByMode((wanted, copy) => r => ReferenceEquals(r.Name, (object)wanted), pool: true)));
+    }
+
+    // lambdas.md: a string captured in an object variable is compared as C# compares it, in row mode, and the variable is
+    // read as events arrive: cleared before row 2 is sent, it keeps row 1 and loses row 2.
+    [TestMethod]
+    [DoNotParallelize]
+    public void CapturedStringInAnObjectVariableByMode()
+    {
+        object changed = null;
+        Assert.AreEqual(string.Join("\n",
+            $"row: 1 2 | columnar: 1 2 | {FusedIngressFallsBack}",
+            $"row: 1 2 | columnar: 1 2 | {FusedIngressFallsBack}",
+            $"row: 1 | columnar: 1 | {FusedIngressFallsBack}"), string.Join("\n",
+            KeptByMode((wanted, copy) => { object wantedObject = wanted; return r => ReferenceEquals(r.Name, wantedObject); }),
+            KeptByMode((wanted, copy) => { object wantedObject = wanted; return r => ReferenceEquals(r.Name, wantedObject); }, pool: true),
+            KeptByMode((wanted, copy) => { changed = wanted; return r => ReferenceEquals(r.Name, changed); }, beforeRow: i => { if (i == 2) changed = null; })));
+    }
+
+    // lambdas.md, #397: a model of the F# cases, because this project is C#. The trees are built by hand with the kinds of
+    // constant that #397 saw in F# lambdas: a string typed string, a string typed object, and a boxed number. A StrongBox
+    // approximates the ref cell. The F# program is in #397; a change in the trees that F# makes would not show here.
+    [TestMethod]
+    [DoNotParallelize]
+    public void ConstantsInTheLambdaComparedByReferenceByMode()
+    {
+        static Expression<Func<NamedRow, bool>> SameAsName(Expression value)
+        {
+            var row = Expression.Parameter(typeof(NamedRow), "r");
+            return Expression.Lambda<Func<NamedRow, bool>>(Same(Expression.Field(row, nameof(NamedRow.Name)), value), row);
+        }
+
+        static Expression Same(Expression x, Expression y) => Expression.Call(typeof(object), nameof(ReferenceEquals), null, AsObject(x), AsObject(y));
+
+        static Expression AsObject(Expression e) => e.Type == typeof(object) ? e : Expression.Convert(e, typeof(object));
+
+        static Expression<Func<NamedRow, bool>> SameObject(object x, object y) =>
+            Expression.Lambda<Func<NamedRow, bool>>(
+                Same(Expression.Constant(x, typeof(object)), Expression.Constant(y, typeof(object))),
+                Expression.Parameter(typeof(NamedRow), "r"));
+
+        System.Runtime.CompilerServices.StrongBox<string> cell = null;
+        Expression<Func<NamedRow, bool>> InACell(string wanted)
+        {
+            cell = new(wanted);
+            return SameAsName(Expression.Field(Expression.Constant(cell), "Value"));
+        }
+
+        object five = 5;
+        Assert.AreEqual(string.Join("\n",
+            "row:  | columnar:  | ",
+            "row: 1 2 | columnar:  | ",
+            "row:  | columnar: 0 1 2 3 | ",
+            "row: 0 1 2 3 | columnar:  | ",
+            $"row: 1 2 | columnar: 1 2 | {FusedIngressFallsBack}",
+            $"row: 1 | columnar: 1 | {FusedIngressFallsBack}"), string.Join("\n",
+            KeptByMode((wanted, copy) => SameAsName(Expression.Constant(wanted)), pool: true),
+            KeptByMode((wanted, copy) => SameAsName(Expression.Constant(wanted, typeof(object))), pool: true),
+            KeptByMode((wanted, copy) => SameObject(wanted, copy)),
+            KeptByMode((wanted, copy) => SameObject(five, five)),
+            KeptByMode((wanted, copy) => InACell(wanted), pool: true),
+            KeptByMode((wanted, copy) => InACell(wanted), beforeRow: i => { if (i == 2) cell.Value = null; })));
     }
 
     // detect.md and define-pattern.md, #111: a step's condition, a step's aggregator and a multi-element step's
