@@ -24,6 +24,7 @@
     <Compile Include="LambdaTests.fs" />
     <Compile Include="SerializerTests.fs" />
     <Compile Include="CheckpointTests.fs" />
+    <Compile Include="LetTests.fs" />
   </ItemGroup>
 
   <ItemGroup>
